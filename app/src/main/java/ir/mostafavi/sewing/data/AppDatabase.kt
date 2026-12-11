@@ -1,0 +1,245 @@
+package ir.mostafavi.sewing.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [Customer::class, SewingOrder::class, Garment::class, Payment::class, Expense::class, GarmentStageHistory::class, OrderChangeHistory::class, PaymentHistory::class, RepairOrder::class, RepairPayment::class, RepairPaymentHistory::class, RepairExpense::class, CustomerMeasurement::class, OrderMeasurementSnapshot::class, GarmentCorrection::class, MeasurementTemplate::class],
+    version = 18,
+    exportSchema = true
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun customerDao(): CustomerDao
+    abstract fun orderDao(): OrderDao
+    abstract fun garmentDao(): GarmentDao
+    abstract fun paymentDao(): PaymentDao
+    abstract fun expenseDao(): ExpenseDao
+    abstract fun garmentStageHistoryDao(): GarmentStageHistoryDao
+    abstract fun orderChangeHistoryDao(): OrderChangeHistoryDao
+    abstract fun paymentHistoryDao(): PaymentHistoryDao
+    abstract fun repairOrderDao(): RepairOrderDao
+    abstract fun repairPaymentDao(): RepairPaymentDao
+    abstract fun repairPaymentHistoryDao(): RepairPaymentHistoryDao
+    abstract fun repairExpenseDao(): RepairExpenseDao
+    abstract fun customerMeasurementDao(): CustomerMeasurementDao
+    abstract fun measurementTemplateDao(): MeasurementTemplateDao
+    abstract fun orderMeasurementSnapshotDao(): OrderMeasurementSnapshotDao
+    abstract fun garmentCorrectionDao(): GarmentCorrectionDao
+
+
+    companion object {
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS expenses (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        amountToman INTEGER NOT NULL,
+                        expenseDateJalali TEXT NOT NULL,
+                        note TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE expenses ADD COLUMN expenseType TEXT NOT NULL DEFAULT 'متغیر'")
+            }
+        }
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Old delivered garments have no reliable delivery timestamp; keep it NULL.
+                database.execSQL("ALTER TABLE garments ADD COLUMN deliveredAtMillis INTEGER")
+            }
+        }
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS garment_stage_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        garmentId INTEGER NOT NULL,
+                        fromStage TEXT NOT NULL,
+                        toStage TEXT NOT NULL,
+                        changedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS order_change_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        orderId INTEGER NOT NULL,
+                        oldTitle TEXT NOT NULL,
+                        newTitle TEXT NOT NULL,
+                        oldDescription TEXT NOT NULL,
+                        newDescription TEXT NOT NULL,
+                        oldDueDateJalali TEXT NOT NULL,
+                        newDueDateJalali TEXT NOT NULL,
+                        oldWageToman INTEGER NOT NULL,
+                        newWageToman INTEGER NOT NULL,
+                        changedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS payment_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        paymentId INTEGER NOT NULL,
+                        orderId INTEGER NOT NULL,
+                        action TEXT NOT NULL,
+                        oldAmountToman INTEGER,
+                        newAmountToman INTEGER,
+                        oldPaymentDateJalali TEXT,
+                        newPaymentDateJalali TEXT,
+                        oldNote TEXT,
+                        newNote TEXT,
+                        changedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS repair_orders (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        customerId INTEGER NOT NULL,
+                        garmentName TEXT NOT NULL,
+                        repairDescription TEXT NOT NULL,
+                        dueDateJalali TEXT NOT NULL,
+                        priceToman INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS repair_payments (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        repairOrderId INTEGER NOT NULL,
+                        amountToman INTEGER NOT NULL,
+                        paymentDateJalali TEXT NOT NULL,
+                        note TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS repair_payment_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        repairPaymentId INTEGER NOT NULL,
+                        repairOrderId INTEGER NOT NULL,
+                        action TEXT NOT NULL,
+                        oldAmountToman INTEGER,
+                        newAmountToman INTEGER,
+                        oldPaymentDateJalali TEXT,
+                        newPaymentDateJalali TEXT,
+                        oldNote TEXT,
+                        newNote TEXT,
+                        changedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS repair_expenses (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        repairOrderId INTEGER NOT NULL,
+                        title TEXT NOT NULL,
+                        amountToman INTEGER NOT NULL,
+                        expenseDateJalali TEXT NOT NULL,
+                        note TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE garments ADD COLUMN wageToman INTEGER NOT NULL DEFAULT 0")
+                // Preserve historical order totals by assigning the old shared wage to one garment.
+                database.execSQL("UPDATE garments SET wageToman = COALESCE((SELECT wageToman FROM orders WHERE orders.id = garments.orderId), 0) WHERE id = (SELECT MIN(g2.id) FROM garments g2 WHERE g2.orderId = garments.orderId)")
+                // Older orders without a garment get a placeholder so their historical wage remains itemized.
+                database.execSQL("INSERT INTO garments (orderId, garmentName, fabric, details, stage, deliveredAtMillis, wageToman) SELECT o.id, o.title, '', 'لباس خودکارِ تبدیل‌شده از سفارش قدیمی نسخه ۴۰', 'اندازه‌گیری و تحویل پارچه', NULL, o.wageToman FROM orders o WHERE NOT EXISTS (SELECT 1 FROM garments g WHERE g.orderId = o.id)")
+                database.execSQL("INSERT INTO garment_stage_history (garmentId, fromStage, toStage, changedAtMillis) SELECT g.id, '—', g.stage, CAST(strftime('%s','now') AS INTEGER) * 1000 FROM garments g WHERE g.details = 'لباس خودکارِ تبدیل‌شده از سفارش قدیمی نسخه ۴۰'")
+                database.execSQL("CREATE TABLE IF NOT EXISTS customer_measurements (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, customerId INTEGER NOT NULL, garmentType TEXT NOT NULL, measurementName TEXT NOT NULL, measurementValue TEXT NOT NULL, unit TEXT NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+            }
+        }
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS order_measurement_snapshots (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, orderId INTEGER NOT NULL, sourceMeasurementId INTEGER, garmentType TEXT NOT NULL, measurementName TEXT NOT NULL, measurementValue TEXT NOT NULL, unit TEXT NOT NULL, note TEXT NOT NULL, capturedAt INTEGER NOT NULL)")
+            }
+        }
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Nullable for backward compatibility: existing snapshots remain order-wide.
+                database.execSQL("ALTER TABLE order_measurement_snapshots ADD COLUMN garmentId INTEGER")
+            }
+        }
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS garment_corrections (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, garmentId INTEGER NOT NULL, fittingStage TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, correctionDateJalali TEXT NOT NULL, createdAtMillis INTEGER NOT NULL)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_garment_corrections_garmentId ON garment_corrections(garmentId)")
+            }
+        }
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE garment_corrections ADD COLUMN beforePhotoUri TEXT")
+                database.execSQL("ALTER TABLE garment_corrections ADD COLUMN afterPhotoUri TEXT")
+            }
+        }
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE garments ADD COLUMN firstFittingDateJalali TEXT NOT NULL DEFAULT ''")
+                database.execSQL("ALTER TABLE garments ADD COLUMN secondFittingDateJalali TEXT NOT NULL DEFAULT ''")
+            }
+        }
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS measurement_templates (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, garmentType TEXT NOT NULL, measurementName TEXT NOT NULL, unit TEXT NOT NULL, sortOrder INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+                database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_measurement_templates_garmentType_measurementName ON measurement_templates(garmentType, measurementName)")
+                // Seed shared templates from existing customer measurements without changing their values.
+                database.execSQL("INSERT OR IGNORE INTO measurement_templates (garmentType, measurementName, unit, sortOrder, createdAt) SELECT garmentType, measurementName, unit, MIN(id), MIN(createdAt) FROM customer_measurements WHERE TRIM(measurementName) != '' GROUP BY garmentType, measurementName ORDER BY MIN(id)")
+                // Normalize old combined milestones while preserving each garment's current progress.
+                database.execSQL("UPDATE garments SET stage = 'اندازه گیری' WHERE stage IN ('اندازه‌گیری و تحویل پارچه', 'اندازه گیری و تحویل پارچه')")
+                database.execSQL("UPDATE garments SET stage = 'تحویل شد' WHERE stage IN ('تحویل لباس', 'تحویل‌شده')")
+            }
+        }
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE garments ADD COLUMN photoUri TEXT")
+            }
+        }
+        @Volatile private var INSTANCE: AppDatabase? = null
+        fun get(context: Context): AppDatabase =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "mostafavi_sewing.db"
+                )
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+                // No destructive fallback: if a future schema migration is missing,
+                // fail visibly rather than silently deleting customer/order data.
+                .build().also { INSTANCE = it }
+            }
+
+        fun closeAndReset() {
+            synchronized(this) {
+                INSTANCE?.close()
+                INSTANCE = null
+            }
+        }
+    }
+}

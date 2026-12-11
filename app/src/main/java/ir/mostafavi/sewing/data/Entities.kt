@@ -1,0 +1,238 @@
+package ir.mostafavi.sewing.data
+
+import androidx.room.Entity
+import androidx.room.ColumnInfo
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "customers")
+data class Customer(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fullName: String,
+    val phone: String = "",
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "orders")
+data class SewingOrder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val customerId: Long,
+    val title: String,
+    val description: String = "",
+    val dueDateJalali: String = "",
+    val wageToman: Long = 0,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "garments")
+data class Garment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val orderId: Long,
+    val garmentName: String,
+    val fabric: String = "",
+    val details: String = "",
+    val stage: String = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC,
+    /** Epoch millis when this garment first entered the delivered stage; null for legacy/undelivered rows. */
+    val deliveredAtMillis: Long? = null,
+    /** Individual sewing wage for this garment; order wage is the sum of its garments. */
+    @ColumnInfo(defaultValue = "0") val wageToman: Long = 0,
+    @ColumnInfo(defaultValue = "''") val firstFittingDateJalali: String = "",
+    @ColumnInfo(defaultValue = "''") val secondFittingDateJalali: String = "",
+    val photoUri: String? = null
+)
+
+@Entity(tableName = "payments")
+data class Payment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val orderId: Long,
+    val amountToman: Long,
+    val paymentDateJalali: String,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+
+@Entity(tableName = "expenses")
+data class Expense(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val category: String = "سایر",
+    @ColumnInfo(defaultValue = "'متغیر'") val expenseType: String = "متغیر",
+    val amountToman: Long,
+    val expenseDateJalali: String,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+
+/** Immutable audit event for a garment workflow transition. */
+@Entity(tableName = "garment_stage_history")
+data class GarmentStageHistory(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val garmentId: Long,
+    val fromStage: String,
+    val toStage: String,
+    val changedAtMillis: Long = System.currentTimeMillis()
+)
+
+
+/** Immutable snapshot of meaningful order edits; values are kept as text/numbers, not inferred later. */
+@Entity(tableName = "order_change_history")
+data class OrderChangeHistory(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val orderId: Long,
+    val oldTitle: String,
+    val newTitle: String,
+    val oldDescription: String,
+    val newDescription: String,
+    val oldDueDateJalali: String,
+    val newDueDateJalali: String,
+    val oldWageToman: Long,
+    val newWageToman: Long,
+    val changedAtMillis: Long = System.currentTimeMillis()
+)
+
+
+/** Immutable audit record for payment creation, editing and deletion. */
+@Entity(tableName = "payment_history")
+data class PaymentHistory(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val paymentId: Long,
+    val orderId: Long,
+    /** ثبت اولیه، ویرایش یا حذف */
+    val action: String,
+    val oldAmountToman: Long? = null,
+    val newAmountToman: Long? = null,
+    val oldPaymentDateJalali: String? = null,
+    val newPaymentDateJalali: String? = null,
+    val oldNote: String? = null,
+    val newNote: String? = null,
+    val changedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "repair_orders")
+data class RepairOrder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val customerId: Long,
+    val garmentName: String,
+    val repairDescription: String = "",
+    val dueDateJalali: String = "",
+    val priceToman: Long = 0,
+    val status: String = "ثبت‌شده",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+
+/** Individual installment received for a repair order. */
+@Entity(tableName = "repair_payments")
+data class RepairPayment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val repairOrderId: Long,
+    val amountToman: Long,
+    val paymentDateJalali: String,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/** Immutable audit trail for repair-payment creation, edits and deletion. */
+@Entity(tableName = "repair_payment_history")
+data class RepairPaymentHistory(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val repairPaymentId: Long,
+    val repairOrderId: Long,
+    val action: String,
+    val oldAmountToman: Long? = null,
+    val newAmountToman: Long? = null,
+    val oldPaymentDateJalali: String? = null,
+    val newPaymentDateJalali: String? = null,
+    val oldNote: String? = null,
+    val newNote: String? = null,
+    val changedAtMillis: Long = System.currentTimeMillis()
+)
+
+
+/** Direct costs recorded against one repair order. */
+@Entity(tableName = "repair_expenses")
+data class RepairExpense(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val repairOrderId: Long,
+    val title: String,
+    val amountToman: Long,
+    val expenseDateJalali: String,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+
+/** Draft garment entered together under one customer visit/order. */
+data class GarmentDraft(
+    val name: String = "",
+    val fabric: String = "",
+    val details: String = "",
+    val wageToman: String = "",
+    val photoUri: String? = null
+)
+
+/** Customer-specific, user-defined body measurement. */
+@Entity(tableName = "customer_measurements")
+data class CustomerMeasurement(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val customerId: Long,
+    val garmentType: String = "",
+    val measurementName: String,
+    val measurementValue: String,
+    val unit: String = "سانتی‌متر",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+
+
+/** Shared field definition for a garment type; values remain customer-specific. */
+@Entity(
+    tableName = "measurement_templates",
+    indices = [Index(value = ["garmentType", "measurementName"], unique = true)]
+)
+data class MeasurementTemplate(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val garmentType: String,
+    val measurementName: String,
+    val unit: String = "سانتی‌متر",
+    val sortOrder: Int = 0,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/** Immutable copy of customer measurements captured when an order is created. */
+@Entity(tableName = "order_measurement_snapshots")
+data class OrderMeasurementSnapshot(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val orderId: Long,
+    /** Garment this immutable measurement belongs to; null is retained for legacy order-wide snapshots. */
+    val garmentId: Long? = null,
+    val sourceMeasurementId: Long? = null,
+    val garmentType: String = "",
+    val measurementName: String,
+    val measurementValue: String,
+    val unit: String = "سانتی‌متر",
+    val note: String = "",
+    val capturedAt: Long = System.currentTimeMillis()
+)
+
+
+/** Per-garment fitting note and alteration log. Each row is a separately dated correction entry. */
+@Entity(tableName = "garment_corrections", indices = [Index(value = ["garmentId"])])
+data class GarmentCorrection(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val garmentId: Long,
+    /** Workflow point when the correction was identified, e.g. پرو اول or پرو دوم. */
+    val fittingStage: String,
+    val title: String,
+    val description: String,
+    val correctionDateJalali: String,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    /** Persisted Photo Picker URI for the garment before alteration. */
+    val beforePhotoUri: String? = null,
+    /** Persisted Photo Picker URI for the garment after alteration. */
+    val afterPhotoUri: String? = null
+)

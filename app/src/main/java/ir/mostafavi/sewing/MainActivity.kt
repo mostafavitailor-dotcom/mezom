@@ -1,0 +1,3127 @@
+package ir.mostafavi.sewing
+
+import android.os.Bundle
+import android.net.Uri
+import android.content.Intent
+import android.provider.ContactsContract
+import android.widget.ImageView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.print.PrintAttributes
+import android.print.PrintManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import androidx.room.withTransaction
+import ir.mostafavi.sewing.data.*
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 5201)
+        }
+        setContent {
+            var db by remember { mutableStateOf(AppDatabase.get(this@MainActivity)) }
+            MaterialTheme {
+                var tab by remember { mutableStateOf(0) }
+                var customers by remember { mutableStateOf(emptyList<Customer>()) }
+                var orders by remember { mutableStateOf(emptyList<SewingOrder>()) }
+                var garments by remember { mutableStateOf(emptyList<Garment>()) }
+                var payments by remember { mutableStateOf(emptyList<Payment>()) }
+                var expenses by remember { mutableStateOf(emptyList<Expense>()) }
+                var stageHistory by remember { mutableStateOf(emptyList<GarmentStageHistory>()) }
+                var orderChangeHistory by remember { mutableStateOf(emptyList<OrderChangeHistory>()) }
+                var paymentHistory by remember { mutableStateOf(emptyList<PaymentHistory>()) }
+                var repairs by remember { mutableStateOf(emptyList<RepairOrder>()) }
+                var repairPayments by remember { mutableStateOf(emptyList<RepairPayment>()) }
+                var repairPaymentHistory by remember { mutableStateOf(emptyList<RepairPaymentHistory>()) }
+                var repairExpenses by remember { mutableStateOf(emptyList<RepairExpense>()) }
+                var customerMeasurements by remember { mutableStateOf(emptyList<CustomerMeasurement>()) }
+                var measurementTemplates by remember { mutableStateOf(emptyList<MeasurementTemplate>()) }
+                var orderMeasurementSnapshots by remember { mutableStateOf(emptyList<OrderMeasurementSnapshot>()) }
+                var garmentCorrections by remember { mutableStateOf(emptyList<GarmentCorrection>()) }
+                LaunchedEffect(db) { db.customerDao().observeAll().collect { customers = it } }
+                LaunchedEffect(db) { db.orderDao().observeAll().collect { orders = it } }
+                LaunchedEffect(db) { db.garmentDao().observeAll().collect { garments = it } }
+                LaunchedEffect(db) { db.paymentDao().observeAll().collect { payments = it } }
+                LaunchedEffect(db) { db.expenseDao().observeAll().collect { expenses = it } }
+                LaunchedEffect(db) { db.garmentStageHistoryDao().observeAll().collect { stageHistory = it } }
+                LaunchedEffect(db) { db.orderChangeHistoryDao().observeAll().collect { orderChangeHistory = it } }
+                LaunchedEffect(db) { db.paymentHistoryDao().observeAll().collect { paymentHistory = it } }
+                LaunchedEffect(db) { db.repairOrderDao().observeAll().collect { repairs = it } }
+                LaunchedEffect(db) { db.repairPaymentDao().observeAll().collect { repairPayments = it } }
+                LaunchedEffect(db) { db.repairPaymentHistoryDao().observeAll().collect { repairPaymentHistory = it } }
+                LaunchedEffect(db) { db.repairExpenseDao().observeAll().collect { repairExpenses = it } }
+                LaunchedEffect(db) { db.customerMeasurementDao().observeAll().collect { customerMeasurements = it } }
+                LaunchedEffect(db) { db.measurementTemplateDao().observeAll().collect { measurementTemplates = it } }
+                LaunchedEffect(db) { db.orderMeasurementSnapshotDao().observeAll().collect { orderMeasurementSnapshots = it } }
+                LaunchedEffect(db) { db.garmentCorrectionDao().observeAll().collect { garmentCorrections = it } }
+                LaunchedEffect(orders, garments) {
+                    DeliveryReminderScheduler.scheduleAll(this@MainActivity, orders, garments)
+                }
+                Scaffold(
+                    topBar = { TopAppBar(title = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Image(painter = painterResource(id = R.drawable.mezon_logo), contentDescription = "لوگوی مزون مصطفوی", modifier = Modifier.size(40.dp), contentScale = ContentScale.Fit)
+                            Text("مزون مصطفوی")
+                        }
+                    }) },
+                    bottomBar = {
+                        NavigationBar {
+                            NavigationBarItem(tab == 0, { tab = 0 }, icon = { Text("👥") }, label = { Text("مشتریان") })
+                            NavigationBarItem(tab == 1, { tab = 1 }, icon = { Text("✂") }, label = { Text("سفارش‌ها") })
+                            NavigationBarItem(tab == 2, { tab = 2 }, icon = { Text("💰") }, label = { Text("پرداخت‌ها") })
+                            NavigationBarItem(tab == 3, { tab = 3 }, icon = { Text("🧵") }, label = { Text("مراحل دوخت") })
+                            NavigationBarItem(tab == 4, { tab = 4 }, icon = { Text("📊") }, label = { Text("گزارش") })
+                            NavigationBarItem(tab == 5, { tab = 5 }, icon = { Text("📷") }, label = { Text("عکس دفتر") })
+                            NavigationBarItem(tab == 6, { tab = 6 }, icon = { Text("💾") }, label = { Text("پشتیبان") })
+                            NavigationBarItem(tab == 7, { tab = 7 }, icon = { Text("🧾") }, label = { Text("هزینه‌ها") })
+                            NavigationBarItem(tab == 8, { tab = 8 }, icon = { Text("🪡") }, label = { Text("تعمیرات") })
+                            NavigationBarItem(tab == 9, { tab = 9 }, icon = { Text("🗓") }, label = { Text("تقویم") })
+                        }
+                    }
+                ) { padding ->
+                    when (tab) {
+                        0 -> CustomerScreen(customers, orders, customerMeasurements, measurementTemplates, garments, garmentCorrections, orderMeasurementSnapshots, Modifier.padding(padding),
+                            onSave = { n, p -> lifecycleScope.launch { db.customerDao().insert(Customer(fullName = n, phone = p)) } },
+                            onUpdate = { customer -> lifecycleScope.launch { db.customerDao().update(customer) } },
+                            onAddMeasurement = { measurement -> lifecycleScope.launch {
+                                if (measurement.garmentType.isNotBlank() && measurement.measurementName.isNotBlank()) {
+                                    db.measurementTemplateDao().insert(MeasurementTemplate(garmentType = measurement.garmentType.trim(), measurementName = measurement.measurementName.trim(), unit = measurement.unit.ifBlank { "سانتی‌متر" }))
+                                }
+                                db.customerMeasurementDao().insert(measurement)
+                            } },
+                            onUpdateMeasurement = { measurement -> lifecycleScope.launch { db.customerMeasurementDao().update(measurement) } },
+                            onDeleteMeasurement = { measurement -> lifecycleScope.launch { db.customerMeasurementDao().deleteById(measurement.id) } },
+                            onOpenMeasurements = { tab = 10 }
+                        )
+                        1 -> OrderScreen(
+                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, Modifier.padding(padding),
+                            onSave = { customerId, garmentDrafts, description, due, advance ->
+                                lifecycleScope.launch {
+                                    db.withTransaction {
+                                        val cleanDrafts = garmentDrafts.filter { it.name.isNotBlank() }
+                                        val orderTitle = cleanDrafts.joinToString("، ") { it.name.trim() }
+                                        val totalWage = cleanDrafts.sumOf { MoneyInput.parseNonNegative(it.wageToman) ?: 0L }
+                                        val orderId = db.orderDao().insert(SewingOrder(
+                                            customerId = customerId, title = orderTitle,
+                                            description = description, dueDateJalali = due, wageToman = totalWage
+                                        ))
+                                        if (advance > 0L) {
+                                            val today = JalaliDate.today()
+                                            val paymentId = db.paymentDao().insert(Payment(
+                                                orderId = orderId, amountToman = advance,
+                                                paymentDateJalali = today, note = "بیعانه هنگام ثبت سفارش"
+                                            ))
+                                            db.paymentHistoryDao().insert(PaymentHistory(
+                                                paymentId = paymentId, orderId = orderId, action = "ثبت اولیه",
+                                                newAmountToman = advance, newPaymentDateJalali = today,
+                                                newNote = "بیعانه هنگام ثبت سفارش"
+                                            ))
+                                        }
+                                        cleanDrafts.forEach { draft ->
+                                            val garmentId = db.garmentDao().insert(Garment(
+                                                orderId = orderId, garmentName = draft.name.trim(),
+                                                fabric = draft.fabric.trim(), details = draft.details.trim(),
+                                                wageToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
+                                                photoUri = draft.photoUri
+                                            ))
+                                            db.garmentStageHistoryDao().insert(GarmentStageHistory(
+                                                garmentId = garmentId, fromStage = "—",
+                                                toStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC
+                                            ))
+                                        }
+                                        val capturedMeasurements = db.customerMeasurementDao().getForCustomer(customerId)
+                                        val createdGarments = db.garmentDao().getForOrderOnce(orderId)
+                                        val garmentMeasurements = mutableListOf<OrderMeasurementSnapshot>()
+                                        cleanDrafts.forEachIndexed { index, draft ->
+                                            val garment = createdGarments.getOrNull(index) ?: return@forEachIndexed
+                                            capturedMeasurements.filter { m ->
+                                                m.garmentType.isBlank() || m.garmentType.trim().equals(draft.name.trim(), ignoreCase = true)
+                                            }.forEach { m -> garmentMeasurements += OrderMeasurementSnapshot(orderId = orderId,
+                                                garmentId = garment.id, sourceMeasurementId = m.id,
+                                                garmentType = draft.name.trim(), measurementName = m.measurementName,
+                                                measurementValue = m.measurementValue, unit = m.unit, note = m.note)
+                                            }
+                                        }
+                                        db.orderMeasurementSnapshotDao().insertAll(garmentMeasurements)
+                                    }
+                                }
+                            },
+                            onUpdate = { order -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    val previous = db.orderDao().getById(order.id)
+                                    if (previous != null && (previous.title != order.title || previous.description != order.description || previous.dueDateJalali != order.dueDateJalali || previous.wageToman != order.wageToman)) {
+                                        db.orderChangeHistoryDao().insert(OrderChangeHistory(
+                                            orderId = order.id,
+                                            oldTitle = previous.title, newTitle = order.title,
+                                            oldDescription = previous.description, newDescription = order.description,
+                                            oldDueDateJalali = previous.dueDateJalali, newDueDateJalali = order.dueDateJalali,
+                                            oldWageToman = previous.wageToman, newWageToman = order.wageToman
+                                        ))
+                                    }
+                                    db.orderDao().update(order)
+                                }
+                            } },
+                            onDelete = { orderId ->
+                                lifecycleScope.launch {
+                                    db.withTransaction {
+                                        db.orderChangeHistoryDao().deleteForOrder(orderId)
+                                        db.garmentCorrectionDao().deleteForOrder(orderId)
+                                        db.orderMeasurementSnapshotDao().deleteForOrder(orderId)
+                                        db.paymentHistoryDao().deleteForOrder(orderId)
+                                        db.paymentDao().deleteForOrder(orderId)
+                                        db.garmentStageHistoryDao().deleteForOrder(orderId)
+                                        db.garmentDao().deleteForOrder(orderId)
+                                        db.orderDao().deleteById(orderId)
+                                    }
+                                }
+                            }
+                        )
+                        2 -> PaymentScreen(
+                            customers = customers,
+                            orders = orders,
+                            paymentDao = db.paymentDao(),
+                            paymentHistory = paymentHistory,
+                            modifier = Modifier.padding(padding),
+                            onAddPayment = { orderId, amount, date, note ->
+                                lifecycleScope.launch {
+                                    db.withTransaction {
+                                        val newId = db.paymentDao().insert(Payment(
+                                            orderId = orderId, amountToman = amount,
+                                            paymentDateJalali = date, note = note
+                                        ))
+                                        db.paymentHistoryDao().insert(PaymentHistory(
+                                            paymentId = newId, orderId = orderId, action = "ثبت اولیه",
+                                            newAmountToman = amount, newPaymentDateJalali = date, newNote = note
+                                        ))
+                                    }
+                                }
+                            },
+                            payments = payments,
+                            onUpdatePayment = { payment -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    val old = db.paymentDao().getById(payment.id)
+                                    if (old != null && old != payment) db.paymentHistoryDao().insert(PaymentHistory(
+                                        paymentId = old.id, orderId = old.orderId, action = "ویرایش",
+                                        oldAmountToman = old.amountToman, newAmountToman = payment.amountToman,
+                                        oldPaymentDateJalali = old.paymentDateJalali, newPaymentDateJalali = payment.paymentDateJalali,
+                                        oldNote = old.note, newNote = payment.note
+                                    ))
+                                    db.paymentDao().update(payment)
+                                }
+                            } },
+                            onDeletePayment = { payment -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    val old = db.paymentDao().getById(payment.id)
+                                    if (old != null) db.paymentHistoryDao().insert(PaymentHistory(
+                                        paymentId = old.id, orderId = old.orderId, action = "حذف",
+                                        oldAmountToman = old.amountToman, oldPaymentDateJalali = old.paymentDateJalali, oldNote = old.note
+                                    ))
+                                    db.paymentDao().deleteById(payment.id)
+                                }
+                            } }
+                        )
+                        3 -> GarmentWorkflowScreen(
+                            orders = orders,
+                            customers = customers,
+                            garments = garments,
+                            corrections = garmentCorrections,
+                            modifier = Modifier.padding(padding),
+                            onAdd = { orderId, name, fabric, details, wage ->
+                                lifecycleScope.launch {
+                                    db.withTransaction {
+                                        val newId = db.garmentDao().insert(Garment(
+                                            orderId = orderId, garmentName = name,
+                                            fabric = fabric, details = details, wageToman = wage
+                                        ))
+                                        db.garmentStageHistoryDao().insert(GarmentStageHistory(
+                                            garmentId = newId, fromStage = "—", toStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC
+                                        ))
+                                        val total = db.garmentDao().getForOrderOnce(orderId).sumOf { it.wageToman }
+                                        db.orderDao().getById(orderId)?.let { order ->
+                                            if (order.wageToman != total) {
+                                                db.orderChangeHistoryDao().insert(OrderChangeHistory(
+                                                    orderId = order.id, oldTitle = order.title, newTitle = order.title,
+                                                    oldDescription = order.description, newDescription = order.description,
+                                                    oldDueDateJalali = order.dueDateJalali, newDueDateJalali = order.dueDateJalali,
+                                                    oldWageToman = order.wageToman, newWageToman = total
+                                                ))
+                                                db.orderDao().update(order.copy(wageToman = total))
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            onStageChange = { garment, stage ->
+                                lifecycleScope.launch {
+                                    if (stage != garment.stage) {
+                                        val changedAt = System.currentTimeMillis()
+                                        db.withTransaction {
+                                            db.garmentDao().update(
+                                                garment.copy(
+                                                    stage = stage,
+                                                    deliveredAtMillis = when {
+                                                        GarmentWorkflowStages.isDelivered(stage) -> changedAt
+                                                        else -> null
+                                                    }
+                                                )
+                                            )
+                                            db.garmentStageHistoryDao().insert(GarmentStageHistory(
+                                                garmentId = garment.id,
+                                                fromStage = garment.stage,
+                                                toStage = stage,
+                                                changedAtMillis = changedAt
+                                            ))
+                                        }
+                                    }
+                                }
+                            },
+                            onUpdateGarment = { garment -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    db.garmentDao().update(garment)
+                                    val total = db.garmentDao().getForOrderOnce(garment.orderId).sumOf { it.wageToman }
+                                    db.orderDao().getById(garment.orderId)?.let { order ->
+                                        if (order.wageToman != total) {
+                                            db.orderChangeHistoryDao().insert(OrderChangeHistory(
+                                                orderId = order.id, oldTitle = order.title, newTitle = order.title,
+                                                oldDescription = order.description, newDescription = order.description,
+                                                oldDueDateJalali = order.dueDateJalali, newDueDateJalali = order.dueDateJalali,
+                                                oldWageToman = order.wageToman, newWageToman = total
+                                            ))
+                                            db.orderDao().update(order.copy(wageToman = total))
+                                        }
+                                    }
+                                }
+                            } },
+                            onDeleteGarment = { garment -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    db.garmentCorrectionDao().deleteForGarment(garment.id)
+                                    db.garmentStageHistoryDao().deleteForGarment(garment.id)
+                                    db.garmentDao().deleteById(garment.id)
+                                    val total = db.garmentDao().getForOrderOnce(garment.orderId).sumOf { it.wageToman }
+                                    db.orderDao().getById(garment.orderId)?.let { order ->
+                                        if (order.wageToman != total) {
+                                            db.orderChangeHistoryDao().insert(OrderChangeHistory(
+                                                orderId = order.id, oldTitle = order.title, newTitle = order.title,
+                                                oldDescription = order.description, newDescription = order.description,
+                                                oldDueDateJalali = order.dueDateJalali, newDueDateJalali = order.dueDateJalali,
+                                                oldWageToman = order.wageToman, newWageToman = total
+                                            ))
+                                            db.orderDao().update(order.copy(wageToman = total))
+                                        }
+                                    }
+                                }
+                            } },
+                            onAddCorrection = { correction -> lifecycleScope.launch { db.garmentCorrectionDao().insert(correction) } },
+                            onUpdateCorrection = { correction -> lifecycleScope.launch { db.garmentCorrectionDao().update(correction) } },
+                            onDeleteCorrection = { correction -> lifecycleScope.launch { db.garmentCorrectionDao().deleteById(correction.id) } }
+                        )
+                        4 -> ReportsScreen(
+                            customers = customers,
+                            orders = orders,
+                            garments = garments,
+                            payments = payments,
+                            expenses = expenses,
+                            stageHistory = stageHistory,
+                            repairs = repairs,
+                            repairPayments = repairPayments,
+                            repairExpenses = repairExpenses,
+                            customerMeasurements = customerMeasurements,
+                            modifier = Modifier.padding(padding)
+                        )
+                        5 -> OcrScreen(
+                            modifier = Modifier.padding(padding),
+                            onCreateCustomerOrder = { customerName, phone, orderTitle, description, dueDate, wage ->
+                                lifecycleScope.launch {
+                                    db.withTransaction {
+                                        val normalizedPhone = OcrDraftParser.normalizePhone(phone)
+                                        val existing = normalizedPhone.takeIf { it.isNotBlank() }?.let { candidate ->
+                                            db.customerDao().getAllOnce().firstOrNull {
+                                                OcrDraftParser.normalizePhone(it.phone) == candidate
+                                            }
+                                        }
+                                        val customerId = existing?.id ?: db.customerDao().insert(
+                                            Customer(fullName = customerName.trim(), phone = phone.trim())
+                                        )
+                                        val orderId = db.orderDao().insert(
+                                            SewingOrder(
+                                                customerId = customerId,
+                                                title = orderTitle.trim(),
+                                                description = description.trim(),
+                                                dueDateJalali = dueDate,
+                                                wageToman = wage
+                                            )
+                                        )
+                                        val garmentId = db.garmentDao().insert(Garment(
+                                            orderId = orderId, garmentName = orderTitle.trim(),
+                                            details = description.trim(), wageToman = wage
+                                        ))
+                                        db.garmentStageHistoryDao().insert(GarmentStageHistory(
+                                            garmentId = garmentId, fromStage = "—",
+                                            toStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC
+                                        ))
+                                        val capturedMeasurements = db.customerMeasurementDao().getForCustomer(customerId)
+                                        db.orderMeasurementSnapshotDao().insertAll(capturedMeasurements.filter { m ->
+                                            m.garmentType.isBlank() || m.garmentType.trim().equals(orderTitle.trim(), ignoreCase = true)
+                                        }.map { m -> OrderMeasurementSnapshot(orderId = orderId, garmentId = garmentId,
+                                            sourceMeasurementId = m.id, garmentType = orderTitle.trim(),
+                                            measurementName = m.measurementName, measurementValue = m.measurementValue,
+                                            unit = m.unit, note = m.note)
+                                        })
+                                    }
+                                    android.widget.Toast.makeText(
+                                        this@MainActivity,
+                                        "مشتری و سفارش پس از بازبینی ثبت شدند.",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        )
+                        9 -> WorkCalendarScreen(orders, garments, customers, Modifier.padding(padding))
+                        10 -> MeasurementScreen(
+                            customers, customerMeasurements, measurementTemplates, Modifier.padding(padding),
+                            onBack = { tab = 0 },
+                            onAddMeasurement = { measurement -> lifecycleScope.launch {
+                                if (measurement.garmentType.isNotBlank() && measurement.measurementName.isNotBlank()) {
+                                    db.measurementTemplateDao().insert(MeasurementTemplate(
+                                        garmentType = measurement.garmentType.trim(),
+                                        measurementName = measurement.measurementName.trim(),
+                                        unit = measurement.unit.ifBlank { "سانتی‌متر" }
+                                    ))
+                                }
+                                db.customerMeasurementDao().insert(measurement)
+                            } },
+                            onUpdateMeasurement = { measurement -> lifecycleScope.launch { db.customerMeasurementDao().update(measurement) } }
+                        )
+                        8 -> RepairScreen(
+                            customers = customers,
+                            repairs = repairs,
+                            repairPayments = repairPayments,
+                            repairPaymentHistory = repairPaymentHistory,
+                            repairExpenses = repairExpenses,
+                            modifier = Modifier.padding(padding),
+                            onAdd = { customerId, garmentName, description, due, price -> lifecycleScope.launch {
+                                db.repairOrderDao().insert(RepairOrder(customerId = customerId, garmentName = garmentName,
+                                    repairDescription = description, dueDateJalali = due, priceToman = price))
+                            } },
+                            onStatus = { repair, status -> lifecycleScope.launch { db.repairOrderDao().update(repair.copy(status = status)) } },
+                            onUpdate = { repair -> lifecycleScope.launch { db.repairOrderDao().update(repair) } },
+                            onDelete = { repair -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    db.repairPaymentHistoryDao().deleteForRepair(repair.id)
+                                    db.repairPaymentDao().deleteForRepair(repair.id)
+                                    db.repairExpenseDao().deleteForRepair(repair.id)
+                                    db.repairOrderDao().deleteById(repair.id)
+                                }
+                            } },
+                            onAddRepairPayment = { repairId, amount, date, note -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    val paymentId = db.repairPaymentDao().insert(RepairPayment(repairOrderId = repairId, amountToman = amount, paymentDateJalali = date, note = note))
+                                    db.repairPaymentHistoryDao().insert(RepairPaymentHistory(repairPaymentId = paymentId, repairOrderId = repairId, action = "ثبت اولیه", newAmountToman = amount, newPaymentDateJalali = date, newNote = note))
+                                }
+                            } },
+                            onUpdateRepairPayment = { payment -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    val old = db.repairPaymentDao().getById(payment.id)
+                                    if (old != null && old != payment) db.repairPaymentHistoryDao().insert(RepairPaymentHistory(
+                                        repairPaymentId = old.id, repairOrderId = old.repairOrderId, action = "ویرایش",
+                                        oldAmountToman = old.amountToman, newAmountToman = payment.amountToman,
+                                        oldPaymentDateJalali = old.paymentDateJalali, newPaymentDateJalali = payment.paymentDateJalali,
+                                        oldNote = old.note, newNote = payment.note
+                                    ))
+                                    db.repairPaymentDao().update(payment)
+                                }
+                            } },
+                            onDeleteRepairPayment = { payment -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    val old = db.repairPaymentDao().getById(payment.id)
+                                    if (old != null) db.repairPaymentHistoryDao().insert(RepairPaymentHistory(
+                                        repairPaymentId = old.id, repairOrderId = old.repairOrderId, action = "حذف",
+                                        oldAmountToman = old.amountToman, oldPaymentDateJalali = old.paymentDateJalali, oldNote = old.note
+                                    ))
+                                    db.repairPaymentDao().deleteById(payment.id)
+                                }
+                            } },
+                            onAddRepairExpense = { repairId, title, amount, date, note -> lifecycleScope.launch {
+                                db.repairExpenseDao().insert(RepairExpense(repairOrderId = repairId, title = title, amountToman = amount, expenseDateJalali = date, note = note))
+                            } },
+                            onDeleteRepairExpense = { expense -> lifecycleScope.launch { db.repairExpenseDao().deleteById(expense.id) } }
+                        )
+                        7 -> ExpenseScreen(
+                            expenses = expenses,
+                            modifier = Modifier.padding(padding),
+                            onAdd = { title, category, expenseType, amount, date, note -> lifecycleScope.launch {
+                                db.expenseDao().insert(Expense(title = title, category = category, expenseType = expenseType, amountToman = amount, expenseDateJalali = date, note = note))
+                            } },
+                            onUpdate = { expense -> lifecycleScope.launch { db.expenseDao().update(expense) } },
+                            onDelete = { expense -> lifecycleScope.launch { db.expenseDao().deleteById(expense.id) } }
+                        )
+                        else -> BackupScreen(
+                            db = db,
+                            modifier = Modifier.padding(padding),
+                            onRestored = { db = it }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun newPersianCalendar(
+    timeZone: android.icu.util.TimeZone = android.icu.util.TimeZone.getDefault()
+): android.icu.util.Calendar {
+    return android.icu.util.Calendar.getInstance(
+        timeZone,
+        android.icu.util.ULocale("fa_IR@calendar=persian")
+    )
+}
+
+@Composable
+private fun WorkCalendarScreen(
+    orders: List<SewingOrder>,
+    garments: List<Garment>,
+    customers: List<Customer>,
+    modifier: Modifier = Modifier
+) {
+    var monthOffset by remember { mutableIntStateOf(0) }
+    var selectedDate by remember { mutableStateOf(JalaliDate.today()) }
+    val context = LocalContext.current
+    val capacityPrefs = remember { context.getSharedPreferences("work_capacity", android.content.Context.MODE_PRIVATE) }
+    var dailyCapacityText by remember { mutableStateOf(capacityPrefs.getInt("daily_limit", 4).toString()) }
+    val dailyCapacity = dailyCapacityText.toIntOrNull()?.coerceIn(1, 50) ?: 4
+    val monthCalendar = remember(monthOffset) {
+        newPersianCalendar().apply {
+            set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
+            add(android.icu.util.Calendar.MONTH, monthOffset)
+        }
+    }
+    val year = monthCalendar.get(android.icu.util.Calendar.YEAR)
+    val month = monthCalendar.get(android.icu.util.Calendar.MONTH) + 1
+    val monthKey = String.format(java.util.Locale.ROOT, "%04d/%02d", year, month)
+    LaunchedEffect(monthKey) { selectedDate = "$monthKey/01" }
+    val daysInMonth = monthCalendar.getActualMaximum(android.icu.util.Calendar.DAY_OF_MONTH)
+    val firstDayOffset = monthCalendar.get(android.icu.util.Calendar.DAY_OF_WEEK) % 7 // Saturday-first
+    val events = remember(orders, garments) {
+        buildList {
+            orders.forEach { order ->
+                JalaliDate.normalize(order.dueDateJalali)?.let { date ->
+                    add(Triple(date, "تحویل", "${order.title} • سفارش #${order.id}"))
+                }
+            }
+            garments.forEach { garment ->
+                val order = orders.firstOrNull { it.id == garment.orderId } ?: return@forEach
+                val stageIndex = GarmentWorkflowStages.indexOf(garment.stage)
+                if (stageIndex in 0..1) JalaliDate.normalize(garment.firstFittingDateJalali)?.let { date ->
+                    add(Triple(date, "پرو اول", "${garment.garmentName} • ${order.title}"))
+                }
+                if (stageIndex in 0..2) JalaliDate.normalize(garment.secondFittingDateJalali)?.let { date ->
+                    add(Triple(date, "پرو دوم", "${garment.garmentName} • ${order.title}"))
+                }
+            }
+        }.sortedBy { it.first }
+    }
+    val dayEvents = events.filter { it.first == selectedDate }
+    val overloadedDates = events.groupingBy { it.first }.eachCount().filterValues { it > dailyCapacity }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("تقویم کاری مزون", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("ظرفیت روزانه مزون", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = dailyCapacityText,
+            onValueChange = { raw ->
+                val normalized = raw.map { ch -> when (ch) { in '۰'..'۹' -> ('0'.code + ch.code - '۰'.code).toChar(); in '٠'..'٩' -> ('0'.code + ch.code - '٠'.code).toChar(); else -> ch } }.filter { it.isDigit() }.take(2).joinToString("")
+                dailyCapacityText = normalized
+                normalized.toIntOrNull()?.takeIf { it in 1..50 }?.let { capacityPrefs.edit().putInt("daily_limit", it).apply() }
+            },
+            label = { Text("حداکثر تعداد پرو و تحویل در روز") },
+            supportingText = { Text("عدد بین ۱ تا ۵۰؛ مقدار انتخابی روی گوشی ذخیره می‌شود.") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("روزهای دارای تداخل در این ماه: ${overloadedDates.keys.count { it.startsWith(monthKey) }}", color = if (overloadedDates.keys.any { it.startsWith(monthKey) }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            Text("ظرفیت: $dailyCapacity کار", style = MaterialTheme.typography.bodySmall)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { monthOffset-- }) { Text("ماه قبل") }
+            Text("$year/${month.toString().padStart(2, '0')}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { monthOffset++ }) { Text("ماه بعد") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            listOf("ش", "ی", "د", "س", "چ", "پ", "ج").forEach { Text(it, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontWeight = FontWeight.Bold) }
+        }
+        val cells = (0 until firstDayOffset).map { "" } + (1..daysInMonth).map { it.toString() }
+        cells.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                week.forEach { day ->
+                    val date = if (day.isBlank()) "" else "$monthKey/${day.padStart(2, '0')}"
+                    val count = events.count { it.first == date }
+                    val chosen = date.isNotBlank() && selectedDate == date
+                    Box(Modifier.weight(1f).height(54.dp).then(if (chosen) Modifier.background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium) else Modifier).clickable(enabled = date.isNotBlank()) { selectedDate = date }.padding(3.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            Text(day, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal)
+                            if (count > 0) Text("•".repeat(count.coerceAtMost(3)), color = if (count > dailyCapacity) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                            if (count > dailyCapacity) Text("!", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        HorizontalDivider()
+        Text("برنامه روز $selectedDate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("کارهای برنامه‌ریزی‌شده: ${dayEvents.size} از $dailyCapacity")
+            Text("ظرفیت باقی‌مانده: ${(dailyCapacity - dayEvents.size).coerceAtLeast(0)}")
+        }
+        if (dayEvents.size > dailyCapacity) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+                Text("تداخل کاری: ${dayEvents.size - dailyCapacity} مورد بیشتر از ظرفیت روزانه ثبت شده است. تاریخ پرو یا تحویل را جابه‌جا کنید.", modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        }
+        if (dayEvents.isEmpty()) Text("برای این روز کاری ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        dayEvents.forEach { event ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(event.second, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(event.third)
+                }
+            }
+        }
+        val overdue = events.filter { it.first < JalaliDate.today() }
+        if (overdue.isNotEmpty()) {
+            HorizontalDivider()
+            Text("موعدهای گذشته", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            overdue.take(30).forEach { event ->
+                ListItem(headlineContent = { Text(event.third) }, supportingContent = { Text("${event.second} • ${event.first}") })
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerScreen(
+    customers: List<Customer>,
+    orders: List<SewingOrder>,
+    measurements: List<CustomerMeasurement>,
+    measurementTemplates: List<MeasurementTemplate>,
+    garments: List<Garment>,
+    corrections: List<GarmentCorrection>,
+    orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
+    modifier: Modifier = Modifier,
+    onSave: (String, String) -> Unit,
+    onUpdate: (Customer) -> Unit,
+    onAddMeasurement: (CustomerMeasurement) -> Unit,
+    onUpdateMeasurement: (CustomerMeasurement) -> Unit,
+    onDeleteMeasurement: (CustomerMeasurement) -> Unit,
+    onOpenMeasurements: () -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var search by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<Customer?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editPhone by remember { mutableStateOf("") }
+    var expandedCustomer by remember { mutableStateOf<Long?>(null) }
+    var contactMessage by remember { mutableStateOf("") }
+    var measurementType by remember { mutableStateOf("") }
+    var measurementName by remember { mutableStateOf("") }
+    var measurementValue by remember { mutableStateOf("") }
+    var measurementUnit by remember { mutableStateOf("سانتی‌متر") }
+    var measurementNote by remember { mutableStateOf("") }
+    var editingMeasurement by remember { mutableStateOf<CustomerMeasurement?>(null) }
+    var editMeasurementName by remember { mutableStateOf("") }
+    var editMeasurementValue by remember { mutableStateOf("") }
+    var editMeasurementType by remember { mutableStateOf("") }
+    var editMeasurementUnit by remember { mutableStateOf("") }
+    var editMeasurementNote by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val contactPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            runCatching {
+                var pickedName = ""
+                var pickedPhone = ""
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME),
+                    null, null, null
+                )?.use { contactCursor ->
+                    if (contactCursor.moveToFirst()) {
+                        val contactId = contactCursor.getString(0)
+                        pickedName = contactCursor.getString(1).orEmpty().trim()
+                        context.contentResolver.query(
+                            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                            arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                            "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
+                            arrayOf(contactId),
+                            "${ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY} DESC, ${ContactsContract.CommonDataKinds.Phone.IS_PRIMARY} DESC"
+                        )?.use { phoneCursor ->
+                            if (phoneCursor.moveToFirst()) pickedPhone = phoneCursor.getString(0).orEmpty().trim()
+                        }
+                    }
+                }
+                if (pickedName.isNotBlank()) {
+                    val normalized = pickedPhone.filter(Char::isDigit).takeLast(10)
+                    val duplicate = customers.firstOrNull {
+                        normalized.isNotBlank() && it.phone.filter(Char::isDigit).takeLast(10) == normalized
+                    }
+                    if (duplicate != null) {
+                        editing = duplicate
+                        editName = pickedName.ifBlank { duplicate.fullName }
+                        editPhone = pickedPhone
+                        contactMessage = "این شماره قبلاً ثبت شده است؛ اطلاعات مشتری برای به‌روزرسانی باز شد."
+                    } else {
+                        name = pickedName
+                        phone = pickedPhone
+                        contactMessage = if (pickedPhone.isBlank()) "مخاطب انتخاب شد؛ برای او شماره تلفنی ثبت نشده است." else "مخاطب انتخاب شد؛ برای افزودن به مشتریان، ذخیره را بزنید."
+                    }
+                } else contactMessage = "اطلاعات مخاطب خوانده نشد."
+            }.onFailure { contactMessage = "خواندن اطلاعات مخاطب انجام نشد." }
+        }
+    }
+    fun dialCustomer(number: String) {
+        if (number.isBlank()) return
+        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))) }
+    }
+    fun messageCustomer(number: String) {
+        if (number.isBlank()) return
+        runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null))) }
+    }
+    fun saveToPhoneContacts(customer: Customer) {
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            type = ContactsContract.Contacts.CONTENT_TYPE
+            putExtra(ContactsContract.Intents.Insert.NAME, customer.fullName)
+            putExtra(ContactsContract.Intents.Insert.PHONE, customer.phone)
+            putExtra(ContactsContract.Intents.Insert.PHONE_TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+        }
+        runCatching { context.startActivity(intent) }.onFailure { contactMessage = "برنامه مخاطبین برای ذخیره در دسترس نیست." }
+    }
+    val shown = customers.filter {
+        it.fullName.contains(search, ignoreCase = true) || it.phone.contains(search)
+    }
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("ثبت مشتری", style = MaterialTheme.typography.titleLarge)
+        OutlinedButton(onClick = onOpenMeasurements, modifier = Modifier.fillMaxWidth()) {
+            Text("ورود به صفحه مستقل اندازه‌گیری مشتری")
+        }
+        OutlinedTextField(name, { name = it }, label = { Text("نام و نام خانوادگی") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(phone, { phone = it }, label = { Text("شماره تماس") }, modifier = Modifier.fillMaxWidth())
+        OutlinedButton(
+            onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("انتخاب / همگام‌سازی از مخاطبین گوشی") }
+        if (contactMessage.isNotBlank()) Text(contactMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        Button(onClick = {
+            if (name.isNotBlank()) { onSave(name.trim(), phone.trim()); name = ""; phone = "" }
+        }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره مشتری") }
+        OutlinedTextField(search, { search = it }, label = { Text("جست‌وجوی نام یا شماره") }, modifier = Modifier.fillMaxWidth())
+        Text("تعداد مشتریان: ${customers.size}")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(shown) { c ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(c.fullName, style = MaterialTheme.typography.titleMedium)
+                        if (c.phone.isNotBlank()) Text(c.phone)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { dialCustomer(c.phone) }, enabled = c.phone.isNotBlank()) { Text("تماس") }
+                            TextButton(onClick = { messageCustomer(c.phone) }, enabled = c.phone.isNotBlank()) { Text("پیامک") }
+                            TextButton(onClick = { saveToPhoneContacts(c) }, enabled = c.phone.isNotBlank()) { Text("ذخیره در مخاطبین") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { expandedCustomer = if (expandedCustomer == c.id) null else c.id }) {
+                                Text(if (expandedCustomer == c.id) "بستن سوابق" else "مشاهده پرونده و سوابق")
+                            }
+                            TextButton(onClick = { editing = c; editName = c.fullName; editPhone = c.phone }) { Text("ویرایش") }
+                        }
+                        if (expandedCustomer == c.id) {
+                            HorizontalDivider()
+                            OutlinedButton(onClick = {
+                                val customerOrders = orders.filter { it.customerId == c.id }.sortedByDescending { it.createdAt }
+                                val customerOrderIds = customerOrders.map { it.id }.toSet()
+                                val customerGarments = garments.filter { it.orderId in customerOrderIds }
+                                val customerGarmentIds = customerGarments.map { it.id }.toSet()
+                                val customerCorrections = corrections.filter { it.garmentId in customerGarmentIds }
+                                val currentMeasurements = measurements.filter { it.customerId == c.id }
+                                val html = buildCustomerReportHtml(context, c, currentMeasurements, customerOrders, customerGarments, customerCorrections, orderMeasurementSnapshots)
+                                val webView = WebView(context)
+                                webView.settings.defaultTextEncodingName = "UTF-8"
+                                webView.webViewClient = object : WebViewClient() {
+                                    override fun onPageFinished(view: WebView, url: String?) {
+                                        val printManager = context.getSystemService(android.content.Context.PRINT_SERVICE) as PrintManager
+                                        val adapter = view.createPrintDocumentAdapter("Parvande-${c.id}")
+                                        printManager.print("پرونده ${c.fullName}", adapter, PrintAttributes.Builder().build())
+                                    }
+                                }
+                                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                            }, modifier = Modifier.fillMaxWidth()) { Text("تهیه PDF پرونده مشتری") }
+                            Text("اندازه‌های اختصاصی این مشتری", style = MaterialTheme.typography.titleSmall)
+                            Text("هر عنوان اندازه‌ای که لازم داری اضافه کن؛ می‌توانی آن را به نوع لباس هم مرتبط کنی.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedTextField(measurementType, { measurementType = it }, label = { Text("نوع لباس (مثلاً شلوار، مانتو، شومیز)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            val matchingTemplates = measurementTemplates.filter { it.garmentType.equals(measurementType.trim(), ignoreCase = true) }
+                            if (matchingTemplates.isNotEmpty()) {
+                                Text("اندازه‌های آماده ${measurementType.trim()} برای این مشتری:", style = MaterialTheme.typography.titleSmall)
+                                matchingTemplates.forEach { template ->
+                                    val previous = measurements.firstOrNull {
+                                        it.customerId == c.id && it.garmentType.equals(template.garmentType, ignoreCase = true) && it.measurementName.equals(template.measurementName, ignoreCase = true)
+                                    }
+                                    var templateValue by remember(c.id, template.id, previous?.id, previous?.measurementValue) {
+                                        mutableStateOf(previous?.measurementValue.orEmpty())
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        OutlinedTextField(
+                                            value = templateValue,
+                                            onValueChange = { templateValue = it },
+                                            label = { Text(template.measurementName) },
+                                            suffix = { Text(template.unit) },
+                                            modifier = Modifier.weight(1f),
+                                            singleLine = true
+                                        )
+                                        TextButton(
+                                            enabled = templateValue.isNotBlank(),
+                                            onClick = {
+                                                val updated = CustomerMeasurement(
+                                                    id = previous?.id ?: 0,
+                                                    customerId = c.id,
+                                                    garmentType = template.garmentType,
+                                                    measurementName = template.measurementName,
+                                                    measurementValue = templateValue.trim(),
+                                                    unit = template.unit,
+                                                    note = previous?.note.orEmpty()
+                                                )
+                                                if (previous == null) onAddMeasurement(updated) else onUpdateMeasurement(updated)
+                                            }
+                                        ) { Text(if (previous == null) "ثبت" else "بروزرسانی") }
+                                    }
+                                }
+                            }
+                            OutlinedTextField(measurementName, { measurementName = it }, label = { Text("عنوان اندازه جدید؛ مثلاً دور مچ") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedTextField(measurementValue, { measurementValue = it }, label = { Text("مقدار") }, modifier = Modifier.weight(1f), singleLine = true)
+                                OutlinedTextField(measurementUnit, { measurementUnit = it }, label = { Text("واحد") }, modifier = Modifier.weight(1f), singleLine = true)
+                            }
+                            OutlinedTextField(measurementNote, { measurementNote = it }, label = { Text("توضیح (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            Button(onClick = {
+                                if (measurementName.isNotBlank() && measurementValue.isNotBlank()) {
+                                    onAddMeasurement(CustomerMeasurement(customerId = c.id, garmentType = measurementType.trim(), measurementName = measurementName.trim(), measurementValue = measurementValue.trim(), unit = measurementUnit.trim().ifBlank { "" }, note = measurementNote.trim()))
+                                    measurementType = ""; measurementName = ""; measurementValue = ""; measurementUnit = "سانتی‌متر"; measurementNote = ""
+                                }
+                            }, enabled = measurementName.isNotBlank() && measurementValue.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ثبت اندازه اختصاصی") }
+                            val customerMeasurements = measurements.filter { it.customerId == c.id }
+                            if (customerMeasurements.isEmpty()) Text("هنوز اندازه اختصاصی ثبت نشده است.", style = MaterialTheme.typography.bodySmall)
+                            customerMeasurements.forEach { m ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("${m.measurementName}: ${m.measurementValue} ${m.unit}")
+                                        if (m.garmentType.isNotBlank()) Text("نوع لباس: ${m.garmentType}", style = MaterialTheme.typography.bodySmall)
+                                        if (m.note.isNotBlank()) Text(m.note, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    TextButton(onClick = { editingMeasurement = m; editMeasurementName = m.measurementName; editMeasurementValue = m.measurementValue; editMeasurementType = m.garmentType; editMeasurementUnit = m.unit; editMeasurementNote = m.note }) { Text("ویرایش") }
+                                    TextButton(onClick = { onDeleteMeasurement(m) }) { Text("حذف") }
+                                }
+                                HorizontalDivider()
+                            }
+                            HorizontalDivider()
+                            val history = orders.filter { it.customerId == c.id }
+                            val customerOrderIds = history.map { it.id }.toSet()
+                            val customerGarments = garments.filter { it.orderId in customerOrderIds }
+                            val garmentById = customerGarments.associateBy { it.id }
+                            val customerCorrections = corrections.filter { it.garmentId in garmentById.keys }
+                            val galleryPhotos = customerCorrections.flatMap { correction ->
+                                val garment = garmentById[correction.garmentId]
+                                val order = history.firstOrNull { it.id == garment?.orderId }
+                                buildList {
+                                    correction.beforePhotoUri?.takeIf { it.isNotBlank() }?.let { add(Triple(it, "قبل از اصلاح", "${order?.title.orEmpty()} • ${garment?.garmentName.orEmpty()} • ${correction.title}")) }
+                                    correction.afterPhotoUri?.takeIf { it.isNotBlank() }?.let { add(Triple(it, "بعد از اصلاح", "${order?.title.orEmpty()} • ${garment?.garmentName.orEmpty()} • ${correction.title}")) }
+                                }
+                            }
+                            Text("گالری تصاویر مشتری", style = MaterialTheme.typography.titleSmall)
+                            if (galleryPhotos.isEmpty()) Text("هنوز عکسی برای اصلاحات این مشتری ثبت نشده است.", style = MaterialTheme.typography.bodySmall)
+                            else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                galleryPhotos.forEach { (photoUri, photoKind, photoDescription) ->
+                                    Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        AndroidView(factory = { ctx -> ImageView(ctx).apply {
+                                            scaleType = ImageView.ScaleType.CENTER_CROP
+                                            setImageURI(Uri.parse(photoUri))
+                                        } }, modifier = Modifier.fillMaxWidth().height(130.dp))
+                                        Text(photoKind, style = MaterialTheme.typography.labelMedium)
+                                        Text(photoDescription, style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                                    }
+                                }
+                            }
+                            HorizontalDivider()
+                            Text("تعداد سفارش‌ها: ${history.size}", style = MaterialTheme.typography.titleSmall)
+                            if (history.isEmpty()) Text("هنوز سفارشی برای این مشتری ثبت نشده است.")
+                            history.forEach { order ->
+                                Text("• ${order.title} | موعد: ${order.dueDateJalali.ifBlank { "ثبت نشده" }} | اجرت: ${"%,d".format(order.wageToman)} تومان")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    editing?.let { customer ->
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text("ویرایش اطلاعات مشتری") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(editName, { editName = it }, label = { Text("نام و نام خانوادگی") })
+                    OutlinedTextField(editPhone, { editPhone = it }, label = { Text("شماره تماس") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (editName.isNotBlank()) onUpdate(customer.copy(fullName = editName.trim(), phone = editPhone.trim()))
+                    editing = null
+                }) { Text("ذخیره تغییرات") }
+            },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text("انصراف") } }
+        )
+    }
+    editingMeasurement?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editingMeasurement = null },
+            title = { Text("ویرایش اندازه اختصاصی") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(editMeasurementType, { editMeasurementType = it }, label = { Text("نوع لباس") })
+                    OutlinedTextField(editMeasurementName, { editMeasurementName = it }, label = { Text("عنوان اندازه") })
+                    OutlinedTextField(editMeasurementValue, { editMeasurementValue = it }, label = { Text("مقدار") })
+                    OutlinedTextField(editMeasurementUnit, { editMeasurementUnit = it }, label = { Text("واحد") })
+                    OutlinedTextField(editMeasurementNote, { editMeasurementNote = it }, label = { Text("توضیح") })
+                }
+            },
+            confirmButton = { TextButton(enabled = editMeasurementName.isNotBlank() && editMeasurementValue.isNotBlank(), onClick = {
+                onUpdateMeasurement(target.copy(garmentType = editMeasurementType.trim(), measurementName = editMeasurementName.trim(), measurementValue = editMeasurementValue.trim(), unit = editMeasurementUnit.trim(), note = editMeasurementNote.trim()))
+                editingMeasurement = null
+            }) { Text("ذخیره") } },
+            dismissButton = { TextButton(onClick = { editingMeasurement = null }) { Text("انصراف") } }
+        )
+    }
+}
+
+private fun htmlEscape(value: String): String = value
+    .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    .replace("\"", "&quot;").replace("'", "&#39;")
+
+private fun buildCustomerReportHtml(
+    context: android.content.Context,
+    customer: Customer,
+    measurements: List<CustomerMeasurement>,
+    orders: List<SewingOrder>,
+    garments: List<Garment>,
+    corrections: List<GarmentCorrection>,
+    snapshots: List<OrderMeasurementSnapshot>
+): String {
+    val body = StringBuilder()
+    body.append("<h1>پرونده مشتری</h1><h2>${htmlEscape(customer.fullName)}</h2>")
+    body.append("<p>شماره تماس: ${htmlEscape(customer.phone.ifBlank { "ثبت نشده" })}</p>")
+    body.append("<h2>اندازه‌های فعلی مشتری</h2>")
+    if (measurements.isEmpty()) body.append("<p>اندازه‌ای ثبت نشده است.</p>")
+    measurements.forEach { m -> body.append("<p>• ${htmlEscape(m.garmentType)} — ${htmlEscape(m.measurementName)}: ${htmlEscape(m.measurementValue)} ${htmlEscape(m.unit)} ${htmlEscape(m.note)}</p>") }
+    body.append("<h2>سوابق سفارش‌ها</h2>")
+    if (orders.isEmpty()) body.append("<p>سفارشی ثبت نشده است.</p>")
+    orders.forEach { order ->
+        body.append("<section><h3>سفارش: ${htmlEscape(order.title)}</h3><p>تاریخ ثبت: ${java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa")).format(java.util.Date(order.createdAt))} | موعد: ${htmlEscape(order.dueDateJalali.ifBlank { "ثبت نشده" })}</p>")
+        body.append("<p>توضیحات: ${htmlEscape(order.description)} | اجرت کل: ${"%,d".format(order.wageToman)} تومان</p>")
+        garments.filter { it.orderId == order.id }.forEach { g ->
+            body.append("<h4>لباس: ${htmlEscape(g.garmentName)}</h4><p>پارچه: ${htmlEscape(g.fabric)} | مرحله: ${htmlEscape(g.stage)} | اجرت: ${"%,d".format(g.wageToman)} تومان</p><p>${htmlEscape(g.details)}</p>")
+            val garmentSnapshots = snapshots.filter { it.orderId == order.id && (it.garmentId == g.id || it.garmentId == null) }
+            if (garmentSnapshots.isNotEmpty()) {
+                body.append("<p><b>اندازه‌های ثبت‌شده هنگام سفارش:</b></p>")
+                garmentSnapshots.forEach { m -> body.append("<p>• ${htmlEscape(m.measurementName)}: ${htmlEscape(m.measurementValue)} ${htmlEscape(m.unit)} ${htmlEscape(m.note)}</p>") }
+            }
+            val garmentCorrections = corrections.filter { it.garmentId == g.id }
+            if (garmentCorrections.isNotEmpty()) {
+                body.append("<p><b>اصلاحات و پروها:</b></p>")
+                garmentCorrections.forEach { fix ->
+                    body.append("<p>• ${htmlEscape(fix.correctionDateJalali)} | ${htmlEscape(fix.fittingStage)} | ${htmlEscape(fix.title)}: ${htmlEscape(fix.description)}</p>")
+                    fun imageTag(raw: String?, label: String): String {
+                        if (raw.isNullOrBlank()) return ""
+                        return runCatching {
+                            val uri = Uri.parse(raw)
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching ""
+                            if (bytes.size > 5 * 1024 * 1024) return@runCatching ""
+                            val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
+                            val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                            "<div class='photo'><b>${htmlEscape(label)}</b><br><img src='data:$mime;base64,$encoded'></div>"
+                        }.getOrDefault("")
+                    }
+                    body.append(imageTag(fix.beforePhotoUri, "عکس قبل از اصلاح"))
+                    body.append(imageTag(fix.afterPhotoUri, "عکس بعد از اصلاح"))
+                }
+            }
+        }
+        body.append("</section>")
+    }
+    return """<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
+        body{font-family:sans-serif;direction:rtl;text-align:right;font-size:12pt;line-height:1.8;color:#222;margin:24px}
+        h1{text-align:center;border-bottom:2px solid #444;padding-bottom:12px}h2{background:#eee;padding:7px}h3{border-bottom:1px solid #aaa;padding-bottom:5px}h4{margin-bottom:0}section{margin-bottom:18px}p{margin:4px 0}.photo{display:inline-block;width:46%;vertical-align:top;margin:8px 1%;page-break-inside:avoid}.photo img{width:100%;max-height:360px;object-fit:contain;border:1px solid #bbb}
+        </style></head><body>$body</body></html>"""
+}
+
+@Composable
+private fun MeasurementScreen(
+    customers: List<Customer>,
+    measurements: List<CustomerMeasurement>,
+    templates: List<MeasurementTemplate>,
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit,
+    onAddMeasurement: (CustomerMeasurement) -> Unit,
+    onUpdateMeasurement: (CustomerMeasurement) -> Unit
+) {
+    var selectedCustomerId by remember(customers) { mutableStateOf(customers.firstOrNull()?.id) }
+    var customerMenuExpanded by remember { mutableStateOf(false) }
+    var garmentType by remember { mutableStateOf("") }
+    var newName by remember { mutableStateOf("") }
+    var newValue by remember { mutableStateOf("") }
+    var newUnit by remember { mutableStateOf("سانتی‌متر") }
+    var newNote by remember { mutableStateOf("") }
+    val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
+    val customerMeasurements = measurements.filter { it.customerId == selectedCustomerId }
+    val matchingTemplates = templates.filter { it.garmentType.equals(garmentType.trim(), ignoreCase = true) }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("اندازه‌گیری مشتری", style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onBack) { Text("بازگشت") }
+        }
+        if (customers.isEmpty()) {
+            Text("ابتدا یک مشتری ثبت کن تا اندازه‌های او را وارد کنی.")
+        } else {
+            Box {
+                OutlinedButton(onClick = { customerMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(selectedCustomer?.fullName ?: "انتخاب مشتری")
+                }
+                DropdownMenu(expanded = customerMenuExpanded, onDismissRequest = { customerMenuExpanded = false }) {
+                    customers.forEach { customer ->
+                        DropdownMenuItem(text = { Text("${customer.fullName} — ${customer.phone}") }, onClick = {
+                            selectedCustomerId = customer.id
+                            customerMenuExpanded = false
+                        })
+                    }
+                }
+            }
+            OutlinedTextField(garmentType, { garmentType = it }, label = { Text("نوع لباس؛ مثلاً شلوار، مانتو، شومیز") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            if (matchingTemplates.isNotEmpty()) {
+                Text("فیلدهای آماده این نوع لباس", style = MaterialTheme.typography.titleMedium)
+                matchingTemplates.forEach { template ->
+                    val previous = customerMeasurements.firstOrNull {
+                        it.garmentType.equals(template.garmentType, true) && it.measurementName.equals(template.measurementName, true)
+                    }
+                    var value by remember(selectedCustomerId, template.id, previous?.id, previous?.measurementValue) {
+                        mutableStateOf(previous?.measurementValue.orEmpty())
+                    }
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            OutlinedTextField(value, { value = it }, label = { Text(template.measurementName) }, suffix = { Text(template.unit) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            TextButton(enabled = value.isNotBlank(), onClick = {
+                                val item = CustomerMeasurement(
+                                    id = previous?.id ?: 0,
+                                    customerId = selectedCustomerId ?: return@TextButton,
+                                    garmentType = template.garmentType,
+                                    measurementName = template.measurementName,
+                                    measurementValue = value.trim(),
+                                    unit = template.unit,
+                                    note = previous?.note.orEmpty(),
+                                    createdAt = previous?.createdAt ?: System.currentTimeMillis()
+                                )
+                                if (previous == null) onAddMeasurement(item) else onUpdateMeasurement(item)
+                            }) { Text(if (previous == null) "ثبت اندازه" else "ذخیره تغییر") }
+                        }
+                    }
+                }
+            }
+            Text("افزودن فیلد اندازه جدید", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(newName, { newName = it }, label = { Text("نام اندازه؛ مثلاً دور مچ") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(newValue, { newValue = it }, label = { Text("مقدار") }, modifier = Modifier.weight(1f), singleLine = true)
+                OutlinedTextField(newUnit, { newUnit = it }, label = { Text("واحد") }, modifier = Modifier.weight(1f), singleLine = true)
+            }
+            OutlinedTextField(newNote, { newNote = it }, label = { Text("توضیحات (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(onClick = {
+                val customerId = selectedCustomerId ?: return@Button
+                if (garmentType.isNotBlank() && newName.isNotBlank() && newValue.isNotBlank()) {
+                    onAddMeasurement(CustomerMeasurement(
+                        customerId = customerId,
+                        garmentType = garmentType.trim(),
+                        measurementName = newName.trim(),
+                        measurementValue = newValue.trim(),
+                        unit = newUnit.ifBlank { "سانتی‌متر" },
+                        note = newNote.trim()
+                    ))
+                    newName = ""; newValue = ""; newNote = ""
+                }
+            }, enabled = selectedCustomerId != null && garmentType.isNotBlank() && newName.isNotBlank() && newValue.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                Text("ثبت اندازه و افزودن این فیلد به الگوی مشترک")
+            }
+            HorizontalDivider()
+            Text("سوابق اندازه‌گیری ${selectedCustomer?.fullName ?: "مشتری"}", style = MaterialTheme.typography.titleMedium)
+            if (customerMeasurements.isEmpty()) Text("هنوز اندازه‌ای برای این مشتری ثبت نشده است.")
+            customerMeasurements.sortedByDescending { it.createdAt }.forEach { item ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("${item.garmentType.ifBlank { "عمومی" }} — ${item.measurementName}: ${item.measurementValue} ${item.unit}")
+                        Text("تاریخ ثبت: ${JalaliDate.dateOf(item.createdAt)}", style = MaterialTheme.typography.bodySmall)
+                        if (item.note.isNotBlank()) Text(item.note, style = MaterialTheme.typography.bodySmall)
+                        Text("برای ویرایش مقدار، نوع لباس را بالا انتخاب کن؛ فیلد مربوطه را تغییر بده و ذخیره را بزن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrderScreen(
+    customers: List<Customer>,
+    orders: List<SewingOrder>,
+    garments: List<Garment>,
+    payments: List<Payment>,
+    orderChangeHistory: List<OrderChangeHistory>,
+    paymentHistory: List<PaymentHistory>,
+    orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
+    modifier: Modifier = Modifier,
+    onSave: (Long, List<GarmentDraft>, String, String, Long) -> Unit,
+    onUpdate: (SewingOrder) -> Unit,
+    onDelete: (Long) -> Unit
+) {
+    var selectedId by remember { mutableStateOf<Long?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    var garmentDrafts by remember { mutableStateOf(listOf(GarmentDraft())) }
+    var description by remember { mutableStateOf("") }
+    var due by remember { mutableStateOf("") }
+    var advanceAmount by remember { mutableStateOf("") }
+    var deleteTarget by remember { mutableStateOf<SewingOrder?>(null) }
+    var editTarget by remember { mutableStateOf<SewingOrder?>(null) }
+    var editTitle by remember { mutableStateOf("") }
+    var editDescription by remember { mutableStateOf("") }
+    var editDue by remember { mutableStateOf("") }
+    var historyTarget by remember { mutableStateOf<SewingOrder?>(null) }
+    val context = LocalContext.current
+    var photoTargetIndex by remember { mutableIntStateOf(-1) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val targetIndex = photoTargetIndex
+            if (targetIndex in garmentDrafts.indices) garmentDrafts = garmentDrafts.toMutableList().also { it[targetIndex] = it[targetIndex].copy(photoUri = uri.toString()) }
+        }
+    }
+    val customerName = customers.firstOrNull { it.id == selectedId }?.fullName ?: "انتخاب مشتری"
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("ثبت سفارش جدید", style = MaterialTheme.typography.titleLarge)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(customerName) }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                customers.forEach { customer ->
+                    DropdownMenuItem(
+                        text = { Text("${customer.fullName} - ${customer.phone}") },
+                        onClick = { selectedId = customer.id; expanded = false }
+                    )
+                }
+            }
+        }
+        Text("لباس‌های این مراجعه", style = MaterialTheme.typography.titleMedium)
+        Text("می‌توانی چند مدل لباس را زیر یک سفارش و یک مراجعه ثبت کنی. هر لباس مرحله دوخت مستقل دارد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        garmentDrafts.forEachIndexed { index, draft ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("لباس ${index + 1}", style = MaterialTheme.typography.titleSmall)
+                        if (garmentDrafts.size > 1) TextButton(onClick = {
+                            garmentDrafts = garmentDrafts.filterIndexed { i, _ -> i != index }
+                        }) { Text("حذف") }
+                    }
+                    OutlinedTextField(
+                        value = draft.name,
+                        onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(name = value) } },
+                        label = { Text("نوع لباس؛ مثلاً مانتو، شلوار، شومیز") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = draft.fabric,
+                        onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(fabric = value) } },
+                        label = { Text("نوع پارچه (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = draft.details,
+                        onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(details = value) } },
+                        label = { Text("مدل و توضیحات این لباس (اختیاری)") }, modifier = Modifier.fillMaxWidth(), minLines = 1
+                    )
+                    OutlinedTextField(
+                        value = draft.wageToman,
+                        onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value.filter(Char::isDigit)) } },
+                        label = { Text("اجرت همین لباس به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    OutlinedButton(onClick = { photoTargetIndex = index; photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (draft.photoUri.isNullOrBlank()) "انتخاب عکس پارچه یا مدل از گالری" else "تغییر عکس پارچه یا مدل")
+                    }
+                    if (!draft.photoUri.isNullOrBlank()) {
+                        AndroidView(factory = { view -> ImageView(view).apply { setImageURI(Uri.parse(draft.photoUri)); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } }, modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp))
+                    }
+                    if (draft.wageToman.isNotBlank() && MoneyInput.parseNonNegative(draft.wageToman) == null) {
+                        Text("مبلغ این لباس معتبر نیست.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        OutlinedButton(onClick = { garmentDrafts = garmentDrafts + GarmentDraft() }, modifier = Modifier.fillMaxWidth()) {
+            Text("+ افزودن لباس دیگر")
+        }
+        OutlinedTextField(description, { description = it }, label = { Text("توضیحات مشترک کل سفارش (اختیاری)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+        JalaliDatePickerField(value = due, onValueChange = { due = it }, label = "موعد تحویل کل سفارش (اختیاری)")
+        OutlinedTextField(advanceAmount, { advanceAmount = it.filter(Char::isDigit) },
+            label = { Text("دریافت بیعانه هنگام ثبت سفارش (تومان، اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        if (advanceAmount.isNotBlank() && MoneyInput.parseNonNegative(advanceAmount) == null) Text("مبلغ بیعانه معتبر نیست.", color = MaterialTheme.colorScheme.error)
+        if (due.isNotBlank() && JalaliDate.normalize(due) == null) Text("تاریخ را به شکل سال/ماه/روز و با ماه ۱ تا ۱۲ وارد کن.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        val totalDraftWage = garmentDrafts.filter { it.name.isNotBlank() }.sumOf { MoneyInput.parseNonNegative(it.wageToman) ?: 0L }
+        Text("جمع اجرت لباس‌ها: ${"%,d".format(totalDraftWage)} تومان", style = MaterialTheme.typography.titleMedium)
+        Button(onClick = {
+            val id = selectedId
+            if (id != null && garmentDrafts.any { it.name.isNotBlank() }) {
+                val normalizedDue = if (due.isBlank()) "" else JalaliDate.normalize(due) ?: return@Button
+                val validWages = garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null }
+                if (!validWages) return@Button
+                val advance = MoneyInput.parseNonNegative(advanceAmount) ?: 0L
+                onSave(id, garmentDrafts.filter { it.name.isNotBlank() }, description.trim(), normalizedDue, advance)
+                garmentDrafts = listOf(GarmentDraft()); description = ""; due = ""; advanceAmount = ""
+            }
+        }, enabled = selectedId != null && garmentDrafts.any { it.name.isNotBlank() } && garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null } && (due.isBlank() || JalaliDate.normalize(due) != null) && (advanceAmount.isBlank() || MoneyInput.parseNonNegative(advanceAmount) != null), modifier = Modifier.fillMaxWidth()) {
+            Text("ثبت یک سفارش با ${garmentDrafts.count { it.name.isNotBlank() }} لباس")
+        }
+        Divider()
+        Text("سفارش‌های ثبت‌شده: ${orders.size}")
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            orders.forEach { order ->
+                val customer = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری"
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(order.title, style = MaterialTheme.typography.titleMedium)
+                        val orderItems = garments.filter { it.orderId == order.id }
+                        if (orderItems.isNotEmpty()) {
+                            Text("تعداد لباس: ${orderItems.size}", style = MaterialTheme.typography.bodySmall)
+                            Text("لباس‌ها: ${orderItems.joinToString("، ") { "${it.garmentName} (${"%,d".format(it.wageToman)} تومان)" }}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("مشتری: $customer")
+                        if (order.dueDateJalali.isNotBlank()) Text("موعد: ${order.dueDateJalali}")
+                        val savedMeasurements = orderMeasurementSnapshots.filter { it.orderId == order.id }
+                        if (savedMeasurements.isNotEmpty()) {
+                            Text("اندازه‌های ثبت‌شده هنگام سفارش:", style = MaterialTheme.typography.labelLarge)
+                            orderItems.forEach { garment ->
+                                val garmentMeasures = savedMeasurements.filter { it.garmentId == garment.id }
+                                if (garmentMeasures.isNotEmpty()) {
+                                    Text("${garment.garmentName}:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                    garmentMeasures.forEach { m ->
+                                        Text("• ${m.measurementName}: ${m.measurementValue} ${m.unit}${m.note.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                            val legacyMeasures = savedMeasurements.filter { it.garmentId == null }
+                            if (legacyMeasures.isNotEmpty()) {
+                                Text("اندازه‌های مشترک/قدیمی:", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                legacyMeasures.forEach { m -> Text("• ${m.measurementName} (${m.garmentType}): ${m.measurementValue} ${m.unit}", style = MaterialTheme.typography.bodySmall) }
+                            }
+                        } else Text("برای این سفارش نسخه‌ای از اندازه‌ها ذخیره نشده است.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("اجرت: ${"%,d".format(order.wageToman)} تومان")
+                        Row {
+                            TextButton(onClick = {
+                                val receiptHtml = buildString {
+                                    append("<h1>رسید سفارش مزون مصطفوی</h1><h2>شماره سفارش: ${order.id}</h2>")
+                                    append("<p>مشتری: ${htmlEscape(customer)}</p><p>تاریخ ثبت: ${java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa")).format(java.util.Date(order.createdAt))}</p>")
+                                    append("<p>موعد تحویل: ${htmlEscape(order.dueDateJalali.ifBlank { "تعیین نشده" })}</p><h3>لباس‌ها</h3>")
+                                    orderItems.forEach { item -> append("<p>${htmlEscape(item.garmentName)} — ${"%,d".format(item.wageToman)} تومان</p><p>پارچه: ${htmlEscape(item.fabric)} | توضیحات: ${htmlEscape(item.details)}</p>") }
+                                    append("<h2>جمع اجرت: ${"%,d".format(order.wageToman)} تومان</h2><p>توضیحات سفارش: ${htmlEscape(order.description)}</p><p>با سپاس از انتخاب شما — مزون مصطفوی</p>")
+                                }
+                                val web = WebView(context)
+                                web.settings.defaultTextEncodingName = "UTF-8"
+                                web.webViewClient = object : WebViewClient() {
+                                    override fun onPageFinished(view: WebView, url: String?) {
+                                        val pm = context.getSystemService(android.content.Context.PRINT_SERVICE) as PrintManager
+                                        pm.print("رسید سفارش ${order.id}", view.createPrintDocumentAdapter("Receipt-${order.id}"), PrintAttributes.Builder().build())
+                                    }
+                                }
+                                web.loadDataWithBaseURL(null, "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><style>body{font-family:sans-serif;direction:rtl;text-align:right;line-height:1.9;margin:24px}h1{text-align:center}p{border-bottom:1px dotted #aaa;padding:4px}</style><body>$receiptHtml</body></html>", "text/html", "UTF-8", null)
+                            }) { Text("چاپ رسید") }
+                            TextButton(onClick = {
+                                editTarget = order; editTitle = order.title; editDescription = order.description
+                                editDue = order.dueDateJalali
+                            }) { Text("ویرایش") }
+                            TextButton(onClick = { historyTarget = order }) { Text("تاریخچه تغییرات") }
+                            TextButton(onClick = { deleteTarget = order }) { Text("حذف سفارش") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    historyTarget?.let { target ->
+        val events = orderChangeHistory.filter { it.orderId == target.id }
+        AlertDialog(
+            onDismissRequest = { historyTarget = null },
+            title = { Text("تاریخچه سفارش: ${target.title}") },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (events.isEmpty()) Text("برای این سفارش هنوز تغییری ثبت نشده است. تاریخچه از این نسخه به بعد ذخیره می‌شود.")
+                    events.forEach { event ->
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(java.text.SimpleDateFormat("yyyy/MM/dd  HH:mm", java.util.Locale.getDefault()).format(java.util.Date(event.changedAtMillis)), style = MaterialTheme.typography.labelMedium)
+                            if (event.oldTitle != event.newTitle) Text("عنوان: ${event.oldTitle} ← ${event.newTitle}")
+                            if (event.oldDescription != event.newDescription) Text("توضیحات: ${event.oldDescription.ifBlank { "ثبت‌نشده" }} ← ${event.newDescription.ifBlank { "ثبت‌نشده" }}")
+                            if (event.oldDueDateJalali != event.newDueDateJalali) Text("موعد: ${event.oldDueDateJalali.ifBlank { "ثبت‌نشده" }} ← ${event.newDueDateJalali.ifBlank { "ثبت‌نشده" }}")
+                            if (event.oldWageToman != event.newWageToman) Text("اجرت: ${"%,d".format(event.oldWageToman)} ← ${"%,d".format(event.newWageToman)} تومان")
+                        }
+                        HorizontalDivider()
+                    }
+                    val paymentEvents = paymentHistory.filter { it.orderId == target.id }
+                    Text("تاریخچه مالی پرداخت‌ها", style = MaterialTheme.typography.titleSmall)
+                    if (paymentEvents.isEmpty()) Text("تاریخچه پرداختی برای این سفارش ثبت نشده است.")
+                    paymentEvents.forEach { event ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${event.action} • ${java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(event.changedAtMillis))}")
+                            Text("مبلغ: ${event.oldAmountToman?.let { "%,d".format(it) } ?: "—"} ← ${event.newAmountToman?.let { "%,d".format(it) } ?: "—"} تومان")
+                            Text("تاریخ: ${event.oldPaymentDateJalali ?: "—"} ← ${event.newPaymentDateJalali ?: "—"}")
+                            Text("توضیحات: ${event.oldNote ?: "—"} ← ${event.newNote ?: "—"}")
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { historyTarget = null }) { Text("بستن") } }
+        )
+    }
+    editTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editTarget = null },
+            title = { Text("ویرایش سفارش") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(editTitle, { editTitle = it }, label = { Text("عنوان سفارش") })
+                    OutlinedTextField(editDescription, { editDescription = it }, label = { Text("توضیحات") })
+                    JalaliDatePickerField(value = editDue, onValueChange = { editDue = it }, label = "موعد تحویل")
+                    Text("برای تغییر اجرت، از بخش «مراحل دوخت» لباس موردنظر را ویرایش کن. جمع اجرت‌ها به‌صورت خودکار در حساب سفارش به‌روزرسانی می‌شود.", style = MaterialTheme.typography.bodySmall)
+                    if (editDue.isNotBlank() && JalaliDate.normalize(editDue) == null) Text("قالب تاریخ معتبر نیست.", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = { TextButton(enabled = editTitle.isNotBlank() && (editDue.isBlank() || JalaliDate.normalize(editDue) != null), onClick = {
+                onUpdate(target.copy(title = editTitle.trim(), description = editDescription.trim(), dueDateJalali = if (editDue.isBlank()) "" else JalaliDate.normalize(editDue)!!))
+                editTarget = null
+            }) { Text("ذخیره تغییرات") } },
+            dismissButton = { TextButton(onClick = { editTarget = null }) { Text("انصراف") } }
+        )
+    }
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("حذف سفارش") },
+            text = { Text("سفارش «${target.title}» و تمام لباس‌ها و پرداخت‌های وابسته به آن حذف می‌شوند. این کار قابل بازگشت نیست؛ قبل از ادامه از اطلاعات پشتیبان بگیر.") },
+            confirmButton = { TextButton(onClick = { onDelete(target.id); deleteTarget = null }) { Text("حذف قطعی") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("انصراف") } }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JalaliDatePickerField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String
+) {
+    var showPicker by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(label) },
+        placeholder = { Text("انتخاب تاریخ شمسی") },
+        trailingIcon = {
+            Row {
+                if (value.isNotBlank()) {
+                    TextButton(onClick = { onValueChange("") }) { Text("پاک‌کردن") }
+                }
+                TextButton(onClick = { showPicker = true }) { Text("تقویم") }
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    )
+    if (showPicker) {
+        val current = JalaliDate.normalize(value) ?: JalaliDate.today()
+        val parts = current.split("/")
+        var year by remember(showPicker) { mutableIntStateOf(parts[0].toInt()) }
+        var month by remember(showPicker) { mutableIntStateOf(parts[1].toInt()) }
+        var day by remember(showPicker) { mutableIntStateOf(parts[2].toInt()) }
+        val monthNames = listOf(
+            "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+            "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+        )
+        val dayNames = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+        val maxDay = if (month <= 6) 31 else if (month <= 11) 30 else if (JalaliDate.isLeapYear(year)) 30 else 29
+        val safeDay = day.coerceAtMost(maxDay)
+        val firstWeekday = remember(year, month) {
+            val cal = newPersianCalendar().apply {
+                clear()
+                set(android.icu.util.Calendar.YEAR, year)
+                set(android.icu.util.Calendar.MONTH, month - 1)
+                set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
+            }
+            // Persian week layout starts on Saturday.
+            cal.get(android.icu.util.Calendar.DAY_OF_WEEK) % 7
+        }
+        AlertDialog(
+            onDismissRequest = { showPicker = false },
+            title = { Text("انتخاب موعد تحویل") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { if (year > 1300) year-- }) { Text("سال قبل") }
+                        Text("$year", style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = { if (year < 1500) year++ }) { Text("سال بعد") }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = {
+                            if (month == 1) { if (year > 1300) { year--; month = 12 } }
+                            else month--
+                        }) { Text("ماه قبل") }
+                        Text(monthNames[month - 1], style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = {
+                            if (month == 12) { if (year < 1500) { year++; month = 1 } }
+                            else month++
+                        }) { Text("ماه بعد") }
+                    }
+                    Row(Modifier.fillMaxWidth()) {
+                        dayNames.forEach { name ->
+                            Text(name, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    val cells: List<Int?> = List(firstWeekday) { null } + (1..maxDay).map { it }
+                    cells.chunked(7).forEach { week ->
+                        Row(Modifier.fillMaxWidth()) {
+                            week.forEach { date ->
+                                Box(Modifier.weight(1f).padding(2.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    if (date == null) {
+                                        Spacer(Modifier.size(36.dp))
+                                    } else {
+                                        val selected = date == safeDay
+                                        TextButton(
+                                            onClick = { day = date },
+                                            modifier = Modifier.size(36.dp),
+                                            contentPadding = PaddingValues(0.dp),
+                                            colors = ButtonDefaults.textButtonColors(
+                                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                        ) {
+                                            if (selected) {
+                                                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary) {
+                                                    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                                        Text(date.toString(), color = MaterialTheme.colorScheme.onPrimary)
+                                                    }
+                                                }
+                                            } else Text(date.toString())
+                                        }
+                                    }
+                                }
+                            }
+                            repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onValueChange("%04d/%02d/%02d".format(java.util.Locale.ROOT, year, month, safeDay))
+                    showPicker = false
+                }) { Text("انتخاب") }
+            },
+            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("انصراف") } }
+        )
+    }
+}
+
+@Composable
+private fun PaymentScreen(
+    customers: List<Customer>,
+    orders: List<SewingOrder>,
+    paymentDao: PaymentDao,
+    paymentHistory: List<PaymentHistory>,
+    modifier: Modifier = Modifier,
+    onAddPayment: (Long, Long, String, String) -> Unit,
+    payments: List<Payment>,
+    onUpdatePayment: (Payment) -> Unit,
+    onDeletePayment: (Payment) -> Unit
+) {
+    var selectedOrderId by remember { mutableStateOf<Long?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    var amount by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var paid by remember { mutableLongStateOf(0L) }
+    var deletePaymentTarget by remember { mutableStateOf<Payment?>(null) }
+    var editPaymentTarget by remember { mutableStateOf<Payment?>(null) }
+    var editPaymentAmount by remember { mutableStateOf("") }
+    var editPaymentDate by remember { mutableStateOf("") }
+    var editPaymentNote by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val selectedOrder = orders.firstOrNull { it.id == selectedOrderId }
+    val customerName = customers.firstOrNull { it.id == selectedOrder?.customerId }?.fullName ?: ""
+    LaunchedEffect(selectedOrderId) {
+        val id = selectedOrderId
+        if (id != null) paymentDao.totalPaid(id).collect { paid = it }
+        else paid = 0L
+    }
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("ثبت و پیگیری پرداخت", style = MaterialTheme.typography.titleLarge)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(selectedOrder?.let { "$customerName — ${it.title}" } ?: "انتخاب سفارش")
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                orders.forEach { order ->
+                    val name = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری"
+                    DropdownMenuItem(
+                        text = { Text("$name — ${order.title}") },
+                        onClick = { selectedOrderId = order.id; expanded = false }
+                    )
+                }
+            }
+        }
+        if (selectedOrder != null) {
+            // Keep negative balances visible: they represent an overpayment that needs reconciliation.
+            val balance = selectedOrder.wageToman - paid
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("اجرت کل: ${"%,d".format(selectedOrder.wageToman)} تومان")
+                    Text("مجموع پرداختی: ${"%,d".format(paid)} تومان")
+                    Text("مانده حساب: ${"%,d".format(balance)} تومان", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            OutlinedTextField(amount, { amount = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' } },
+                label = { Text("مبلغ پرداختی به تومان") }, modifier = Modifier.fillMaxWidth())
+            val parsedPayment = MoneyInput.parseNonNegative(amount)
+            val preview = parsedPayment?.takeIf { it > 0L }?.let {
+                AccountCalculator.previewPayment(selectedOrder.wageToman, paid, it)
+            }
+            preview?.let { result ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
+                    containerColor = if (result.overpaymentToman > 0L) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+                )) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("مانده پس از این پرداخت: ${"%,d".format(result.balanceAfterPayment)} تومان")
+                        when {
+                            result.overpaymentToman > 0L -> Text("هشدار: مبلغ پرداختی ${"%,d".format(result.overpaymentToman)} تومان بیشتر از اجرت سفارش می‌شود. در صورت درست بودن مبلغ، می‌توانی ثبت کنی.", color = MaterialTheme.colorScheme.onErrorContainer)
+                            result.isSettled -> Text("با این پرداخت، حساب سفارش تسویه می‌شود.")
+                            else -> Text("پس از این پرداخت هنوز مبلغی از سفارش باقی می‌ماند.")
+                        }
+                    }
+                }
+            }
+            if (amount.isNotBlank() && parsedPayment == null) {
+                Text("مبلغ معتبر نیست یا بیش از ظرفیت عددی است.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            JalaliDatePickerField(value = date, onValueChange = { date = it }, label = "تاریخ پرداخت")
+            if (date.isNotBlank() && JalaliDate.normalize(date) == null) Text("قالب تاریخ معتبر نیست؛ نمونه: ۱۴۰۵/۰۹/۱۶", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            OutlinedTextField(note, { note = it },
+                label = { Text("توضیح؛ مثلاً بیعانه یا تسویه") }, modifier = Modifier.fillMaxWidth())
+            Button(
+                onClick = {
+                    val value = MoneyInput.parseNonNegative(amount)
+                    if (value != null && value > 0 && date.isNotBlank()) {
+                        onAddPayment(selectedOrder.id, value, JalaliDate.normalize(date) ?: return@Button, note.trim())
+                        amount = ""; note = ""
+                    }
+                },
+                enabled = MoneyInput.parseNonNegative(amount)?.let { it > 0 } == true && JalaliDate.normalize(date) != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("ثبت پرداخت") }
+            Text("سوابق پرداخت این سفارش", style = MaterialTheme.typography.titleMedium)
+            payments.filter { it.orderId == selectedOrder.id }.forEach { payment ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${"%,d".format(payment.amountToman)} تومان")
+                            Text("${payment.paymentDateJalali}  ${payment.note}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row {
+                            TextButton(onClick = {
+                                val currentPaid = payments.filter { it.orderId == selectedOrder.id }.sumOf { it.amountToman }
+                                val currentBalance = selectedOrder.wageToman - currentPaid
+                                val receiptHtml = buildString {
+                                    append("<h1>رسید دریافت وجه</h1><h2>مزون مصطفوی</h2>")
+                                    append("<p><b>شماره رسید:</b> ${payment.id}</p>")
+                                    append("<p><b>شماره سفارش:</b> ${selectedOrder.id}</p>")
+                                    append("<p><b>مشتری:</b> ${htmlEscape(customerName)}</p>")
+                                    append("<p><b>عنوان سفارش:</b> ${htmlEscape(selectedOrder.title)}</p>")
+                                    append("<p><b>تاریخ پرداخت:</b> ${htmlEscape(payment.paymentDateJalali)}</p>")
+                                    append("<h2>مبلغ دریافتی: ${"%,d".format(payment.amountToman)} تومان</h2>")
+                                    append("<p><b>شرح پرداخت:</b> ${htmlEscape(payment.note.ifBlank { "—" })}</p>")
+                                    append("<hr/><p>اجرت کل سفارش: ${"%,d".format(selectedOrder.wageToman)} تومان</p>")
+                                    append("<p>مجموع پرداختی‌های ثبت‌شده: ${"%,d".format(currentPaid)} تومان</p>")
+                                    append("<h3>مانده فعلی حساب: ${"%,d".format(currentBalance)} تومان</h3>")
+                                    append("<p>این رسید بابت دریافت وجه صادر شده است. با سپاس — مزون مصطفوی</p>")
+                                }
+                                val web = WebView(context)
+                                web.settings.defaultTextEncodingName = "UTF-8"
+                                web.webViewClient = object : WebViewClient() {
+                                    override fun onPageFinished(view: WebView, url: String?) {
+                                        val pm = context.getSystemService(android.content.Context.PRINT_SERVICE) as PrintManager
+                                        pm.print("رسید پرداخت ${payment.id}", view.createPrintDocumentAdapter("Payment-${payment.id}"), PrintAttributes.Builder().build())
+                                    }
+                                }
+                                web.loadDataWithBaseURL(null, "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><style>body{font-family:sans-serif;direction:rtl;text-align:right;line-height:2;margin:28px}h1,h2{text-align:center}p{border-bottom:1px dotted #aaa;padding:5px}</style><body>$receiptHtml</body></html>", "text/html", "UTF-8", null)
+                            }) { Text("چاپ رسید") }
+                            TextButton(onClick = {
+                                val currentPaid = payments.filter { it.orderId == selectedOrder.id }.sumOf { it.amountToman }
+                                val currentBalance = selectedOrder.wageToman - currentPaid
+                                val shareText = buildString {
+                                    appendLine("رسید دریافت وجه — مزون مصطفوی")
+                                    appendLine("شماره رسید: ${payment.id}")
+                                    appendLine("شماره سفارش: ${selectedOrder.id}")
+                                    appendLine("مشتری: $customerName")
+                                    appendLine("سفارش: ${selectedOrder.title}")
+                                    appendLine("تاریخ پرداخت: ${payment.paymentDateJalali}")
+                                    appendLine("مبلغ دریافتی: ${"%,d".format(payment.amountToman)} تومان")
+                                    appendLine("شرح پرداخت: ${payment.note.ifBlank { "—" }}")
+                                    appendLine("اجرت کل: ${"%,d".format(selectedOrder.wageToman)} تومان")
+                                    appendLine("مجموع پرداختی: ${"%,d".format(currentPaid)} تومان")
+                                    appendLine("مانده حساب: ${"%,d".format(currentBalance)} تومان")
+                                    appendLine("با سپاس — مزون مصطفوی")
+                                }
+                                shareReceiptPdf(
+                                    context,
+                                    "رسید پرداخت شماره ${payment.id} - مزون مصطفوی",
+                                    shareText
+                                )
+                            }) { Text("ارسال رسید") }
+                            TextButton(onClick = {
+                                editPaymentTarget = payment; editPaymentAmount = payment.amountToman.toString()
+                                editPaymentDate = payment.paymentDateJalali; editPaymentNote = payment.note
+                            }) { Text("ویرایش") }
+                            TextButton(onClick = { deletePaymentTarget = payment }) { Text("حذف") }
+                        }
+                    }
+                }
+            }
+            Text("تاریخچه تغییرات مالی (شامل پرداخت‌های حذف‌شده)", style = MaterialTheme.typography.titleSmall)
+            val orderAudit = paymentHistory.filter { it.orderId == selectedOrder.id }
+            if (orderAudit.isEmpty()) Text("هنوز رویداد مالی ثبت نشده است.", style = MaterialTheme.typography.bodySmall)
+            orderAudit.forEach { event ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${event.action} • ${java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(event.changedAtMillis))}")
+                        if (event.oldAmountToman != null || event.newAmountToman != null) Text("مبلغ: ${event.oldAmountToman?.let { "%,d".format(it) } ?: "—"} ← ${event.newAmountToman?.let { "%,d".format(it) } ?: "—"} تومان")
+                        if (event.oldPaymentDateJalali != null || event.newPaymentDateJalali != null) Text("تاریخ: ${event.oldPaymentDateJalali ?: "—"} ← ${event.newPaymentDateJalali ?: "—"}")
+                        if (event.oldNote != null || event.newNote != null) Text("توضیحات قبلی: ${event.oldNote ?: "—"} | جدید: ${event.newNote ?: "—"}")
+                    }
+                }
+            }
+            Text("تاریخ پرداخت را وارد کن تا سابقه مالی مرتب بماند.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text("برای ثبت پرداخت، ابتدا یک سفارش انتخاب کن.")
+        }
+    }
+    editPaymentTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editPaymentTarget = null },
+            title = { Text("ویرایش پرداخت") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(editPaymentAmount, { editPaymentAmount = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' } }, label = { Text("مبلغ به تومان") })
+                    val editedAmount = MoneyInput.parseNonNegative(editPaymentAmount)
+                    val targetOrder = orders.firstOrNull { it.id == target.orderId }
+                    val editPreview = if (targetOrder != null && editedAmount != null && editedAmount > 0L)
+                        AccountCalculator.previewEditedPayment(targetOrder.wageToman, payments, target.id, editedAmount)
+                    else null
+                    editPreview?.let { result ->
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
+                            containerColor = if (result.overpaymentToman > 0L) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
+                        )) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("مانده حساب پس از ویرایش: ${"%,d".format(result.balanceAfterPayment)} تومان")
+                                when {
+                                    result.overpaymentToman > 0L -> Text("هشدار: پس از این ویرایش، ${"%,d".format(result.overpaymentToman)} تومان اضافه‌پرداخت ثبت می‌شود.", color = MaterialTheme.colorScheme.onErrorContainer)
+                                    result.isSettled -> Text("با این مبلغ، حساب سفارش تسویه می‌شود.")
+                                    else -> Text("پس از ویرایش هنوز مبلغی از سفارش باقی می‌ماند.")
+                                }
+                            }
+                        }
+                    }
+                    if (editPaymentAmount.isNotBlank() && editedAmount == null) Text("مبلغ معتبر نیست یا بیش از ظرفیت عددی است.", color = MaterialTheme.colorScheme.error)
+                    JalaliDatePickerField(value = editPaymentDate, onValueChange = { editPaymentDate = it }, label = "تاریخ پرداخت")
+                    OutlinedTextField(editPaymentNote, { editPaymentNote = it }, label = { Text("توضیحات") })
+                    if (editPaymentDate.isNotBlank() && JalaliDate.normalize(editPaymentDate) == null) Text("قالب تاریخ معتبر نیست.", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = { TextButton(enabled = MoneyInput.parseNonNegative(editPaymentAmount)?.let { it > 0L } == true && JalaliDate.normalize(editPaymentDate) != null, onClick = {
+                onUpdatePayment(target.copy(amountToman = MoneyInput.parseNonNegative(editPaymentAmount)!!, paymentDateJalali = JalaliDate.normalize(editPaymentDate)!!, note = editPaymentNote.trim()))
+                editPaymentTarget = null
+            }) { Text("ذخیره تغییرات") } },
+            dismissButton = { TextButton(onClick = { editPaymentTarget = null }) { Text("انصراف") } }
+        )
+    }
+    deletePaymentTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deletePaymentTarget = null },
+            title = { Text("حذف پرداخت") },
+            text = { Text("پرداخت ${"%,d".format(target.amountToman)} تومان در تاریخ ${target.paymentDateJalali} حذف شود؟ این کار مانده حساب را تغییر می‌دهد.") },
+            confirmButton = { TextButton(onClick = { onDeletePayment(target); deletePaymentTarget = null }) { Text("حذف قطعی") } },
+            dismissButton = { TextButton(onClick = { deletePaymentTarget = null }) { Text("انصراف") } }
+        )
+    }
+}
+
+
+@Composable
+private fun RepairScreen(
+    customers: List<Customer>,
+    repairs: List<RepairOrder>,
+    repairPayments: List<RepairPayment>,
+    repairPaymentHistory: List<RepairPaymentHistory>,
+    repairExpenses: List<RepairExpense>,
+    modifier: Modifier = Modifier,
+    onAdd: (Long, String, String, String, Long) -> Unit,
+    onStatus: (RepairOrder, String) -> Unit,
+    onUpdate: (RepairOrder) -> Unit,
+    onDelete: (RepairOrder) -> Unit,
+    onAddRepairPayment: (Long, Long, String, String) -> Unit,
+    onUpdateRepairPayment: (RepairPayment) -> Unit,
+    onDeleteRepairPayment: (RepairPayment) -> Unit,
+    onAddRepairExpense: (Long, String, Long, String, String) -> Unit,
+    onDeleteRepairExpense: (RepairExpense) -> Unit
+) {
+    var customerId by remember { mutableStateOf<Long?>(null) }
+    var customerMenu by remember { mutableStateOf(false) }
+    var garment by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var due by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<RepairOrder?>(null) }
+    var deleteTarget by remember { mutableStateOf<RepairOrder?>(null) }
+    var showCompleted by remember { mutableStateOf(true) }
+    var searchText by remember { mutableStateOf("") }
+    var paymentTarget by remember { mutableStateOf<RepairOrder?>(null) }
+    var expenseTarget by remember { mutableStateOf<RepairOrder?>(null) }
+    val context = LocalContext.current
+    val selectedCustomer = customers.firstOrNull { it.id == customerId }
+    val visibleRepairs = repairs.filter { repair ->
+        val customerName = customers.firstOrNull { it.id == repair.customerId }?.fullName.orEmpty()
+        (showCompleted || repair.status != "تکمیل‌شده") &&
+            (searchText.isBlank() || listOf(customerName, repair.garmentName, repair.repairDescription, repair.dueDateJalali).any { it.contains(searchText.trim(), ignoreCase = true) })
+    }
+    val totalValue = repairs.fold(0L) { total, item ->
+        if (Long.MAX_VALUE - total < item.priceToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + item.priceToman.coerceAtLeast(0L)
+    }
+
+    fun clearForm() {
+        customerId = null
+        garment = ""
+        description = ""
+        due = ""
+        price = ""
+        editing = null
+    }
+
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("ثبت و مدیریت تعمیرات لباس", style = MaterialTheme.typography.titleLarge)
+        Card(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("کل تعمیرات: ${repairs.size}")
+                    Text("در انتظار انجام: ${repairs.count { it.status != "تکمیل‌شده" }}")
+                }
+                Column {
+                    Text("ارزش اجرت‌ها")
+                    Text("${"%,d".format(totalValue)} تومان", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+        Text(if (editing == null) "ثبت تعمیر جدید" else "ویرایش تعمیر شماره ${editing!!.id}", style = MaterialTheme.typography.titleMedium)
+        Box {
+            OutlinedButton(onClick = { customerMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(selectedCustomer?.fullName ?: "انتخاب مشتری")
+            }
+            DropdownMenu(expanded = customerMenu, onDismissRequest = { customerMenu = false }) {
+                customers.forEach { c -> DropdownMenuItem(text = { Text(c.fullName) }, onClick = { customerId = c.id; customerMenu = false }) }
+            }
+        }
+        OutlinedTextField(garment, { garment = it }, label = { Text("نوع لباس؛ مثلاً شلوار یا مانتو") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(description, { description = it }, label = { Text("شرح تعمیر؛ مثلاً کوتاهی، تعویض زیپ") }, modifier = Modifier.fillMaxWidth())
+        JalaliDatePickerField(value = due, onValueChange = { due = it }, label = "تاریخ تحویل")
+        OutlinedTextField(price, { price = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' || ch == '،' } }, label = { Text("اجرت تعمیر به تومان") }, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = customerId != null && garment.isNotBlank() && MoneyInput.parseNonNegative(price) != null,
+                onClick = {
+                    val amount = MoneyInput.parseNonNegative(price) ?: return@Button
+                    val date = JalaliDate.normalize(due) ?: due.trim()
+                    val current = editing
+                    if (current == null) onAdd(customerId!!, garment.trim(), description.trim(), date, amount)
+                    else onUpdate(current.copy(customerId = customerId!!, garmentName = garment.trim(), repairDescription = description.trim(), dueDateJalali = date, priceToman = amount))
+                    clearForm()
+                }, modifier = Modifier.weight(1f)
+            ) { Text(if (editing == null) "ثبت تعمیر" else "ذخیره ویرایش") }
+            if (editing != null) OutlinedButton(onClick = { clearForm() }) { Text("لغو") }
+        }
+        HorizontalDivider()
+        OutlinedTextField(
+            value = searchText,
+            onValueChange = { searchText = it },
+            label = { Text("جست‌وجوی مشتری، لباس یا نوع تعمیر") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("فهرست تعمیرات (${visibleRepairs.size})", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = { showCompleted = !showCompleted }) { Text(if (showCompleted) "فقط در انتظار" else "نمایش همه") }
+        }
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(visibleRepairs, key = { it.id }) { repair ->
+                val name = customers.firstOrNull { it.id == repair.customerId }?.fullName ?: "مشتری حذف‌شده"
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("$name — ${repair.garmentName}", style = MaterialTheme.typography.titleMedium)
+                        if (repair.repairDescription.isNotBlank()) Text(repair.repairDescription)
+                        val paid = repairPayments.filter { it.repairOrderId == repair.id }.fold(0L) { total, payment ->
+                            if (Long.MAX_VALUE - total < payment.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + payment.amountToman.coerceAtLeast(0L)
+                        }
+                        val balance = (repair.priceToman - paid).coerceAtLeast(0L)
+                        val credit = (paid - repair.priceToman).coerceAtLeast(0L)
+                        Text("موعد: ${repair.dueDateJalali.ifBlank { "ثبت نشده" }} | اجرت: ${"%,d".format(repair.priceToman)} تومان")
+                        Text("دریافتی: ${"%,d".format(paid)} تومان | مانده: ${"%,d".format(balance)} تومان" + if (credit > 0L) " | اضافه‌دریافتی: ${"%,d".format(credit)} تومان" else "")
+                        val directCosts = repairExpenses.filter { it.repairOrderId == repair.id }.fold(0L) { total, e -> if (Long.MAX_VALUE - total < e.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + e.amountToman.coerceAtLeast(0L) }
+                        Text("هزینه مستقیم: ${"%,d".format(directCosts)} تومان | سود برآوردی: ${"%,d".format(repair.priceToman - directCosts)} تومان", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("وضعیت: ${repair.status}", modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                editing = repair
+                                customerId = repair.customerId
+                                garment = repair.garmentName
+                                description = repair.repairDescription
+                                due = repair.dueDateJalali
+                                price = repair.priceToman.toString()
+                            }) { Text("ویرایش") }
+                            TextButton(onClick = { onStatus(repair, if (repair.status == "تکمیل‌شده") "ثبت‌شده" else "تکمیل‌شده") }) { Text(if (repair.status == "تکمیل‌شده") "بازگشایی" else "تکمیل شد") }
+                            TextButton(onClick = { paymentTarget = repair }) { Text("پرداخت‌ها") }
+                            TextButton(onClick = { expenseTarget = repair }) { Text("هزینه‌ها") }
+                            TextButton(onClick = {
+                                val customer = customers.firstOrNull { it.id == repair.customerId }
+                                val paidNow = repairPayments.filter { it.repairOrderId == repair.id }.fold(0L) { total, p ->
+                                    if (Long.MAX_VALUE - total < p.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + p.amountToman.coerceAtLeast(0L)
+                                }
+                                val remainingNow = (repair.priceToman - paidNow).coerceAtLeast(0L)
+                                val receipt = buildString {
+                                    appendLine("مزون مصطفوی")
+                                    appendLine("رسید تعمیر لباس")
+                                    appendLine("شماره پیگیری: ${repair.id}")
+                                    appendLine("مشتری: ${customer?.fullName ?: "مشتری نامشخص"}")
+                                    if (!customer?.phone.isNullOrBlank()) appendLine("تلفن: ${customer?.phone}")
+                                    appendLine("لباس: ${repair.garmentName}")
+                                    appendLine("شرح تعمیر: ${repair.repairDescription.ifBlank { "—" }}")
+                                    appendLine("موعد تحویل: ${repair.dueDateJalali.ifBlank { "تعیین نشده" }}")
+                                    appendLine("اجرت: ${"%,d".format(repair.priceToman)} تومان")
+                                    appendLine("دریافتی: ${"%,d".format(paidNow)} تومان")
+                                    appendLine("مانده: ${"%,d".format(remainingNow)} تومان")
+                                    appendLine("وضعیت: ${repair.status}")
+                                    appendLine("با سپاس — مزون مصطفوی")
+                                }
+                                shareReceiptPdf(
+                                    context,
+                                    "رسید تعمیر شماره ${repair.id} - مزون مصطفوی",
+                                    receipt
+                                )
+                            }) { Text("رسید") }
+                            TextButton(onClick = { deleteTarget = repair }) { Text("حذف") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    paymentTarget?.let { target ->
+        RepairPaymentDialog(
+            repair = target,
+            payments = repairPayments.filter { it.repairOrderId == target.id },
+            history = repairPaymentHistory.filter { it.repairOrderId == target.id },
+            onDismiss = { paymentTarget = null },
+            onAdd = onAddRepairPayment,
+            onUpdate = onUpdateRepairPayment,
+            onDelete = onDeleteRepairPayment
+        )
+    }
+    expenseTarget?.let { target ->
+        RepairExpenseDialog(
+            repair = target,
+            expenses = repairExpenses.filter { it.repairOrderId == target.id },
+            onDismiss = { expenseTarget = null },
+            onAdd = onAddRepairExpense,
+            onDelete = onDeleteRepairExpense
+        )
+    }
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("حذف تعمیر") },
+            text = { Text("تعمیر «${target.garmentName}» حذف شود؟ این عملیات قابل بازگشت نیست.") },
+            confirmButton = { TextButton(onClick = { onDelete(target); if (editing?.id == target.id) clearForm(); deleteTarget = null }) { Text("حذف قطعی") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("انصراف") } }
+        )
+    }
+}
+
+@Composable
+private fun RepairExpenseDialog(
+    repair: RepairOrder,
+    expenses: List<RepairExpense>,
+    onDismiss: () -> Unit,
+    onAdd: (Long, String, Long, String, String) -> Unit,
+    onDelete: (RepairExpense) -> Unit
+) {
+    var title by remember(repair.id) { mutableStateOf("") }
+    var amount by remember(repair.id) { mutableStateOf("") }
+    var date by remember(repair.id) { mutableStateOf(JalaliDate.today()) }
+    var note by remember(repair.id) { mutableStateOf("") }
+    val total = expenses.fold(0L) { sum, item -> if (Long.MAX_VALUE - sum < item.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else sum + item.amountToman.coerceAtLeast(0L) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("هزینه‌های تعمیر شماره ${repair.id}") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("مجموع هزینه مستقیم: ${"%,d".format(total)} تومان")
+                OutlinedTextField(title, { title = it }, label = { Text("عنوان هزینه؛ مثلاً زیپ یا دکمه") }, singleLine = true)
+                OutlinedTextField(amount, { amount = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' || ch == '،' } }, label = { Text("مبلغ به تومان") }, singleLine = true)
+                JalaliDatePickerField(value = date, onValueChange = { date = it }, label = "تاریخ هزینه")
+                OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
+                Button(enabled = title.isNotBlank() && MoneyInput.parseNonNegative(amount)?.let { it > 0L } == true, onClick = {
+                    val parsed = MoneyInput.parseNonNegative(amount) ?: return@Button
+                    onAdd(repair.id, title.trim(), parsed, JalaliDate.normalize(date) ?: date.trim(), note.trim())
+                    title = ""; amount = ""; note = ""; date = JalaliDate.today()
+                }, modifier = Modifier.fillMaxWidth()) { Text("ثبت هزینه") }
+                HorizontalDivider()
+                if (expenses.isEmpty()) Text("هنوز هزینه‌ای برای این تعمیر ثبت نشده است.")
+                expenses.forEach { expense ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text(expense.title)
+                            Text("${expense.expenseDateJalali} • ${"%,d".format(expense.amountToman)} تومان", style = MaterialTheme.typography.bodySmall)
+                            if (expense.note.isNotBlank()) Text(expense.note, style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { onDelete(expense) }) { Text("حذف") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+    )
+}
+
+@Composable
+private fun RepairPaymentDialog(
+    repair: RepairOrder,
+    payments: List<RepairPayment>,
+    history: List<RepairPaymentHistory>,
+    onDismiss: () -> Unit,
+    onAdd: (Long, Long, String, String) -> Unit,
+    onUpdate: (RepairPayment) -> Unit,
+    onDelete: (RepairPayment) -> Unit
+) {
+    var amount by remember(repair.id) { mutableStateOf("") }
+    var date by remember(repair.id) { mutableStateOf(JalaliDate.today()) }
+    var note by remember(repair.id) { mutableStateOf("") }
+    var editing by remember { mutableStateOf<RepairPayment?>(null) }
+    var deleteTarget by remember { mutableStateOf<RepairPayment?>(null) }
+    val paid = payments.fold(0L) { total, p -> if (Long.MAX_VALUE - total < p.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + p.amountToman.coerceAtLeast(0L) }
+    val balance = (repair.priceToman - paid).coerceAtLeast(0L)
+    val credit = (paid - repair.priceToman).coerceAtLeast(0L)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("پرداخت‌های تعمیر — ${repair.garmentName}") },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("اجرت: ${"%,d".format(repair.priceToman)} | دریافتی: ${"%,d".format(paid)} | مانده: ${"%,d".format(balance)} تومان" + if (credit > 0L) " | اضافه‌دریافتی: ${"%,d".format(credit)} تومان" else "")
+                OutlinedTextField(amount, { amount = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' || ch == '،' } }, label = { Text("مبلغ پرداختی (تومان)") }, modifier = Modifier.fillMaxWidth())
+                JalaliDatePickerField(value = date, onValueChange = { date = it }, label = "تاریخ پرداخت")
+                OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth())
+                Button(enabled = MoneyInput.parseNonNegative(amount)?.let { it > 0L } == true, onClick = {
+                    val value = MoneyInput.parseNonNegative(amount) ?: return@Button
+                    val normalized = JalaliDate.normalize(date) ?: date.trim()
+                    val current = editing
+                    if (current == null) onAdd(repair.id, value, normalized, note.trim())
+                    else onUpdate(current.copy(amountToman = value, paymentDateJalali = normalized, note = note.trim()))
+                    amount = ""; date = JalaliDate.today(); note = ""; editing = null
+                }, modifier = Modifier.fillMaxWidth()) { Text(if (editing == null) "ثبت پرداخت" else "ذخیره ویرایش پرداخت") }
+                if (editing != null) TextButton(onClick = { editing = null; amount = ""; note = ""; date = JalaliDate.today() }) { Text("لغو ویرایش") }
+                HorizontalDivider()
+                Text("فهرست پرداخت‌ها", style = MaterialTheme.typography.titleSmall)
+                payments.forEach { payment ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(8.dp)) {
+                            Text("${"%,d".format(payment.amountToman)} تومان — ${payment.paymentDateJalali}")
+                            if (payment.note.isNotBlank()) Text(payment.note)
+                            Row {
+                                TextButton(onClick = { editing = payment; amount = payment.amountToman.toString(); date = payment.paymentDateJalali; note = payment.note }) { Text("ویرایش") }
+                                TextButton(onClick = { deleteTarget = payment }) { Text("حذف") }
+                            }
+                        }
+                    }
+                }
+                if (history.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text("تاریخچه پرداخت‌ها", style = MaterialTheme.typography.titleSmall)
+                    history.take(30).forEach { event ->
+                        val amountText = when (event.action) {
+                            "ثبت اولیه" -> "مبلغ ${"%,d".format(event.newAmountToman ?: 0)} تومان"
+                            "حذف" -> "مبلغ حذف‌شده ${"%,d".format(event.oldAmountToman ?: 0)} تومان"
+                            else -> "${"%,d".format(event.oldAmountToman ?: 0)} ← ${"%,d".format(event.newAmountToman ?: 0)} تومان"
+                        }
+                        Text("${event.action}: $amountText | تاریخ: ${event.newPaymentDateJalali ?: event.oldPaymentDateJalali ?: "بدون تاریخ"}", style = MaterialTheme.typography.bodySmall)
+                        if (event.action == "ویرایش" && event.oldPaymentDateJalali != event.newPaymentDateJalali) Text("تغییر تاریخ: ${event.oldPaymentDateJalali} ← ${event.newPaymentDateJalali}", style = MaterialTheme.typography.bodySmall)
+                        if (event.action == "ویرایش" && event.oldNote != event.newNote) Text("توضیح قبلی: ${event.oldNote.orEmpty()} | توضیح جدید: ${event.newNote.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                        if (event.action == "ثبت اولیه" && !event.newNote.isNullOrBlank()) Text("توضیح: ${event.newNote}", style = MaterialTheme.typography.bodySmall)
+                        if (event.action == "حذف" && !event.oldNote.isNullOrBlank()) Text("توضیح حذف‌شده: ${event.oldNote}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+    )
+    deleteTarget?.let { target ->
+        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("حذف پرداخت") },
+            text = { Text("این پرداخت حذف شود؟ سابقه مالی آن حفظ خواهد شد.") },
+            confirmButton = { TextButton(onClick = { onDelete(target); deleteTarget = null }) { Text("حذف") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("انصراف") } })
+    }
+}
+
+@Composable
+private fun GarmentWorkflowScreen(
+    orders: List<SewingOrder>,
+    customers: List<Customer>,
+    garments: List<Garment>,
+    corrections: List<GarmentCorrection>,
+    modifier: Modifier = Modifier,
+    onAdd: (Long, String, String, String, Long) -> Unit,
+    onStageChange: (Garment, String) -> Unit,
+    onUpdateGarment: (Garment) -> Unit,
+    onDeleteGarment: (Garment) -> Unit,
+    onAddCorrection: (GarmentCorrection) -> Unit,
+    onUpdateCorrection: (GarmentCorrection) -> Unit,
+    onDeleteCorrection: (GarmentCorrection) -> Unit
+) {
+    val stages = GarmentWorkflowStages.ordered
+    var selectedOrderId by remember { mutableStateOf<Long?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    var garmentName by remember { mutableStateOf("") }
+    var fabric by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf("") }
+    var garmentWage by remember { mutableStateOf("") }
+    var stageMenus by remember { mutableStateOf(setOf<Long>()) }
+    var deleteGarmentTarget by remember { mutableStateOf<Garment?>(null) }
+    var editGarmentTarget by remember { mutableStateOf<Garment?>(null) }
+    var editGarmentName by remember { mutableStateOf("") }
+    var editFabric by remember { mutableStateOf("") }
+    var editDetails by remember { mutableStateOf("") }
+    var editGarmentWage by remember { mutableStateOf("") }
+    var editFirstFittingDate by remember { mutableStateOf("") }
+    var editSecondFittingDate by remember { mutableStateOf("") }
+    var correctionTarget by remember { mutableStateOf<Garment?>(null) }
+    var editingCorrection by remember { mutableStateOf<GarmentCorrection?>(null) }
+    var correctionTitle by remember { mutableStateOf("") }
+    var correctionDescription by remember { mutableStateOf("") }
+    var correctionStage by remember { mutableStateOf("پرو اول") }
+    var correctionDate by remember { mutableStateOf(JalaliDate.today()) }
+    var correctionBeforePhoto by remember { mutableStateOf<String?>(null) }
+    var correctionAfterPhoto by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val beforePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            correctionBeforePhoto = uri.toString()
+        }
+    }
+    val afterPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            correctionAfterPhoto = uri.toString()
+        }
+    }
+    var correctionDeleteTarget by remember { mutableStateOf<GarmentCorrection?>(null) }
+    val selectedOrder = orders.firstOrNull { it.id == selectedOrderId }
+    val customerName = customers.firstOrNull { it.id == selectedOrder?.customerId }?.fullName ?: ""
+    val orderGarments = garments.filter { it.orderId == selectedOrderId }
+
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("مراحل انجام سفارش", style = MaterialTheme.typography.titleLarge)
+        Text("مراحل هر لباس: اندازه گیری ← دریافت پارچه ← الگو سازی ← برش پارچه ← پرو اول ← پرو دوم ← پرو سوم ← آماده تحویل ← تحویل شد", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(selectedOrder?.let { "$customerName — ${it.title}" } ?: "انتخاب سفارش")
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                orders.forEach { order ->
+                    val name = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری"
+                    DropdownMenuItem(
+                        text = { Text("$name — ${order.title}") },
+                        onClick = { selectedOrderId = order.id; expanded = false }
+                    )
+                }
+            }
+        }
+        if (selectedOrder != null) {
+            OutlinedTextField(garmentName, { garmentName = it },
+                label = { Text("نام لباس؛ مثلاً کت یا شلوار") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(fabric, { fabric = it },
+                label = { Text("نوع پارچه") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(details, { details = it },
+                label = { Text("توضیحات لباس") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(garmentWage, { garmentWage = it.filter(Char::isDigit) },
+                label = { Text("اجرت این لباس به تومان") }, modifier = Modifier.fillMaxWidth())
+            Button(
+                onClick = {
+                    if (garmentName.isNotBlank()) {
+                        val parsedGarmentWage = MoneyInput.parseNonNegative(garmentWage) ?: return@Button
+                        onAdd(selectedOrder.id, garmentName.trim(), fabric.trim(), details.trim(), parsedGarmentWage)
+                        garmentName = ""; fabric = ""; details = ""; garmentWage = ""
+                    }
+                },
+                enabled = garmentName.isNotBlank() && MoneyInput.parseNonNegative(garmentWage) != null,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("افزودن لباس به سفارش") }
+            Divider()
+            Text("لباس‌های این سفارش: ${orderGarments.size}")
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(orderGarments) { garment ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(garment.garmentName, style = MaterialTheme.typography.titleMedium)
+                            if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}")
+                            if (garment.details.isNotBlank()) Text(garment.details)
+                            Text("اجرت: ${"%,d".format(garment.wageToman)} تومان", style = MaterialTheme.typography.bodySmall)
+                            val garmentNotes = corrections.filter { it.garmentId == garment.id }
+                            Text("توضیحات و اصلاحات (${garmentNotes.size})", style = MaterialTheme.typography.titleSmall)
+                            garmentNotes.forEach { note ->
+                                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("${note.fittingStage} • ${note.correctionDateJalali}", style = MaterialTheme.typography.labelMedium)
+                                        Text(note.title, fontWeight = FontWeight.SemiBold)
+                                        Text(note.description)
+                                        if (!note.beforePhotoUri.isNullOrBlank() || !note.afterPhotoUri.isNullOrBlank()) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                note.beforePhotoUri?.let { uri -> PhotoEvidence(uri, "قبل اصلاح") }
+                                                note.afterPhotoUri?.let { uri -> PhotoEvidence(uri, "بعد اصلاح") }
+                                            }
+                                        }
+                                        Row {
+                                            TextButton(onClick = { editingCorrection = note; correctionTitle = note.title; correctionDescription = note.description; correctionStage = note.fittingStage; correctionDate = note.correctionDateJalali; correctionBeforePhoto = note.beforePhotoUri; correctionAfterPhoto = note.afterPhotoUri }) { Text("ویرایش") }
+                                            TextButton(onClick = { correctionDeleteTarget = note }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                                        }
+                                    }
+                                }
+                            }
+                            OutlinedButton(onClick = { correctionTarget = garment; editingCorrection = null; correctionTitle = ""; correctionDescription = ""; correctionStage = if (garment.stage == GarmentWorkflowStages.SECOND_FITTING) "پرو دوم" else "پرو اول"; correctionDate = JalaliDate.today(); correctionBeforePhoto = null; correctionAfterPhoto = null }, modifier = Modifier.fillMaxWidth()) { Text("+ ثبت توضیحات و اصلاحات این لباس") }
+                            Row {
+                                TextButton(onClick = {
+                                    editGarmentTarget = garment; editGarmentName = garment.garmentName
+                                    editFabric = garment.fabric; editDetails = garment.details; editGarmentWage = garment.wageToman.toString(); editFirstFittingDate = garment.firstFittingDateJalali; editSecondFittingDate = garment.secondFittingDateJalali
+                                }) { Text("ویرایش") }
+                                TextButton(onClick = { deleteGarmentTarget = garment }) { Text("حذف این لباس") }
+                            }
+                            Box {
+                                OutlinedButton(onClick = { stageMenus = stageMenus + garment.id }) {
+                                    Text("مرحله: ${garment.stage}" + GarmentWorkflowStages.indexOf(garment.stage).takeIf { it >= 0 }?.let { "  •  ${it + 1} از ${GarmentWorkflowStages.ordered.size}" }.orEmpty())
+                                }
+                                DropdownMenu(
+                                    expanded = garment.id in stageMenus,
+                                    onDismissRequest = { stageMenus = stageMenus - garment.id }
+                                ) {
+                                    stages.forEach { stage ->
+                                        DropdownMenuItem(
+                                            text = { Text(stage) },
+                                            onClick = {
+                                                onStageChange(garment, stage)
+                                                stageMenus = stageMenus - garment.id
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Text("برای مدیریت مراحل، ابتدا یک سفارش انتخاب کن.")
+        }
+    }
+    val activeCorrectionTarget = correctionTarget ?: editingCorrection?.let { note -> garments.firstOrNull { it.id == note.garmentId } }
+    if (activeCorrectionTarget != null) {
+        val isEditing = editingCorrection != null
+        AlertDialog(
+            onDismissRequest = { correctionTarget = null; editingCorrection = null; correctionBeforePhoto = null; correctionAfterPhoto = null },
+            title = { Text(if (isEditing) "ویرایش اصلاح لباس" else "ثبت توضیحات و اصلاحات — ${activeCorrectionTarget.garmentName}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(correctionTitle, { correctionTitle = it }, label = { Text("عنوان اصلاح؛ مثلاً کوتاه کردن آستین") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(correctionDescription, { correctionDescription = it }, label = { Text("شرح کار و تغییر انجام‌شده") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                    Text("مرحله پرو", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("پرو اول", "پرو دوم", "اصلاح نهایی").forEach { stage -> FilterChip(selected = correctionStage == stage, onClick = { correctionStage = stage }, label = { Text(stage) }) }
+                    }
+                    JalaliDatePickerField(value = correctionDate, onValueChange = { correctionDate = it }, label = "تاریخ اصلاح")
+                    Text("عکس‌های قبل و بعد از اصلاح", style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { beforePhotoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f)) { Text(if (correctionBeforePhoto == null) "انتخاب عکس قبل" else "تغییر عکس قبل") }
+                        OutlinedButton(onClick = { afterPhotoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f)) { Text(if (correctionAfterPhoto == null) "انتخاب عکس بعد" else "تغییر عکس بعد") }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        correctionBeforePhoto?.let { PhotoEvidence(it, "قبل") }
+                        correctionAfterPhoto?.let { PhotoEvidence(it, "بعد") }
+                    }
+                    if (correctionBeforePhoto != null) TextButton(onClick = { correctionBeforePhoto = null }) { Text("حذف عکس قبل") }
+                    if (correctionAfterPhoto != null) TextButton(onClick = { correctionAfterPhoto = null }) { Text("حذف عکس بعد") }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = correctionTitle.isNotBlank() && correctionDescription.isNotBlank() && JalaliDate.normalize(correctionDate) != null, onClick = {
+                    val normalized = JalaliDate.normalize(correctionDate)!!
+                    if (isEditing) {
+                        onUpdateCorrection(editingCorrection!!.copy(fittingStage = correctionStage, title = correctionTitle.trim(), description = correctionDescription.trim(), correctionDateJalali = normalized, beforePhotoUri = correctionBeforePhoto, afterPhotoUri = correctionAfterPhoto))
+                    } else {
+                        onAddCorrection(GarmentCorrection(garmentId = activeCorrectionTarget.id, fittingStage = correctionStage, title = correctionTitle.trim(), description = correctionDescription.trim(), correctionDateJalali = normalized, beforePhotoUri = correctionBeforePhoto, afterPhotoUri = correctionAfterPhoto))
+                    }
+                    correctionTarget = null; editingCorrection = null; correctionBeforePhoto = null; correctionAfterPhoto = null
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { correctionTarget = null; editingCorrection = null; correctionBeforePhoto = null; correctionAfterPhoto = null }) { Text("انصراف") } }
+        )
+    }
+    correctionDeleteTarget?.let { target ->
+        AlertDialog(onDismissRequest = { correctionDeleteTarget = null }, title = { Text("حذف اصلاح؟") }, text = { Text("«${target.title}» از سوابق اصلاحات این لباس حذف شود؟") }, confirmButton = { TextButton(onClick = { onDeleteCorrection(target); correctionDeleteTarget = null }) { Text("حذف") } }, dismissButton = { TextButton(onClick = { correctionDeleteTarget = null }) { Text("انصراف") } })
+    }
+
+    editGarmentTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editGarmentTarget = null },
+            title = { Text("ویرایش لباس") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(editGarmentName, { editGarmentName = it }, label = { Text("نام لباس") })
+                    OutlinedTextField(editFabric, { editFabric = it }, label = { Text("نوع پارچه") })
+                    OutlinedTextField(editDetails, { editDetails = it }, label = { Text("توضیحات") })
+                    OutlinedTextField(editGarmentWage, { editGarmentWage = it.filter(Char::isDigit) }, label = { Text("اجرت این لباس به تومان") })
+                    JalaliDatePickerField(value = editFirstFittingDate, onValueChange = { editFirstFittingDate = it }, label = "موعد پرو اول این لباس (اختیاری)")
+                    JalaliDatePickerField(value = editSecondFittingDate, onValueChange = { editSecondFittingDate = it }, label = "موعد پرو دوم این لباس (اختیاری)")
+                    Text("برای هر لباس می‌توان موعد پرو مستقل تعیین کرد. با خالی‌گذاشتن تاریخ، یادآوری آن مرحله غیرفعال می‌شود.", style = MaterialTheme.typography.bodySmall)
+                    Text("تغییر اجرت این لباس، جمع اجرت و مانده حساب سفارش را به‌روزرسانی می‌کند.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(enabled = editGarmentName.isNotBlank() && MoneyInput.parseNonNegative(editGarmentWage) != null && (editFirstFittingDate.isBlank() || JalaliDate.normalize(editFirstFittingDate) != null) && (editSecondFittingDate.isBlank() || JalaliDate.normalize(editSecondFittingDate) != null), onClick = {
+                onUpdateGarment(target.copy(garmentName = editGarmentName.trim(), fabric = editFabric.trim(), details = editDetails.trim(), wageToman = MoneyInput.parseNonNegative(editGarmentWage)!!, firstFittingDateJalali = if (editFirstFittingDate.isBlank()) "" else JalaliDate.normalize(editFirstFittingDate).orEmpty(), secondFittingDateJalali = if (editSecondFittingDate.isBlank()) "" else JalaliDate.normalize(editSecondFittingDate).orEmpty()))
+                editGarmentTarget = null
+            }) { Text("ذخیره تغییرات") } },
+            dismissButton = { TextButton(onClick = { editGarmentTarget = null }) { Text("انصراف") } }
+        )
+    }
+    deleteGarmentTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteGarmentTarget = null },
+            title = { Text("حذف لباس") },
+            text = { Text("لباس «${target.garmentName}» از این سفارش حذف شود؟ این کار قابل بازگشت نیست.") },
+            confirmButton = { TextButton(onClick = { onDeleteGarment(target); deleteGarmentTarget = null }) { Text("حذف قطعی") } },
+            dismissButton = { TextButton(onClick = { deleteGarmentTarget = null }) { Text("انصراف") } }
+        )
+    }
+}
+
+
+@Composable
+private fun PhotoEvidence(uri: String, label: String) {
+    Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        AndroidView(
+            factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
+            update = { view -> runCatching { view.setImageURI(Uri.parse(uri)) }.onFailure { view.setImageDrawable(null) } },
+            modifier = Modifier.fillMaxWidth().height(92.dp)
+        )
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun BackupScreen(
+    db: AppDatabase,
+    modifier: Modifier = Modifier,
+    onRestored: (AppDatabase) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    var message by remember { mutableStateOf("برای نگهداری اطلاعات، مرتباً فایل پشتیبان بگیرید.") }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                message = "در حال تهیه نسخه پشتیبان..."
+                try {
+                    BackupManager.export(context, db, uri)
+                    message = "فایل پشتیبان ذخیره شد."
+                } catch (e: Exception) {
+                    message = "تهیه پشتیبان ناموفق بود: ${e.localizedMessage ?: "خطای نامشخص"}"
+                } finally { busy = false }
+            }
+        }
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        // Selecting a file only stages the operation. Replacing live customer and
+        // accounting data requires a second, explicit confirmation in the UI.
+        if (uri != null) pendingRestoreUri = uri
+    }
+
+    pendingRestoreUri?.let { selectedUri ->
+        AlertDialog(
+            onDismissRequest = { if (!busy) pendingRestoreUri = null },
+            title = { Text("تأیید جایگزینی اطلاعات") },
+            text = {
+                Text(
+                    "با بازیابی این فایل، اطلاعات فعلی مشتریان، سفارش‌ها، لباس‌ها و پرداخت‌ها " +
+                        "با محتوای نسخه پشتیبان جایگزین می‌شود. این کار را فقط در صورت اطمینان انجام بده. " +
+                        "آیا ادامه می‌دهی؟"
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    pendingRestoreUri = null
+                    scope.launch {
+                        busy = true
+                        message = "در حال بررسی و بازیابی فایل..."
+                        try {
+                            val restored = BackupManager.restore(context, db, selectedUri)
+                            onRestored(restored)
+                            message = "بازیابی انجام شد. اطلاعات برنامه با محتوای فایل پشتیبان جایگزین شد."
+                        } catch (e: Exception) {
+                            // Restore may have closed and reopened Room while rolling back.
+                            // Refresh the activity's database reference even when restore fails.
+                            runCatching { onRestored(AppDatabase.get(context)) }
+                            message = "بازیابی انجام نشد: ${e.localizedMessage ?: "خطای نامشخص"}"
+                        } finally { busy = false }
+                    }
+                }) { Text("بله، جایگزین کن") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { pendingRestoreUri = null }) { Text("انصراف") }
+            }
+        )
+    }
+
+    Column(
+        modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("پشتیبان‌گیری و بازیابی", style = MaterialTheme.typography.titleLarge)
+        Text("فایل پشتیبان شامل اطلاعات مشتریان، سفارش‌ها، پرداخت‌ها، اندازه‌ها و عکس‌های قبل و بعد اصلاح لباس است.")
+        Button(
+            enabled = !busy,
+            onClick = { exportLauncher.launch("MostafaviSewing_Backup.zip") },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("تهیه فایل پشتیبان") }
+        OutlinedButton(
+            enabled = !busy,
+            onClick = { restoreLauncher.launch(arrayOf("*/*")) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("بازیابی از فایل پشتیبان") }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text(message, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "هشدار: بازیابی، اطلاعات فعلی برنامه را با اطلاعات فایل پشتیبان جایگزین می‌کند. " +
+                "قبل از بازیابی، از اطلاعات فعلی نیز یک فایل پشتیبان جداگانه بگیرید.",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            "فایل پشتیبان را در محلی خارج از گوشی، مانند رایانه یا فضای ابری شخصی، نگهداری کنید.",
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+
+@Composable
+private fun ExpenseScreen(
+    expenses: List<Expense>,
+    modifier: Modifier = Modifier,
+    onAdd: (String, String, String, Long, String, String) -> Unit,
+    onUpdate: (Expense) -> Unit,
+    onDelete: (Expense) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("اجاره") }
+    var expenseType by remember { mutableStateOf(ExpenseCalculator.FIXED) }
+    var amountText by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(JalaliDate.today()) }
+    var note by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<Expense?>(null) }
+    var deleteTarget by remember { mutableStateOf<Expense?>(null) }
+    val categories = listOf("اجاره", "حقوق", "برق و آب و گاز", "لوازم خیاطی", "تعمیرات", "حمل‌ونقل", "تبلیغات", "سایر")
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("ثبت هزینه‌های مزون", style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(title, { title = it }, label = { Text("عنوان هزینه") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Text("نوع هزینه", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(ExpenseCalculator.FIXED, ExpenseCalculator.VARIABLE).forEach { item ->
+                FilterChip(selected = expenseType == item, onClick = { expenseType = item }, label = { Text(item) })
+            }
+        }
+        Text("ثابت: هزینه‌های تکرارشونده؛ متغیر: هزینه‌هایی که با میزان فعالیت تغییر می‌کنند.", style = MaterialTheme.typography.bodySmall)
+        Text("دسته‌بندی هزینه", style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            categories.forEach { item -> FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item) }) }
+        }
+        OutlinedTextField(amountText, { amountText = it }, label = { Text("مبلغ به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        if (amountText.isNotBlank() && MoneyInput.parseNonNegative(amountText)?.let { it > 0 } != true) {
+            Text("مبلغ باید عددی معتبر و بیشتر از صفر باشد.", color = MaterialTheme.colorScheme.error)
+        }
+        JalaliDatePickerField(value = date, onValueChange = { date = it }, label = "تاریخ هزینه")
+        OutlinedTextField(note, { note = it }, label = { Text("توضیحات (اختیاری)") }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = {
+            val amount = MoneyInput.parseNonNegative(amountText) ?: return@Button
+            onAdd(title.trim(), category, expenseType, amount, JalaliDate.normalize(date)!!, note.trim())
+            title = ""; amountText = ""; note = ""; date = JalaliDate.today(); expenseType = ExpenseCalculator.FIXED
+        }, enabled = title.isNotBlank() && (MoneyInput.parseNonNegative(amountText) ?: 0L) > 0L && JalaliDate.normalize(date) != null, modifier = Modifier.fillMaxWidth()) { Text("ثبت هزینه") }
+        HorizontalDivider()
+        Text("سوابق هزینه‌ها", style = MaterialTheme.typography.titleMedium)
+        Text("جمع هزینه‌ها: ${"%,d".format(ExpenseCalculator.total(expenses))} تومان", style = MaterialTheme.typography.titleSmall)
+        if (expenses.isEmpty()) Text("هنوز هزینه‌ای ثبت نشده است.")
+        expenses.forEach { expense ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(expense.title, style = MaterialTheme.typography.titleMedium)
+                    Text("${expense.category} • ${ExpenseCalculator.normalizeType(expense.expenseType)} • ${expense.expenseDateJalali}")
+                    Text("${"%,d".format(expense.amountToman)} تومان", style = MaterialTheme.typography.titleSmall)
+                    if (expense.note.isNotBlank()) Text(expense.note, style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { editing = expense }) { Text("ویرایش") }
+                        TextButton(onClick = { deleteTarget = expense }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+        }
+    }
+    editing?.let { target ->
+        var editTitle by remember(target.id) { mutableStateOf(target.title) }
+        var editCategory by remember(target.id) { mutableStateOf(target.category) }
+        var editType by remember(target.id) { mutableStateOf(ExpenseCalculator.normalizeType(target.expenseType)) }
+        var editAmount by remember(target.id) { mutableStateOf(target.amountToman.toString()) }
+        var editDate by remember(target.id) { mutableStateOf(target.expenseDateJalali) }
+        var editNote by remember(target.id) { mutableStateOf(target.note) }
+        AlertDialog(onDismissRequest = { editing = null }, title = { Text("ویرایش هزینه") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(editTitle, { editTitle = it }, label = { Text("عنوان") })
+                OutlinedTextField(editCategory, { editCategory = it }, label = { Text("دسته‌بندی") })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(ExpenseCalculator.FIXED, ExpenseCalculator.VARIABLE).forEach { item ->
+                        FilterChip(selected = editType == item, onClick = { editType = item }, label = { Text(item) })
+                    }
+                }
+                OutlinedTextField(editAmount, { editAmount = it }, label = { Text("مبلغ تومان") })
+                JalaliDatePickerField(value = editDate, onValueChange = { editDate = it }, label = "تاریخ هزینه")
+                OutlinedTextField(editNote, { editNote = it }, label = { Text("توضیحات") })
+            }
+        }, confirmButton = {
+            TextButton(enabled = editTitle.isNotBlank() && (MoneyInput.parseNonNegative(editAmount) ?: 0L) > 0L && JalaliDate.normalize(editDate) != null, onClick = {
+                onUpdate(target.copy(title = editTitle.trim(), category = editCategory.trim().ifBlank { "سایر" }, expenseType = editType, amountToman = MoneyInput.parseNonNegative(editAmount)!!, expenseDateJalali = JalaliDate.normalize(editDate)!!, note = editNote.trim()))
+                editing = null
+            }) { Text("ذخیره") }
+        }, dismissButton = { TextButton(onClick = { editing = null }) { Text("انصراف") } })
+    }
+    deleteTarget?.let { target ->
+        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("حذف هزینه؟") }, text = { Text("هزینه «${target.title}» به مبلغ ${"%,d".format(target.amountToman)} تومان حذف شود؟") }, confirmButton = {
+            TextButton(onClick = { onDelete(target); deleteTarget = null }) { Text("حذف") }
+        }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("انصراف") } })
+    }
+}
+
+/** Number of Persian-calendar days from today to a validated Jalali date. */
+private fun jalaliDaysUntil(date: String): Int? {
+    val normalized = JalaliDate.normalize(date) ?: return null
+    return runCatching {
+        fun millis(value: String): Long {
+            val parts = value.split("/").map { it.toInt() }
+            val calendar = newPersianCalendar(
+                android.icu.util.TimeZone.getTimeZone("UTC")
+            ).apply {
+                clear()
+                set(android.icu.util.Calendar.YEAR, parts[0])
+                set(android.icu.util.Calendar.MONTH, parts[1] - 1)
+                set(android.icu.util.Calendar.DAY_OF_MONTH, parts[2])
+                set(android.icu.util.Calendar.HOUR_OF_DAY, 12)
+            }
+            return calendar.timeInMillis
+        }
+        ((millis(normalized) - millis(JalaliDate.today())) / 86_400_000L).toInt()
+    }.getOrNull()
+}
+
+@Composable
+private fun ReportsScreen(
+    customers: List<Customer>,
+    orders: List<SewingOrder>,
+    garments: List<Garment>,
+    payments: List<Payment>,
+    expenses: List<Expense>,
+    stageHistory: List<GarmentStageHistory>,
+    repairs: List<RepairOrder>,
+    repairPayments: List<RepairPayment>,
+    repairExpenses: List<RepairExpense>,
+    customerMeasurements: List<CustomerMeasurement>,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val today = JalaliDate.today()
+    val totalWage = orders.sumOf { it.wageToman }
+    val totalPaid = payments.sumOf { it.amountToman }
+    val balance = totalWage - totalPaid
+    val totalExpenses = ExpenseCalculator.total(expenses)
+    val repairWages = repairs.fold(0L) { total, repair ->
+        if (Long.MAX_VALUE - total < repair.priceToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + repair.priceToman.coerceAtLeast(0L)
+    }
+    val repairReceived = repairPayments.fold(0L) { total, payment ->
+        if (Long.MAX_VALUE - total < payment.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + payment.amountToman.coerceAtLeast(0L)
+    }
+    val allReceived = if (Long.MAX_VALUE - totalPaid < repairReceived) Long.MAX_VALUE else totalPaid + repairReceived
+    val sewingNetCash = ExpenseCalculator.netCashAfterExpenses(payments, expenses)
+    val cashAfterExpenses = when {
+        repairReceived > 0L && sewingNetCash > Long.MAX_VALUE - repairReceived -> Long.MAX_VALUE
+        repairReceived > 0L && sewingNetCash < Long.MIN_VALUE + repairReceived -> Long.MIN_VALUE
+        else -> sewingNetCash + repairReceived
+    }
+    val monthlyExpenses = ExpenseCalculator.byMonth(expenses).toList().sortedByDescending { it.first }
+    val expenseCategories = ExpenseCalculator.byCategory(expenses).toList().sortedByDescending { it.second }
+    val fixedExpenses = ExpenseCalculator.totalByType(expenses, ExpenseCalculator.FIXED)
+    val variableExpenses = ExpenseCalculator.totalByType(expenses, ExpenseCalculator.VARIABLE)
+    val monthlyCashSummary = ExpenseCalculator.monthlyCashSummary(payments, expenses)
+    val ready = garments.count { it.stage == GarmentWorkflowStages.READY_FOR_DELIVERY }
+    val delivered = garments.count { GarmentWorkflowStages.isDelivered(it.stage) }
+    val active = garments.size - ready - delivered
+    val monthlyDeliverySummary = DeliveryReportCalculator.build(orders, garments, JalaliDate::monthOf)
+    val todayStageActivity = StageHistoryCalculator.byPeriod(stageHistory, JalaliDate::dateOf).firstOrNull { it.period == today }
+    val monthlyStageActivity = StageHistoryCalculator.byPeriod(stageHistory, JalaliDate::monthOf)
+    val garmentCountByStage = garments.groupingBy { it.stage }.eachCount()
+    val validDatedOrders = orders.filter { JalaliDate.normalize(it.dueDateJalali) != null }
+    val pendingDatedOrders = validDatedOrders.filter { order ->
+        garments.filter { it.orderId == order.id }.let { related ->
+            related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) }
+        }
+    }
+    val overdueOrders = pendingDatedOrders.filter { order ->
+        (JalaliDate.normalize(order.dueDateJalali) ?: return@filter false) < today
+    }.sortedBy { JalaliDate.normalize(it.dueDateJalali).orEmpty() }
+    val upcomingOrders = pendingDatedOrders.filter { order ->
+        val days = jalaliDaysUntil(order.dueDateJalali)
+        days != null && days in 0..7
+    }.sortedBy { JalaliDate.normalize(it.dueDateJalali).orEmpty() }
+    val normalizedPayments = payments.mapNotNull { payment ->
+        JalaliDate.normalize(payment.paymentDateJalali)?.let { normalized -> payment to normalized }
+    }
+    val monthlyPayments = normalizedPayments
+        .groupBy { it.second.substring(0, 7) }
+        .mapValues { (_, rows) -> rows.sumOf { it.first.amountToman } }
+        .toList().sortedByDescending { it.first }
+    val yearlyPayments = normalizedPayments
+        .groupBy { it.second.substring(0, 4) }
+        .mapValues { (_, rows) -> rows.sumOf { it.first.amountToman } }
+        .toList().sortedByDescending { it.first }
+    val integrityIssues = remember(customers, orders, garments, payments, expenses) {
+        DataIntegrityAudit.inspect(customers, orders, garments, payments, expenses)
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
+                    writer.write(CsvReport.build(customers, orders, garments, payments, expenses, stageHistory, repairs, repairPayments, repairExpenses, customerMeasurements))
+                } ?: error("امکان نوشتن فایل وجود ندارد")
+            }.onSuccess {
+                android.widget.Toast.makeText(context, "گزارش CSV ذخیره شد.", android.widget.Toast.LENGTH_LONG).show()
+            }.onFailure { error ->
+                android.widget.Toast.makeText(context, "ذخیره گزارش ناموفق بود: ${error.localizedMessage}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("گزارش مدیریتی مزون", style = MaterialTheme.typography.titleLarge)
+        Text("تاریخ امروز: $today", style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric("مشتریان", customers.size.toString(), Modifier.weight(1f))
+            ReportMetric("سفارش‌ها", orders.size.toString(), Modifier.weight(1f))
+            ReportMetric("قطعات لباس", garments.size.toString(), Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric("در جریان کار", active.toString(), Modifier.weight(1f))
+            ReportMetric("در پرو دوم", ready.toString(), Modifier.weight(1f))
+            ReportMetric("تحویل لباس", delivered.toString(), Modifier.weight(1f))
+        }
+        HorizontalDivider()
+        Text("عملکرد کارگاه امروز", style = MaterialTheme.typography.titleMedium)
+        Text("این آمار بر اساس تغییر مرحله‌هایی است که از نسخه ۰٫۲۷ به بعد ثبت شده‌اند؛ سوابق قدیمی به‌صورت حدسی وارد نشده‌اند.", style = MaterialTheme.typography.bodySmall)
+        if (todayStageActivity == null) {
+            Text("امروز هنوز تغییر مرحله‌ای ثبت نشده است.")
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ReportMetric("برش‌خورده", todayStageActivity.cutCount.toString(), Modifier.weight(1f))
+                ReportMetric("در حال دوخت", todayStageActivity.sewingCount.toString(), Modifier.weight(1f))
+                ReportMetric("تحویل لباس", todayStageActivity.deliveredCount.toString(), Modifier.weight(1f))
+            }
+            ReportLine("اندازه‌گیری و تحویل پارچه", todayStageActivity.measurementAndFabricCount.toLong())
+            ReportLine("پرو اول", todayStageActivity.firstFittingCount.toLong())
+            ReportLine("پرو دوم", todayStageActivity.deliveryReadyCount.toLong())
+            ReportLine("کل رویدادهای ثبت‌شده", todayStageActivity.totalEvents.toLong())
+        }
+        Text("عملکرد ماهانه کارگاه", style = MaterialTheme.typography.titleMedium)
+        if (monthlyStageActivity.isEmpty()) Text("هنوز تاریخچه مرحله‌ای برای گزارش ثبت نشده است.")
+        monthlyStageActivity.take(12).forEach { activity ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(activity.period, style = MaterialTheme.typography.titleSmall)
+                    ReportLine("برش‌خورده", activity.cutCount.toLong())
+                    ReportLine("ورود به مرحله دوخت", activity.sewingCount.toLong())
+                    ReportLine("اندازه‌گیری و تحویل پارچه", activity.measurementAndFabricCount.toLong())
+                    ReportLine("پرو اول", activity.firstFittingCount.toLong())
+                    ReportLine("پرو دوم", activity.deliveryReadyCount.toLong())
+                    ReportLine("تحویل لباس", activity.deliveredCount.toLong())
+                    ReportLine("مجموع رویدادهای ثبت‌شده", activity.totalEvents.toLong(), emphasize = true)
+                }
+            }
+        }
+        HorizontalDivider()
+        Text("خلاصه مالی", style = MaterialTheme.typography.titleMedium)
+        ReportLine("مجموع اجرت سفارش‌ها", totalWage)
+        ReportLine("مجموع دریافتی دوخت", totalPaid)
+        ReportLine("اجرت تعمیرات", repairWages)
+        ReportLine("دریافتی تعمیرات", repairReceived)
+        ReportLine("مانده تعمیرات", (repairWages - repairReceived).coerceAtLeast(0L))
+        ReportLine("مجموع دریافتی دوخت و تعمیرات", allReceived, emphasize = true)
+        ReportLine("مانده حساب سفارش‌های دوخت", balance, emphasize = true)
+        ReportLine("مجموع هزینه‌های ثبت‌شده", totalExpenses)
+        ReportLine("هزینه‌های ثابت", fixedExpenses)
+        ReportLine("هزینه‌های متغیر", variableExpenses)
+        ReportLine("دریافتی منهای هزینه‌ها (خالص نقدی کل دوره)", cashAfterExpenses, emphasize = true)
+        Text("گزارش سفارش‌های تکمیل و تحویل لباس به تفکیک ماه", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "اجرت سفارش فقط در ماهی ثبت می‌شود که همه لباس‌های آن تحویل شده باشند. برای لباس‌های تحویل‌شده پیش از این نسخه، تاریخ تحویل قابل بازیابی نیست و در گزارش ماهانه وارد نمی‌شوند.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        if (monthlyDeliverySummary.isEmpty()) Text("هنوز تحویل تاریخ‌دار قابل گزارش ثبت نشده است.")
+        monthlyDeliverySummary.take(12).forEach { summary ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(summary.month, style = MaterialTheme.typography.titleSmall)
+                    ReportLine("سفارش‌های تکمیل‌شده", summary.completedOrderCount.toLong())
+                    ReportLine("لباس‌های تحویل‌لباس‌شده", summary.deliveredGarmentCount.toLong())
+                    ReportLine("اجرت سفارش‌های تکمیل‌شده", summary.completedOrderWageToman, emphasize = true)
+                }
+            }
+        }
+        Text("گردش نقدی ماهانه (بر اساس تاریخ پرداخت و هزینه)", style = MaterialTheme.typography.titleMedium)
+        Text("این گزارش جریان نقدی ثبت‌شده است؛ پیش‌پرداخت‌ها نیز در ماه دریافت شمرده می‌شوند و با سود حسابداری یکسان نیست.", style = MaterialTheme.typography.bodySmall)
+        if (monthlyCashSummary.isEmpty()) Text("برای گزارش ماهانه اطلاعات تاریخ‌دار کافی وجود ندارد.")
+        monthlyCashSummary.take(12).forEach { summary ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(summary.month, style = MaterialTheme.typography.titleSmall)
+                    ReportLine("دریافتی", summary.received)
+                    ReportLine("هزینه ثابت", summary.fixedExpenses)
+                    ReportLine("هزینه متغیر", summary.variableExpenses)
+                    ReportLine("خالص جریان نقدی", summary.netCash, emphasize = true)
+                }
+            }
+        }
+        Text("هزینه به تفکیک ماه شمسی", style = MaterialTheme.typography.titleMedium)
+        if (monthlyExpenses.isEmpty()) Text("هزینه تاریخ‌دار ثبت نشده است.")
+        monthlyExpenses.take(12).forEach { (month, amount) -> ReportLine(month, amount) }
+        Text("هزینه به تفکیک دسته‌بندی", style = MaterialTheme.typography.titleMedium)
+        if (expenseCategories.isEmpty()) Text("هزینه‌ای ثبت نشده است.")
+        expenseCategories.forEach { (category, amount) -> ReportLine(category, amount) }
+        HorizontalDivider()
+        CustomerAccountSection(
+            customers = customers,
+            orders = orders,
+            garments = garments,
+            payments = payments
+        )
+        HorizontalDivider()
+        CustomerPerformanceSection(
+            customers = customers,
+            orders = orders,
+            garments = garments,
+            payments = payments
+        )
+        HorizontalDivider()
+        Text("دریافتی به تفکیک سال شمسی", style = MaterialTheme.typography.titleMedium)
+        if (yearlyPayments.isEmpty()) Text("هنوز پرداخت تاریخ‌دار ثبت نشده است.")
+        yearlyPayments.forEach { (year, amount) -> ReportLine(year, amount) }
+        Text("دریافتی به تفکیک ماه شمسی", style = MaterialTheme.typography.titleMedium)
+        if (monthlyPayments.isEmpty()) Text("اطلاعاتی برای نمایش وجود ندارد.")
+        monthlyPayments.take(12).forEach { (month, amount) -> ReportLine(month, amount) }
+        HorizontalDivider()
+        Text("وضعیت مراحل دوخت", style = MaterialTheme.typography.titleMedium)
+        if (garments.isEmpty()) {
+            Text("هنوز لباسی در بخش مراحل دوخت ثبت نشده است.")
+        } else {
+            garmentCountByStage.toList().sortedByDescending { it.second }.forEach { (stage, count) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stage)
+                    Text(count.toString(), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+        HorizontalDivider()
+        Text("موعدهای تحویل", style = MaterialTheme.typography.titleMedium)
+        Text("برای ${validDatedOrders.size} سفارش، موعد معتبر ثبت شده است.")
+        ReportMetric("سفارش‌های عقب‌افتاده", overdueOrders.size.toString(), Modifier.fillMaxWidth())
+        if (overdueOrders.isEmpty()) {
+            Text("سفارش عقب‌افتاده‌ای شناسایی نشد.")
+        } else {
+            overdueOrders.forEach { order ->
+                val customerName = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری نامشخص"
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text(order.title, style = MaterialTheme.typography.titleSmall)
+                        Text("$customerName • موعد: ${order.dueDateJalali}")
+                        Text("اجرت: ${"%,d".format(order.wageToman)} تومان", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        HorizontalDivider()
+        Text("یادآوری پرو و تحویل", style = MaterialTheme.typography.titleMedium)
+        Text("سفارش‌های تحویل‌نشده‌ای که موعدشان امروز یا طی ۷ روز آینده است.", style = MaterialTheme.typography.bodySmall)
+        ReportMetric("موعدهای نزدیک", upcomingOrders.size.toString(), Modifier.fillMaxWidth())
+        if (upcomingOrders.isEmpty()) {
+            Text("در ۷ روز آینده موعد فعالی ثبت نشده است.")
+        } else {
+            upcomingOrders.forEach { order ->
+                val customer = customers.firstOrNull { it.id == order.customerId }
+                val days = jalaliDaysUntil(order.dueDateJalali)
+                val whenText = when (days) { 0 -> "موعد امروز"; 1 -> "فردا"; else -> "تا موعد $days روز" }
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(order.title, style = MaterialTheme.typography.titleSmall)
+                        Text("${customer?.fullName ?: "مشتری نامشخص"} • ${order.dueDateJalali} • $whenText")
+                        Text("اجرت: ${"%,d".format(order.wageToman)} تومان", style = MaterialTheme.typography.bodySmall)
+                        if (!customer?.phone.isNullOrBlank()) {
+                            OutlinedButton(onClick = {
+                                val message = "سلام ${customer?.fullName ?: ""}، یادآوری سفارش ${order.title} از مزون مصطفوی؛ موعد تحویل ثبت‌شده ${order.dueDateJalali} است. با تشکر"
+                                val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${customer?.phone}" )).apply { putExtra("sms_body", message) }
+                                runCatching { context.startActivity(sms) }
+                            }) { Text("ارسال یادآوری پیامکی") }
+                        } else {
+                            Text("شماره تماس ثبت نشده است؛ برای پیامک، شماره مشتری را تکمیل کنید.", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalDivider()
+        Text("بازبینی سلامت اطلاعات", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric("خطاهای مهم", integrityIssues.count { it.severity == AuditSeverity.ERROR }.toString(), Modifier.weight(1f))
+            ReportMetric("هشدارها", integrityIssues.count { it.severity == AuditSeverity.WARNING }.toString(), Modifier.weight(1f))
+        }
+        if (integrityIssues.isEmpty()) {
+            Text("مورد مشکوکی در ارتباط اطلاعات مشتری، سفارش، لباس و پرداخت پیدا نشد.", color = MaterialTheme.colorScheme.primary)
+        } else {
+            Text("این بخش فقط موارد مشکوک را گزارش می‌کند و هیچ اطلاعاتی را خودکار تغییر یا حذف نمی‌کند.", style = MaterialTheme.typography.bodySmall)
+            integrityIssues.take(40).forEach { finding ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("${finding.recordType} #${finding.recordId} • ${if (finding.severity == AuditSeverity.ERROR) "نیازمند بررسی" else "هشدار"}", style = MaterialTheme.typography.titleSmall,
+                            color = if (finding.severity == AuditSeverity.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        Text(finding.message, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (integrityIssues.size > 40) Text("۴۰ مورد از ${integrityIssues.size} مورد نمایش داده شد.", style = MaterialTheme.typography.bodySmall)
+        }
+        OutlinedButton(
+            onClick = { exportLauncher.launch("MostafaviSewing_Report.csv") },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("خروجی اکسل‌خوان (CSV) از اطلاعات مزون") }
+        Text(
+            "گزارش CSV شامل مشتریان، سفارش‌ها، لباس‌ها، پرداخت‌های دوخت و تعمیرات، تعمیرات و هزینه‌هاست. فایل را مانند هر گزارش مالی محرمانه نگهداری کنید.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            "ارقام مالی بر اساس اجرت کل سفارش‌ها و همه پرداخت‌های ثبت‌شده محاسبه می‌شوند. اگر برای یک سفارش چند لباس ثبت شده باشد، اجرت همان سفارش فقط یک‌بار شمرده می‌شود. سفارش عقب‌افتاده یعنی موعد آن قبل از امروز است و دست‌کم یک لباس هنوز تحویل نشده؛ اگر سفارش لباس نداشته باشد نیز عقب‌افتاده محسوب می‌شود.",
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+@Composable
+private fun CustomerPerformanceSection(
+    customers: List<Customer>,
+    orders: List<SewingOrder>,
+    garments: List<Garment>,
+    payments: List<Payment>
+) {
+    Text("عملکرد مشتریان", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "خلاصه مادام‌العمر سفارش‌ها و وضعیت لباس‌های هر مشتری؛ این بخش فقط گزارش است و اطلاعاتی را تغییر نمی‌دهد.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    val summaries = CustomerPerformanceCalculator.build(customers, orders, garments, payments)
+        .sortedWith(compareByDescending<CustomerPerformanceSummary> { it.orderCount }
+            .thenByDescending { it.totalPaidToman }
+            .thenBy { it.customerName })
+    if (summaries.isEmpty()) {
+        Text("مشتری‌ای برای گزارش وجود ندارد.")
+    } else {
+        summaries.take(10).forEach { summary ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(summary.customerName, style = MaterialTheme.typography.titleSmall)
+                    if (summary.phone.isNotBlank()) Text(summary.phone, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${summary.orderCount} سفارش • ${summary.garmentCount} لباس")
+                        Text("${summary.deliveredGarmentCount} تحویل لباس")
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("پرو دوم: ${summary.readyGarmentCount}")
+                        Text("پرداخت: ${"%,d".format(summary.totalPaidToman)} تومان")
+                    }
+                    ReportLine("مانده حساب", summary.balanceToman, emphasize = true)
+                }
+            }
+        }
+        if (summaries.size > 10) {
+            Text("۱۰ مشتری نخست از ${summaries.size} مشتری، بر اساس تعداد سفارش نمایش داده شده‌اند.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun CustomerAccountSection(
+    customers: List<Customer>,
+    orders: List<SewingOrder>,
+    garments: List<Garment>,
+    payments: List<Payment>
+) {
+    var expandedCustomerId by remember { mutableStateOf<Long?>(null) }
+    var searchText by remember { mutableStateOf("") }
+    var accountFilter by remember { mutableStateOf("همه") }
+    val accountRows = customers.map { customer ->
+        customer to AccountCalculator.forCustomer(customer, orders, payments)
+    }
+    val receivables = accountRows.filter { it.second.balanceToman > 0L }.sumOf { it.second.balanceToman }
+    val customerCredits = accountRows.filter { it.second.balanceToman < 0L }.sumOf { -it.second.balanceToman }
+    val settledCount = accountRows.count { it.second.balanceToman == 0L && it.second.orderCount > 0 }
+    val debtorCount = accountRows.count { it.second.balanceToman > 0L }
+    val creditCount = accountRows.count { it.second.balanceToman < 0L }
+    Text("داشبورد مالی و صورتحساب مشتریان", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "مانده هر مشتری از مجموع اجرت سفارش‌های او منهای تمام پرداخت‌های ثبت‌شده محاسبه می‌شود. عدد منفی به معنی بستانکاری مشتری است.",
+        style = MaterialTheme.typography.bodySmall
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric("طلب مزون", "%,d".format(receivables), Modifier.weight(1f))
+            ReportMetric("بستانکاری مشتریان", "%,d".format(customerCredits), Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric("بدهکار", debtorCount.toString(), Modifier.weight(1f))
+            ReportMetric("تسویه‌شده", settledCount.toString(), Modifier.weight(1f))
+            ReportMetric("بستانکار", creditCount.toString(), Modifier.weight(1f))
+        }
+    }
+    OutlinedTextField(
+        value = searchText,
+        onValueChange = { searchText = it },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("جست‌وجوی نام یا شماره مشتری") },
+        singleLine = true
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("همه", "بدهکار", "تسویه‌شده", "بستانکار").forEach { filter ->
+            FilterChip(selected = accountFilter == filter, onClick = { accountFilter = filter }, label = { Text(filter) })
+        }
+    }
+    if (customers.isEmpty()) {
+        Text("هنوز مشتری‌ای ثبت نشده است.")
+        return
+    }
+    val visibleCustomers = accountRows.filter { (customer, account) ->
+        val matchesSearch = customer.fullName.contains(searchText.trim(), ignoreCase = true) || customer.phone.contains(searchText.trim())
+        val matchesFilter = when (accountFilter) {
+            "بدهکار" -> account.balanceToman > 0L
+            "تسویه‌شده" -> account.balanceToman == 0L && account.orderCount > 0
+            "بستانکار" -> account.balanceToman < 0L
+            else -> true
+        }
+        matchesSearch && matchesFilter
+    }.sortedWith(compareByDescending<Pair<Customer, CustomerAccountSummary>> { it.second.balanceToman > 0L }
+        .thenByDescending { it.second.balanceToman }.thenBy { it.first.fullName })
+    if (visibleCustomers.isEmpty()) Text("مشتری‌ای با این جست‌وجو و فیلتر پیدا نشد.")
+    visibleCustomers.forEach { (customer, account) ->
+        val customerOrders = orders.filter { it.customerId == customer.id }
+        val customerPayments = payments.filter { payment -> customerOrders.any { it.id == payment.orderId } }
+        val wage = account.wageToman
+        val paid = account.paidToman
+        val remaining = account.balanceToman
+        val expanded = expandedCustomerId == customer.id
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(customer.fullName, style = MaterialTheme.typography.titleSmall)
+                        if (customer.phone.isNotBlank()) Text(customer.phone, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = {
+                        expandedCustomerId = if (expanded) null else customer.id
+                    }) { Text(if (expanded) "بستن" else "جزئیات") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${customerOrders.size} سفارش", style = MaterialTheme.typography.bodySmall)
+                    Text("مانده: ${"%,d".format(remaining)} تومان", style = MaterialTheme.typography.titleSmall)
+                }
+                if (expanded) {
+                    HorizontalDivider()
+                    ReportLine("مجموع اجرت", wage)
+                    ReportLine("مجموع پرداخت", paid)
+                    ReportLine("مانده", remaining, emphasize = true)
+                    if (customerOrders.isEmpty()) {
+                        Text("برای این مشتری سفارشی ثبت نشده است.")
+                    } else {
+                        customerOrders.sortedByDescending { it.createdAt }.forEach { order ->
+                            val orderPayments = customerPayments.filter { it.orderId == order.id }
+                            val orderAccount = AccountCalculator.forOrder(order, orderPayments)
+                            val orderPaid = orderAccount.paidToman
+                            val orderGarments = garments.filter { it.orderId == order.id }
+                            val orderBalance = orderAccount.balanceToman
+                            HorizontalDivider()
+                            Text(order.title, style = MaterialTheme.typography.titleSmall)
+                            Text("موعد: ${order.dueDateJalali.ifBlank { "ثبت نشده" }}")
+                            ReportLine("اجرت سفارش", order.wageToman)
+                            ReportLine("پرداخت‌شده", orderPaid)
+                            ReportLine("مانده سفارش", orderBalance, emphasize = true)
+                            if (orderGarments.isNotEmpty()) {
+                                Text("وضعیت لباس‌ها:", style = MaterialTheme.typography.bodySmall)
+                                orderGarments.forEach { garment ->
+                                    Text("• ${garment.garmentName}: ${garment.stage}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            if (orderPayments.isNotEmpty()) {
+                                Text("سوابق پرداخت:", style = MaterialTheme.typography.bodySmall)
+                                orderPayments.sortedByDescending { it.createdAt }.forEach { payment ->
+                                    Text(
+                                        "• ${payment.paymentDateJalali}: ${"%,d".format(payment.amountToman)} تومان${if (payment.note.isNotBlank()) " — ${payment.note}" else ""}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            } else {
+                                Text("برای این سفارش پرداختی ثبت نشده است.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineSmall)
+            Text(label, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun ReportLine(label: String, amount: Long, emphasize: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium)
+        Text(
+            "%,d تومان".format(amount),
+            style = if (emphasize) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+
+@Composable
+private fun OcrScreen(
+    modifier: Modifier = Modifier,
+    onCreateCustomerOrder: (String, String, String, String, String, Long) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("ocr_settings", android.content.Context.MODE_PRIVATE) }
+    var apiKey by remember { mutableStateOf(prefs.getString("vision_key", "") ?: "") }
+    var result by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("برای خواندن دست‌نوشته، کلید Google Cloud Vision را وارد و عکس دفتر را انتخاب کن.") }
+    var customerName by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var orderTitle by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var dueDate by remember { mutableStateOf("") }
+    var wage by remember { mutableStateOf("") }
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            selectedImageUri = uri
+            if (apiKey.isBlank()) {
+                message = "عکس انتخاب شد و نگه داشته شد. برای استخراج متن، کلید API گوگل را وارد کن و دوباره دکمه انتخاب عکس را بزن."
+            } else scope.launch {
+                busy = true
+                message = "در حال ارسال تصویر و تشخیص متن..."
+                try {
+                    result = CloudOcr.recognize(context, uri, apiKey.trim())
+                    val suggestions = OcrDraftParser.parse(result)
+                    phone = suggestions.phone
+                    dueDate = suggestions.dueDateJalali
+                    wage = suggestions.wageToman
+                    message = "متن استخراج شد. چند مقدار احتمالی در فرم پایین پیشنهاد شده‌اند؛ همه موارد را با دفتر تطبیق بده."
+                } catch (e: Exception) {
+                    message = "تشخیص متن انجام نشد: ${e.localizedMessage ?: "خطای نامشخص"}"
+                } finally { busy = false }
+            }
+        }
+    }
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("خواندن عکس دفتر سفارش", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "این بخش برای تشخیص فارسی از Google Cloud Vision استفاده می‌کند. اینترنت و کلید API فعال با صورتحساب Google Cloud لازم است؛ هزینه احتمالی سرویس بر عهده صاحب کلید است.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        OutlinedTextField(
+            apiKey,
+            { apiKey = it; prefs.edit().putString("vision_key", it).apply() },
+            label = { Text("کلید API گوگل") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Button(
+            onClick = { picker.launch(arrayOf("image/*")) },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("انتخاب عکس دفتر و استخراج متن") }
+        selectedImageUri?.let { imageUri ->
+            AndroidView(
+                factory = { view -> ImageView(view).apply { setImageURI(imageUri); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } },
+                modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
+            )
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text(message, style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            result,
+            { result = it },
+            label = { Text("متن استخراج‌شده؛ قابل ویرایش و کپی") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 6
+        )
+        if (result.isNotBlank()) {
+            OutlinedButton(onClick = {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("متن دفتر مزون", result))
+                message = "متن کپی شد. پیش از ثبت سفارش، نام، تاریخ و مبالغ را با دفتر تطبیق بده."
+            }, modifier = Modifier.fillMaxWidth()) { Text("کپی متن استخراج‌شده") }
+
+            HorizontalDivider()
+            Text("پیش‌نویس ثبت مشتری و سفارش", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "فقط شماره تماس، تاریخ و مبلغ به‌صورت احتمالی استخراج می‌شوند. نام و عنوان سفارش را خودت وارد کن. هیچ اطلاعاتی بدون زدن دکمه ثبت ذخیره نمی‌شود.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(customerName, { customerName = it }, label = { Text("نام مشتری") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' || ch in '٠'..'٩' } }, label = { Text("شماره تماس") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(orderTitle, { orderTitle = it }, label = { Text("عنوان سفارش / نوع لباس") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(description, { description = it }, label = { Text("توضیحات سفارش") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            JalaliDatePickerField(value = dueDate, onValueChange = { dueDate = it }, label = "موعد تحویل")
+            OutlinedTextField(wage, { wage = it.filter { ch -> ch.isDigit() || ch in '۰'..'۹' || ch in '٠'..'٩' } }, label = { Text("اجرت به تومان") }, modifier = Modifier.fillMaxWidth())
+            val normalizedDue = if (dueDate.isBlank()) "" else JalaliDate.normalize(dueDate).orEmpty()
+            val wageValue = wage.toEnglishDigits().toLongOrNull()
+            Button(
+                onClick = {
+                    onCreateCustomerOrder(
+                        customerName.trim(), phone.toEnglishDigits(), orderTitle.trim(),
+                        description.trim(), normalizedDue, wageValue ?: 0L
+                    )
+                    customerName = ""; phone = ""; orderTitle = ""; description = ""; dueDate = ""; wage = ""
+                    result = ""
+                    message = "پیش‌نویس ثبت شد."
+                },
+                enabled = customerName.isNotBlank() && orderTitle.isNotBlank() &&
+                    (dueDate.isBlank() || normalizedDue.isNotBlank()) &&
+                    (wage.isBlank() || (wageValue != null && wageValue >= 0L)),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("تأیید و ثبت مشتری و سفارش") }
+        }
+        Text(
+            "هشدار: تصویر برای پردازش به سرویس گوگل ارسال می‌شود. تشخیص دست‌نوشته ممکن است اشتباه باشد؛ پیش از ثبت، تمام فیلدها را با دفتر اصلی تطبیق بده.",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+}
+
+
+private fun String.toEnglishDigits(): String = map { ch ->
+    when (ch) {
+        in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+        in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+        else -> ch
+    }
+}.joinToString("")
