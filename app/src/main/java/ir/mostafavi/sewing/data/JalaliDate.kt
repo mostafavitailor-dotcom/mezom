@@ -1,5 +1,7 @@
 package ir.mostafavi.sewing.data
 
+import com.ibm.icu.util.Calendar
+import com.ibm.icu.util.PersianCalendar
 import java.util.Locale
 
 /** Strict Jalali date validation for yyyy/MM/dd, including Esfand in leap years. */
@@ -30,30 +32,27 @@ object JalaliDate {
 
     /** Current device date, represented in the Persian calendar (yyyy/MM/dd). */
     fun today(): String {
-        val calendar = android.icu.util.PersianCalendar().apply {
-            timeInMillis = System.currentTimeMillis()
-        }
-        val year = calendar.get(android.icu.util.Calendar.YEAR)
-        val month = calendar.get(android.icu.util.Calendar.MONTH) + 1
-        val day = calendar.get(android.icu.util.Calendar.DAY_OF_MONTH)
+        val calendar = PersianCalendar().apply { timeInMillis = System.currentTimeMillis() }
+        val year = calendar.get(Calendar.YEAR)
+        val month = calendar.get(Calendar.MONTH) + 1
+        val day = calendar.get(Calendar.DAY_OF_MONTH)
         return String.format(Locale.ROOT, "%04d/%02d/%02d", year, month, day)
     }
 
-
     /** Persian-calendar month for a delivery timestamp, formatted yyyy/MM. */
     fun monthOf(epochMillis: Long): String {
-        val calendar = android.icu.util.PersianCalendar().apply { timeInMillis = epochMillis }
-        val year = calendar.get(android.icu.util.Calendar.YEAR)
-        val month = calendar.get(android.icu.util.Calendar.MONTH) + 1
+        val calendar = PersianCalendar().apply { timeInMillis = epochMillis }
+        val year = calendar.get(Calendar.YEAR)
+        val month = calendar.get(Calendar.MONTH) + 1
         return String.format(Locale.ROOT, "%04d/%02d", year, month)
     }
 
     /** Persian-calendar day for an event timestamp, formatted yyyy/MM/dd. */
     fun dateOf(epochMillis: Long): String {
-        val calendar = android.icu.util.PersianCalendar().apply { timeInMillis = epochMillis }
-        val year = calendar.get(android.icu.util.Calendar.YEAR)
-        val month = calendar.get(android.icu.util.Calendar.MONTH) + 1
-        val day = calendar.get(android.icu.util.Calendar.DAY_OF_MONTH)
+        val calendar = PersianCalendar().apply { timeInMillis = epochMillis }
+        val year = calendar.get(Calendar.YEAR)
+        val month = calendar.get(Calendar.MONTH) + 1
+        val day = calendar.get(Calendar.DAY_OF_MONTH)
         return String.format(Locale.ROOT, "%04d/%02d/%02d", year, month, day)
     }
 
@@ -79,7 +78,6 @@ object JalaliDate {
         if (jump - n < 6) n = n - jump + ((jump + 4) / 33) * 33
         var leap = (((n + 1) % 33) - 1) % 4
         if (leap == -1) leap = 4
-        // The March day calculation is retained to mirror the established Jalali algorithm.
         @Suppress("UNUSED_VARIABLE") val unusedMarch = march
         return leap == 0
     }
