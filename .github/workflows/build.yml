@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "fix/ci-kotlin-compilation-2026-12-13" ]
   pull_request:
   workflow_dispatch:
 
