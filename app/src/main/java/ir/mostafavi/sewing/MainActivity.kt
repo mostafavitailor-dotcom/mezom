@@ -1044,7 +1044,7 @@ private fun MeasurementScreen(
     onUpdateMeasurement: (CustomerMeasurement) -> Unit
 ) {
     var selectedCustomerId by remember(customers) { mutableStateOf(customers.firstOrNull()?.id) }
-    var customerMenuExpanded by remember { mutableStateOf(false) }
+    var customerSearchText by remember { mutableStateOf("") }
     var garmentType by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
     var newValue by remember { mutableStateOf("") }
@@ -1061,16 +1061,52 @@ private fun MeasurementScreen(
         if (customers.isEmpty()) {
             Text("ابتدا یک مشتری ثبت کن تا اندازه‌های او را وارد کنی.")
         } else {
-            Box {
-                OutlinedButton(onClick = { customerMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(selectedCustomer?.fullName ?: "انتخاب مشتری")
+            OutlinedTextField(
+                value = customerSearchText,
+                onValueChange = { customerSearchText = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("جست‌وجوی مشتری با نام یا شماره تلفن") },
+                placeholder = { Text(selectedCustomer?.let { "انتخاب‌شده: ${it.fullName}" } ?: "نام یا شماره مشتری را بنویسید") },
+                singleLine = true,
+                trailingIcon = {
+                    if (customerSearchText.isNotBlank()) {
+                        TextButton(onClick = { customerSearchText = "" }) { Text("پاک") }
+                    }
                 }
-                DropdownMenu(expanded = customerMenuExpanded, onDismissRequest = { customerMenuExpanded = false }) {
-                    customers.forEach { customer ->
-                        DropdownMenuItem(text = { Text("${customer.fullName} — ${customer.phone}") }, onClick = {
-                            selectedCustomerId = customer.id
-                            customerMenuExpanded = false
-                        })
+            )
+            if (customerSearchText.isNotBlank()) {
+                val query = customerSearchText.trim()
+                val normalizedQuery = query.filter(Char::isDigit)
+                val matchingCustomers = customers.filter { customer ->
+                    customer.fullName.contains(query, ignoreCase = true) ||
+                        (normalizedQuery.isNotBlank() &&
+                            customer.phone.filter(Char::isDigit).contains(normalizedQuery))
+                }.take(30)
+                Card(Modifier.fillMaxWidth()) {
+                    if (matchingCustomers.isEmpty()) {
+                        Text("مشتری‌ای با این نام یا شماره پیدا نشد.", Modifier.padding(12.dp))
+                    } else {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())
+                        ) {
+                            matchingCustomers.forEach { customer ->
+                                TextButton(
+                                    onClick = {
+                                        selectedCustomerId = customer.id
+                                        customerSearchText = ""
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(customer.fullName, style = MaterialTheme.typography.titleMedium)
+                                        if (customer.phone.isNotBlank()) {
+                                            Text(customer.phone, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                                if (customer != matchingCustomers.last()) HorizontalDivider()
+                            }
+                        }
                     }
                 }
             }
