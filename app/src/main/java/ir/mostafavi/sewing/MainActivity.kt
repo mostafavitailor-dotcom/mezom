@@ -2432,12 +2432,12 @@ private fun GarmentWorkflowScreen(
     onDeleteCorrection: (GarmentCorrection) -> Unit
 ) {
     val stages = GarmentWorkflowStages.ordered
-    var selectedOrderId by remember { mutableStateOf<Long?>(null) }
-    var orderSearch by remember { mutableStateOf("") }
-    var garmentName by remember { mutableStateOf("") }
-    var fabric by remember { mutableStateOf("") }
-    var details by remember { mutableStateOf("") }
-    var garmentWage by remember { mutableStateOf("") }
+    var customerSearch by remember { mutableStateOf("") }
+    var selectedCustomerId by remember { mutableStateOf<Long?>(null) }
+    var dateFrom by remember { mutableStateOf("") }
+    var dateTo by remember { mutableStateOf("") }
+    var selectedStage by remember { mutableStateOf<String?>(null) }
+    var selectedGarmentId by remember { mutableStateOf<Long?>(null) }
     var stageMenus by remember { mutableStateOf(setOf<Long>()) }
     var deleteGarmentTarget by remember { mutableStateOf<Garment?>(null) }
     var editGarmentTarget by remember { mutableStateOf<Garment?>(null) }
@@ -2470,168 +2470,268 @@ private fun GarmentWorkflowScreen(
         }
     }
     var correctionDeleteTarget by remember { mutableStateOf<GarmentCorrection?>(null) }
-    val selectedOrder = orders.firstOrNull { it.id == selectedOrderId }
-    val customerName = customers.firstOrNull { it.id == selectedOrder?.customerId }?.fullName ?: ""
-    val orderGarments = garments.filter { it.orderId == selectedOrderId }
 
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("مراحل انجام سفارش", style = MaterialTheme.typography.titleLarge)
-        Text("مراحل هر لباس: اندازه گیری ← دریافت پارچه ← الگو سازی ← برش پارچه ← پرو اول ← پرو دوم ← پرو سوم ← آماده تحویل ← تحویل شد", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val normalizedFrom = dateFrom.takeIf { it.isNotBlank() }?.let { JalaliDate.normalize(it) }
+    val normalizedTo = dateTo.takeIf { it.isNotBlank() }?.let { JalaliDate.normalize(it) }
+    val customerOrders = orders.filter { order ->
+        (selectedCustomerId == null || order.customerId == selectedCustomerId) &&
+            (normalizedFrom == null || JalaliDate.dateOf(order.createdAt) >= normalizedFrom) &&
+            (normalizedTo == null || JalaliDate.dateOf(order.createdAt) <= normalizedTo)
+    }
+    val scopedOrderIds = customerOrders.map { it.id }.toSet()
+    val scopedGarments = garments.filter { it.orderId in scopedOrderIds }
+    val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
+    val matchingCustomers = if (customerSearch.isBlank()) emptyList() else {
+        val query = customerSearch.trim()
+        val digits = query.filter(Char::isDigit)
+        customers.filter { customer ->
+            customer.fullName.contains(query, ignoreCase = true) ||
+                (digits.isNotBlank() && customer.phone.filter(Char::isDigit).contains(digits))
+        }.take(30)
+    }
+    val selectedGarment = scopedGarments.firstOrNull { it.id == selectedGarmentId }
+        ?: garments.firstOrNull { it.id == selectedGarmentId }
+    val selectedGarmentOrder = selectedGarment?.let { garment -> orders.firstOrNull { it.id == garment.orderId } }
+    val selectedGarmentCustomer = selectedGarmentOrder?.let { order -> customers.firstOrNull { it.id == order.customerId } }
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("پیگیری مراحل سفارش‌ها", style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(
-            value = orderSearch,
-            onValueChange = { orderSearch = it },
+            value = customerSearch,
+            onValueChange = { customerSearch = it; selectedCustomerId = null },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("جست‌وجوی مشتری یا سفارش") },
-            placeholder = { Text("نام مشتری، شماره تماس یا عنوان سفارش") },
+            label = { Text("جست‌وجوی مشتری با نام یا شماره تلفن") },
+            placeholder = { Text("برای همه سفارش‌ها خالی بگذارید") },
             singleLine = true,
             trailingIcon = {
-                if (orderSearch.isNotBlank()) {
-                    TextButton(onClick = { orderSearch = "" }) { Text("پاک") }
+                if (customerSearch.isNotBlank() || selectedCustomerId != null) {
+                    TextButton(onClick = { customerSearch = ""; selectedCustomerId = null }) { Text("همه مشتریان") }
                 }
             }
         )
-        if (orderSearch.isNotBlank()) {
-            val query = orderSearch.trim()
-            val digits = query.filter(Char::isDigit)
-            val matchingOrders = orders.filter { order ->
-                val customer = customers.firstOrNull { it.id == order.customerId }
-                customer?.fullName?.contains(query, ignoreCase = true) == true ||
-                    (digits.isNotBlank() && customer?.phone.orEmpty().filter(Char::isDigit).contains(digits)) ||
-                    order.title.contains(query, ignoreCase = true)
-            }.take(40)
+        if (customerSearch.isNotBlank() && selectedCustomerId == null) {
             Card(Modifier.fillMaxWidth()) {
-                if (matchingOrders.isEmpty()) {
-                    Text("سفارشی برای این مشتری یا عبارت پیدا نشد.", Modifier.padding(12.dp))
+                if (matchingCustomers.isEmpty()) {
+                    Text("مشتری‌ای با این نام یا شماره پیدا نشد.", Modifier.padding(12.dp))
                 } else {
-                    Column(
-                        Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())
-                    ) {
-                        matchingOrders.forEach { order ->
-                            val name = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری"
+                    Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                        matchingCustomers.forEach { customer ->
                             TextButton(
                                 onClick = {
-                                    selectedOrderId = order.id
-                                    orderSearch = ""
+                                    selectedCustomerId = customer.id
+                                    customerSearch = customer.fullName
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(Modifier.fillMaxWidth()) {
-                                    Text(name, style = MaterialTheme.typography.titleMedium)
-                                    Text(order.title, style = MaterialTheme.typography.bodySmall)
-                                    customers.firstOrNull { it.id == order.customerId }?.phone
-                                        ?.takeIf { it.isNotBlank() }?.let {
-                                            Text(it, style = MaterialTheme.typography.bodySmall)
-                                        }
+                                    Text(customer.fullName, style = MaterialTheme.typography.titleMedium)
+                                    if (customer.phone.isNotBlank()) Text(customer.phone, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
-                            if (order != matchingOrders.last()) HorizontalDivider()
+                            if (customer != matchingCustomers.last()) HorizontalDivider()
                         }
                     }
                 }
             }
         }
-        if (selectedOrder != null) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("سفارش انتخاب‌شده: $customerName — ${selectedOrder.title}", style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { selectedOrderId = null }) { Text("تغییر") }
+        if (selectedCustomer != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("گزارش مشتری: ${selectedCustomer.fullName}", style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { selectedCustomerId = null; customerSearch = "" }) { Text("حذف فیلتر") }
             }
         }
-        if (selectedOrder != null) {
-            OutlinedTextField(garmentName, { garmentName = it },
-                label = { Text("نام لباس؛ مثلاً کت یا شلوار") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(fabric, { fabric = it },
-                label = { Text("نوع پارچه") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(details, { details = it },
-                label = { Text("توضیحات لباس") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(garmentWage, { garmentWage = it },
-                label = { Text("اجرت این لباس به تومان") }, modifier = Modifier.fillMaxWidth())
-            Button(
-                onClick = {
-                    if (garmentName.isNotBlank()) {
-                        val parsedGarmentWage = MoneyInput.parseNonNegative(garmentWage) ?: return@Button
-                        onAdd(selectedOrder.id, garmentName.trim(), fabric.trim(), details.trim(), parsedGarmentWage)
-                        garmentName = ""; fabric = ""; details = ""; garmentWage = ""
-                    }
-                },
-                enabled = garmentName.isNotBlank() && MoneyInput.parseNonNegative(garmentWage) != null,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("افزودن لباس به سفارش") }
-            Divider()
-            Text("لباس‌های این سفارش: ${orderGarments.size}")
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(orderGarments) { garment ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(garment.garmentName, style = MaterialTheme.typography.titleMedium)
-                            if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}")
-                            if (garment.details.isNotBlank()) Text(garment.details)
-                            Text("اجرت: ${"%,d".format(garment.wageToman)} تومان", style = MaterialTheme.typography.bodySmall)
-                            Text("چک‌لیست مستقل مراحل این لباس", style = MaterialTheme.typography.titleSmall)
-                            GarmentWorkflowStages.ordered.forEach { milestone ->
-                                val checked = stageChecks.any { it.garmentId == garment.id && it.stage == milestone && it.isCompleted }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(checked = checked, onCheckedChange = { onStageCheck(garment, milestone, it) })
-                                    Text(milestone, modifier = Modifier.weight(1f))
-                                }
-                            }
-                            val garmentNotes = corrections.filter { it.garmentId == garment.id }
-                            Text("توضیحات و اصلاحات (${garmentNotes.size})", style = MaterialTheme.typography.titleSmall)
-                            garmentNotes.forEach { note ->
-                                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("${note.fittingStage} • ${note.correctionDateJalali}", style = MaterialTheme.typography.labelMedium)
-                                        Text(note.title, fontWeight = FontWeight.SemiBold)
-                                        Text(note.description)
-                                        if (!note.beforePhotoUri.isNullOrBlank() || !note.afterPhotoUri.isNullOrBlank()) {
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                note.beforePhotoUri?.let { uri -> PhotoEvidence(uri, "قبل اصلاح") }
-                                                note.afterPhotoUri?.let { uri -> PhotoEvidence(uri, "بعد اصلاح") }
-                                            }
-                                        }
-                                        Row {
-                                            TextButton(onClick = { editingCorrection = note; correctionTitle = note.title; correctionDescription = note.description; correctionStage = note.fittingStage; correctionDate = note.correctionDateJalali; correctionBeforePhoto = note.beforePhotoUri; correctionAfterPhoto = note.afterPhotoUri }) { Text("ویرایش") }
-                                            TextButton(onClick = { correctionDeleteTarget = note }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
-                                        }
-                                    }
-                                }
-                            }
-                            OutlinedButton(onClick = { correctionTarget = garment; editingCorrection = null; correctionTitle = ""; correctionDescription = ""; correctionStage = if (garment.stage == GarmentWorkflowStages.SECOND_FITTING) "پرو دوم" else "پرو اول"; correctionDate = JalaliDate.today(); correctionBeforePhoto = null; correctionAfterPhoto = null }, modifier = Modifier.fillMaxWidth()) { Text("+ ثبت توضیحات و اصلاحات این لباس") }
-                            Row {
-                                TextButton(onClick = {
-                                    editGarmentTarget = garment; editGarmentName = garment.garmentName
-                                    editFabric = garment.fabric; editDetails = garment.details; editGarmentWage = garment.wageToman.toString(); editFirstFittingDate = garment.firstFittingDateJalali; editSecondFittingDate = garment.secondFittingDateJalali; editThirdFittingDate = garment.thirdFittingDateJalali
-                                }) { Text("ویرایش") }
-                                TextButton(onClick = { deleteGarmentTarget = garment }) { Text("حذف این لباس") }
-                            }
-                            Box {
-                                OutlinedButton(onClick = { stageMenus = stageMenus + garment.id }) {
-                                    Text("مرحله: ${garment.stage}" + GarmentWorkflowStages.indexOf(garment.stage).takeIf { it >= 0 }?.let { "  •  ${it + 1} از ${GarmentWorkflowStages.ordered.size}" }.orEmpty())
-                                }
-                                DropdownMenu(
-                                    expanded = garment.id in stageMenus,
-                                    onDismissRequest = { stageMenus = stageMenus - garment.id }
-                                ) {
-                                    stages.forEach { stage ->
-                                        DropdownMenuItem(
-                                            text = { Text(stage) },
-                                            onClick = {
-                                                onStageChange(garment, stage)
-                                                stageMenus = stageMenus - garment.id
-                                            }
-                                        )
-                                    }
-                                }
+        Text("فیلتر بازه زمانی بر اساس تاریخ ثبت سفارش", style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                JalaliDatePickerField(value = dateFrom, onValueChange = { dateFrom = it }, label = "از تاریخ")
+            }
+            Column(Modifier.weight(1f)) {
+                JalaliDatePickerField(value = dateTo, onValueChange = { dateTo = it }, label = "تا تاریخ")
+            }
+        }
+        if ((dateFrom.isNotBlank() && normalizedFrom == null) || (dateTo.isNotBlank() && normalizedTo == null)) {
+            Text("تاریخ واردشده معتبر نیست.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        if (dateFrom.isNotBlank() && dateTo.isNotBlank() && normalizedFrom != null && normalizedTo != null && normalizedFrom > normalizedTo) {
+            Text("تاریخ شروع نباید بعد از تاریخ پایان باشد.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        if (dateFrom.isNotBlank() || dateTo.isNotBlank()) {
+            TextButton(onClick = { dateFrom = ""; dateTo = "" }) { Text("پاک‌کردن بازه زمانی") }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (selectedCustomer == null) "خلاصه همه سفارش‌ها" else "خلاصه سفارش‌های مشتری")
+                Text("سفارش‌ها: ${customerOrders.size}    لباس‌ها: ${scopedGarments.size}", style = MaterialTheme.typography.titleMedium)
+                Text("در جریان: ${scopedGarments.count { !GarmentWorkflowStages.isDelivered(it.stage) }}    تحویل‌شده: ${scopedGarments.count { GarmentWorkflowStages.isDelivered(it.stage) }}")
+            }
+        }
+        Text("تعداد لباس‌ها در هر مرحله", style = MaterialTheme.typography.titleMedium)
+        stages.chunked(2).forEach { stageRow ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                stageRow.forEach { stage ->
+                    val count = scopedGarments.count { GarmentWorkflowStages.indexOf(it.stage) == GarmentWorkflowStages.indexOf(stage) }
+                    Card(Modifier.weight(1f)) {
+                        TextButton(
+                            onClick = { selectedStage = if (selectedStage == stage) null else stage },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(stage, style = MaterialTheme.typography.bodyMedium)
+                                Text(count.toString(), style = MaterialTheme.typography.headlineSmall, color = if (selectedStage == stage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
                 }
+                if (stageRow.size == 1) Spacer(Modifier.weight(1f))
             }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(selectedStage?.let { "لباس‌های مرحله: $it" } ?: "همه لباس‌های سفارش‌های انتخاب‌شده", style = MaterialTheme.typography.titleMedium)
+            if (selectedStage != null) TextButton(onClick = { selectedStage = null }) { Text("نمایش همه") }
+        }
+        val visibleGarments = scopedGarments.filter { garment ->
+            selectedStage == null || GarmentWorkflowStages.indexOf(garment.stage) == GarmentWorkflowStages.indexOf(selectedStage)
+        }
+        if (visibleGarments.isEmpty()) {
+            Text("در این بازه و با این فیلتر، لباسی پیدا نشد.")
         } else {
-            Text("برای مدیریت مراحل، ابتدا یک سفارش انتخاب کن.")
+            visibleGarments.groupBy { it.orderId }.forEach { (orderId, orderGarments) ->
+                val order = customerOrders.firstOrNull { it.id == orderId } ?: orders.firstOrNull { it.id == orderId }
+                val customer = order?.let { o -> customers.firstOrNull { it.id == o.customerId } }
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(customer?.fullName ?: "مشتری", style = MaterialTheme.typography.titleMedium)
+                        Text(order?.title.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                        orderGarments.forEach { garment ->
+                            HorizontalDivider()
+                            TextButton(onClick = { selectedGarmentId = garment.id }, modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(garment.garmentName, style = MaterialTheme.typography.titleMedium)
+                                    Text("مرحله فعلی: ${garment.stage}", style = MaterialTheme.typography.bodySmall)
+                                    if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (selectedGarment != null) {
+        val garment = selectedGarment
+        val garmentNotes = corrections.filter { it.garmentId == garment.id }.sortedByDescending { it.correctionDateJalali }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { selectedGarmentId = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("پرونده لباس", style = MaterialTheme.typography.headlineSmall)
+                        TextButton(onClick = { selectedGarmentId = null }) { Text("بازگشت") }
+                    }
+                    Text("مشتری: ${selectedGarmentCustomer?.fullName.orEmpty()}", style = MaterialTheme.typography.titleMedium)
+                    Text("سفارش: ${selectedGarmentOrder?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium)
+                    Text(garment.garmentName, style = MaterialTheme.typography.titleLarge)
+                    if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}")
+                    if (garment.details.isNotBlank()) Text("توضیحات: ${garment.details}")
+                    Text("اجرت: ${"%,d".format(garment.wageToman)} تومان")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("مرحله فعلی: ${garment.stage}", style = MaterialTheme.typography.titleMedium)
+                        Box {
+                            OutlinedButton(onClick = { stageMenus = stageMenus + garment.id }) { Text("تغییر مرحله") }
+                            DropdownMenu(expanded = garment.id in stageMenus, onDismissRequest = { stageMenus = stageMenus - garment.id }) {
+                                stages.forEach { stage ->
+                                    DropdownMenuItem(
+                                        text = { Text(stage) },
+                                        onClick = {
+                                            onStageChange(garment, stage)
+                                            stageMenus = stageMenus - garment.id
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text("علامت‌گذاری مستقل مراحل", style = MaterialTheme.typography.titleMedium)
+                    stages.forEach { milestone ->
+                        val checked = stageChecks.any { it.garmentId == garment.id && it.stage == milestone && it.isCompleted }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checked, onCheckedChange = { onStageCheck(garment, milestone, it) })
+                            Text(milestone, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    HorizontalDivider()
+                    Text("توضیحات و اصلاحات (${garmentNotes.size})", style = MaterialTheme.typography.titleMedium)
+                    garmentNotes.forEach { note ->
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${note.fittingStage} • ${note.correctionDateJalali}", style = MaterialTheme.typography.labelMedium)
+                                Text(note.title, fontWeight = FontWeight.SemiBold)
+                                Text(note.description)
+                                if (!note.beforePhotoUri.isNullOrBlank() || !note.afterPhotoUri.isNullOrBlank()) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        note.beforePhotoUri?.let { PhotoEvidence(it, "قبل اصلاح") }
+                                        note.afterPhotoUri?.let { PhotoEvidence(it, "بعد اصلاح") }
+                                    }
+                                }
+                                Row {
+                                    TextButton(onClick = {
+                                        editingCorrection = note
+                                        correctionTitle = note.title
+                                        correctionDescription = note.description
+                                        correctionStage = note.fittingStage
+                                        correctionDate = note.correctionDateJalali
+                                        correctionBeforePhoto = note.beforePhotoUri
+                                        correctionAfterPhoto = note.afterPhotoUri
+                                    }) { Text("ویرایش") }
+                                    TextButton(onClick = { correctionDeleteTarget = note }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            correctionTarget = garment
+                            editingCorrection = null
+                            correctionTitle = ""
+                            correctionDescription = ""
+                            correctionStage = when (garment.stage) {
+                                GarmentWorkflowStages.SECOND_FITTING -> "پرو دوم"
+                                GarmentWorkflowStages.THIRD_FITTING -> "پرو سوم"
+                                else -> "پرو اول"
+                            }
+                            correctionDate = JalaliDate.today()
+                            correctionBeforePhoto = null
+                            correctionAfterPhoto = null
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("+ ثبت توضیحات و اصلاحات این لباس") }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                editGarmentTarget = garment
+                                editGarmentName = garment.garmentName
+                                editFabric = garment.fabric
+                                editDetails = garment.details
+                                editGarmentWage = garment.wageToman.toString()
+                                editFirstFittingDate = garment.firstFittingDateJalali
+                                editSecondFittingDate = garment.secondFittingDateJalali
+                                editThirdFittingDate = garment.thirdFittingDateJalali
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("ویرایش مشخصات لباس") }
+                        OutlinedButton(onClick = { deleteGarmentTarget = garment }, modifier = Modifier.weight(1f)) { Text("حذف لباس") }
+                    }
+                }
+            }
         }
     }
     val activeCorrectionTarget = correctionTarget ?: editingCorrection?.let { note -> garments.firstOrNull { it.id == note.garmentId } }
