@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var db by remember { mutableStateOf(AppDatabase.get(this@MainActivity)) }
             MaterialTheme {
-                var tab by remember { mutableStateOf(0) }
+                var tab by remember { mutableStateOf(11) }
                 var customers by remember { mutableStateOf(emptyList<Customer>()) }
                 var orders by remember { mutableStateOf(emptyList<SewingOrder>()) }
                 var garments by remember { mutableStateOf(emptyList<Garment>()) }
@@ -82,28 +82,22 @@ class MainActivity : ComponentActivity() {
                     DeliveryReminderScheduler.scheduleAll(this@MainActivity, orders, garments)
                 }
                 Scaffold(
-                    topBar = { TopAppBar(title = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Image(painter = painterResource(id = R.drawable.mezon_logo), contentDescription = "لوگوی مزون مصطفوی", modifier = Modifier.size(40.dp), contentScale = ContentScale.Fit)
-                            Text("مزون مصطفوی")
+                    topBar = { TopAppBar(
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Image(painter = painterResource(id = R.drawable.mezon_logo), contentDescription = "لوگوی مزون مصطفوی", modifier = Modifier.size(40.dp), contentScale = ContentScale.Fit)
+                                Text("مزون مصطفوی")
+                            }
+                        },
+                        actions = {
+                            if (tab != 11) {
+                                TextButton(onClick = { tab = 11 }) { Text("خانه", style = MaterialTheme.typography.titleMedium) }
+                            }
                         }
-                    }) },
-                    bottomBar = {
-                        NavigationBar {
-                            NavigationBarItem(tab == 0, { tab = 0 }, icon = { Text("👥") }, label = { Text("مشتریان") })
-                            NavigationBarItem(tab == 1, { tab = 1 }, icon = { Text("✂") }, label = { Text("سفارش‌ها") })
-                            NavigationBarItem(tab == 2, { tab = 2 }, icon = { Text("💰") }, label = { Text("پرداخت‌ها") })
-                            NavigationBarItem(tab == 3, { tab = 3 }, icon = { Text("🧵") }, label = { Text("مراحل دوخت") })
-                            NavigationBarItem(tab == 4, { tab = 4 }, icon = { Text("📊") }, label = { Text("گزارش") })
-                            NavigationBarItem(tab == 5, { tab = 5 }, icon = { Text("📷") }, label = { Text("یادآوری پرو و تحویل") })
-                            NavigationBarItem(tab == 6, { tab = 6 }, icon = { Text("💾") }, label = { Text("پشتیبان") })
-                            NavigationBarItem(tab == 7, { tab = 7 }, icon = { Text("🧾") }, label = { Text("هزینه‌ها") })
-                            NavigationBarItem(tab == 8, { tab = 8 }, icon = { Text("🪡") }, label = { Text("تعمیرات") })
-                            NavigationBarItem(tab == 9, { tab = 9 }, icon = { Text("🗓") }, label = { Text("تقویم") })
-                        }
-                    }
+                    ) },
                 ) { padding ->
                     when (tab) {
+                        11 -> MainMenuDashboard(onSelect = { tab = it })
                         0 -> CustomerScreen(customers, orders, customerMeasurements, measurementTemplates, garments, garmentCorrections, orderMeasurementSnapshots, Modifier.padding(padding),
                             onSave = { n, p -> lifecycleScope.launch { db.customerDao().insert(Customer(fullName = n, phone = p)) } },
                             onUpdate = { customer -> lifecycleScope.launch { db.customerDao().update(customer) } },
@@ -465,6 +459,52 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainMenuDashboard(onSelect: (Int) -> Unit) {
+    val items = listOf(
+        Triple("مشتریان", "👥", 0),
+        Triple("سفارش‌ها", "✂️", 1),
+        Triple("پرداخت‌ها", "💰", 2),
+        Triple("مراحل دوخت", "🧵", 3),
+        Triple("گزارش", "📊", 4),
+        Triple("یادآوری پرو و تحویل", "⏰", 5),
+        Triple("پشتیبان‌گیری", "💾", 6),
+        Triple("هزینه‌ها", "🧾", 7),
+        Triple("تعمیرات", "🪡", 8),
+        Triple("تقویم", "🗓️", 9),
+        Triple("اندازه‌گیری مشتری", "📏", 10)
+    )
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("منوی اصلی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("برای ورود به هر بخش، مربع مربوط به آن را انتخاب کنید.", style = MaterialTheme.typography.bodyMedium)
+        items.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { (label, icon, destination) ->
+                    Card(
+                        modifier = Modifier.weight(1f).heightIn(min = 116.dp)
+                            .clickable { onSelect(destination) },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(icon, style = MaterialTheme.typography.headlineLarge)
+                            Spacer(Modifier.height(8.dp))
+                            Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
