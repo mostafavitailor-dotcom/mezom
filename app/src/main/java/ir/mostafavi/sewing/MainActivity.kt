@@ -651,30 +651,47 @@ private fun CustomerScreen(
             runCatching {
                 var pickedName = ""
                 var pickedPhone = ""
-                var contactId = ""
+                var contactId: String? = null
+
+                // Read the selected person from Contacts.CONTENT_URI (one row per person).
                 context.contentResolver.query(
                     uri,
                     arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME),
                     null, null, null
                 )?.use { contactCursor ->
                     if (contactCursor.moveToFirst()) {
-                        contactId = contactCursor.getString(0).orEmpty()
-                        pickedName = contactCursor.getString(1).orEmpty().trim()
+                        contactId = contactCursor.getString(
+                            contactCursor.getColumnIndexOrThrow(ContactsContract.Contacts._ID)
+                        )
+                        pickedName = contactCursor.getString(
+                            contactCursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
+                        ).orEmpty().trim()
                     }
                 }
-                if (contactId.isNotBlank()) {
+
+                // Fetch one preferred number for the selected person, not a row per number.
+                contactId?.let { id ->
                     context.contentResolver.query(
                         ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                        arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                        arrayOf(
+                            ContactsContract.CommonDataKinds.Phone.NUMBER,
+                            ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY,
+                            ContactsContract.CommonDataKinds.Phone.IS_PRIMARY
+                        ),
                         "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
-                        arrayOf(contactId),
-                        "${ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY} DESC, ${ContactsContract.CommonDataKinds.Phone.IS_PRIMARY} DESC, ${ContactsContract.CommonDataKinds.Phone._ID} ASC"
+                        arrayOf(id),
+                        "${ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY} DESC, " +
+                            "${ContactsContract.CommonDataKinds.Phone.IS_PRIMARY} DESC, " +
+                            "${ContactsContract.CommonDataKinds.Phone._ID} ASC"
                     )?.use { phoneCursor ->
                         if (phoneCursor.moveToFirst()) {
-                            pickedPhone = phoneCursor.getString(0).orEmpty().trim()
+                            pickedPhone = phoneCursor.getString(
+                                phoneCursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                            ).orEmpty().trim()
                         }
                     }
                 }
+
                 if (pickedName.isNotBlank()) {
                     val normalized = pickedPhone.filter(Char::isDigit).takeLast(10)
                     val duplicate = customers.firstOrNull {
@@ -688,7 +705,7 @@ private fun CustomerScreen(
                     } else {
                         name = pickedName
                         phone = pickedPhone
-                        contactMessage = if (pickedPhone.isBlank()) "مخاطب انتخاب شد؛ برای او شماره تلفنی ثبت نشده است." else "مخاطب انتخاب شد؛ برای افزودن به مشتریان، ذخیره را بزنید."
+                        contactMessage = if (pickedPhone.isBlank()) "مخاطب انتخاب شد؛ برای او شماره تلفنی ثبت نشده است." else "مخاطب انتخاب شد؛ شماره اصلی او انتخاب شد. برای افزودن به مشتریان، ذخیره را بزنید."
                     }
                 } else contactMessage = "اطلاعات مخاطب خوانده نشد."
             }.onFailure { contactMessage = "خواندن اطلاعات مخاطب انجام نشد." }
