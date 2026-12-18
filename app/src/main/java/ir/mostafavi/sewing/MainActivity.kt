@@ -2433,7 +2433,7 @@ private fun GarmentWorkflowScreen(
 ) {
     val stages = GarmentWorkflowStages.ordered
     var selectedOrderId by remember { mutableStateOf<Long?>(null) }
-    var expanded by remember { mutableStateOf(false) }
+    var orderSearch by remember { mutableStateOf("") }
     var garmentName by remember { mutableStateOf("") }
     var fabric by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
@@ -2477,18 +2477,67 @@ private fun GarmentWorkflowScreen(
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("مراحل انجام سفارش", style = MaterialTheme.typography.titleLarge)
         Text("مراحل هر لباس: اندازه گیری ← دریافت پارچه ← الگو سازی ← برش پارچه ← پرو اول ← پرو دوم ← پرو سوم ← آماده تحویل ← تحویل شد", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(selectedOrder?.let { "$customerName — ${it.title}" } ?: "انتخاب سفارش")
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                orders.forEach { order ->
-                    val name = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری"
-                    DropdownMenuItem(
-                        text = { Text("$name — ${order.title}") },
-                        onClick = { selectedOrderId = order.id; expanded = false }
-                    )
+        OutlinedTextField(
+            value = orderSearch,
+            onValueChange = { orderSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("جست‌وجوی مشتری یا سفارش") },
+            placeholder = { Text("نام مشتری، شماره تماس یا عنوان سفارش") },
+            singleLine = true,
+            trailingIcon = {
+                if (orderSearch.isNotBlank()) {
+                    TextButton(onClick = { orderSearch = "" }) { Text("پاک") }
                 }
+            }
+        )
+        if (orderSearch.isNotBlank()) {
+            val query = orderSearch.trim()
+            val digits = query.filter(Char::isDigit)
+            val matchingOrders = orders.filter { order ->
+                val customer = customers.firstOrNull { it.id == order.customerId }
+                customer?.fullName?.contains(query, ignoreCase = true) == true ||
+                    (digits.isNotBlank() && customer?.phone.orEmpty().filter(Char::isDigit).contains(digits)) ||
+                    order.title.contains(query, ignoreCase = true)
+            }.take(40)
+            Card(Modifier.fillMaxWidth()) {
+                if (matchingOrders.isEmpty()) {
+                    Text("سفارشی برای این مشتری یا عبارت پیدا نشد.", Modifier.padding(12.dp))
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())
+                    ) {
+                        matchingOrders.forEach { order ->
+                            val name = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری"
+                            TextButton(
+                                onClick = {
+                                    selectedOrderId = order.id
+                                    orderSearch = ""
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(name, style = MaterialTheme.typography.titleMedium)
+                                    Text(order.title, style = MaterialTheme.typography.bodySmall)
+                                    customers.firstOrNull { it.id == order.customerId }?.phone
+                                        ?.takeIf { it.isNotBlank() }?.let {
+                                            Text(it, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                }
+                            }
+                            if (order != matchingOrders.last()) HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
+        if (selectedOrder != null) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("سفارش انتخاب‌شده: $customerName — ${selectedOrder.title}", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { selectedOrderId = null }) { Text("تغییر") }
             }
         }
         if (selectedOrder != null) {
