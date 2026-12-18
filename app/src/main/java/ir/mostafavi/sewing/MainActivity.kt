@@ -1825,7 +1825,7 @@ private fun PaymentScreen(
     onDeletePayment: (Payment) -> Unit
 ) {
     var selectedOrderId by remember { mutableStateOf<Long?>(null) }
-    var expanded by remember { mutableStateOf(false) }
+    var orderSearch by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
@@ -1845,18 +1845,67 @@ private fun PaymentScreen(
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ثبت و پیگیری پرداخت", style = MaterialTheme.typography.titleLarge)
-        Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(selectedOrder?.let { "$customerName — ${it.title}" } ?: "انتخاب سفارش")
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                orders.forEach { order ->
-                    val name = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری"
-                    DropdownMenuItem(
-                        text = { Text("$name — ${order.title}") },
-                        onClick = { selectedOrderId = order.id; expanded = false }
-                    )
+        OutlinedTextField(
+            value = orderSearch,
+            onValueChange = { orderSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("جست‌وجوی مشتری یا سفارش") },
+            placeholder = { Text("نام مشتری، شماره تماس یا عنوان سفارش") },
+            singleLine = true,
+            trailingIcon = {
+                if (orderSearch.isNotBlank()) {
+                    TextButton(onClick = { orderSearch = "" }) { Text("پاک") }
                 }
+            }
+        )
+        if (orderSearch.isNotBlank()) {
+            val query = orderSearch.trim()
+            val digits = query.filter(Char::isDigit)
+            val matchingOrders = orders.filter { order ->
+                val customer = customers.firstOrNull { it.id == order.customerId }
+                customer?.fullName?.contains(query, ignoreCase = true) == true ||
+                    (digits.isNotBlank() && customer?.phone.orEmpty().filter(Char::isDigit).contains(digits)) ||
+                    order.title.contains(query, ignoreCase = true)
+            }.take(40)
+            Card(Modifier.fillMaxWidth()) {
+                if (matchingOrders.isEmpty()) {
+                    Text("سفارشی برای این مشتری یا عبارت پیدا نشد.", Modifier.padding(12.dp))
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())
+                    ) {
+                        matchingOrders.forEach { order ->
+                            val name = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری"
+                            TextButton(
+                                onClick = {
+                                    selectedOrderId = order.id
+                                    orderSearch = ""
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(name, style = MaterialTheme.typography.titleMedium)
+                                    Text(order.title, style = MaterialTheme.typography.bodySmall)
+                                    customers.firstOrNull { it.id == order.customerId }?.phone
+                                        ?.takeIf { it.isNotBlank() }?.let {
+                                            Text(it, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                }
+                            }
+                            if (order != matchingOrders.last()) HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
+        if (selectedOrder != null) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("سفارش انتخاب‌شده: $customerName — ${selectedOrder.title}", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { selectedOrderId = null }) { Text("تغییر") }
             }
         }
         if (selectedOrder != null) {
