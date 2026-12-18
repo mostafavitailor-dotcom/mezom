@@ -1498,8 +1498,16 @@ private fun OrderScreen(
             )
         }
         val nowForHistory = System.currentTimeMillis()
-        val oneMonthAgo = java.util.Calendar.getInstance().apply {
+        val currentMonthStart = java.util.Calendar.getInstance().apply {
             timeInMillis = nowForHistory
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val previousMonthStart = java.util.Calendar.getInstance().apply {
+            timeInMillis = currentMonthStart
             add(java.util.Calendar.MONTH, -1)
         }.timeInMillis
         val historyQuery = orderHistorySearch.trim()
@@ -1508,7 +1516,7 @@ private fun OrderScreen(
             val customerNameForSearch = customer?.fullName.orEmpty()
             val customerPhoneForSearch = customer?.phone.orEmpty()
             val dateMatches = !orderHistoryLastMonthOnly ||
-                (order.createdAt in oneMonthAgo..nowForHistory)
+                (order.createdAt in previousMonthStart until currentMonthStart)
             if (!dateMatches) emptyList() else garments
                 .filter { it.orderId == order.id }
                 .filter { garment ->
@@ -1534,7 +1542,7 @@ private fun OrderScreen(
                     Text("مشتریان: ${matchingCustomerNames.joinToString("، ")}", style = MaterialTheme.typography.bodySmall)
                 }
                 if (orderHistoryLastMonthOnly) {
-                    Text("بازه: از یک ماه قبل تا امروز", style = MaterialTheme.typography.bodySmall)
+                    Text("بازه: ماه تقویمی گذشته", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -1554,7 +1562,11 @@ private fun OrderScreen(
                         val orderItems = matchingOrderGarments.filter { it.first.id == order.id }.map { it.second }
                         if (orderItems.isNotEmpty()) {
                             Text("تعداد لباس: ${orderItems.size}", style = MaterialTheme.typography.bodySmall)
-                            Text("لباس‌ها: ${orderItems.joinToString("، ") { "${it.garmentName} (${"%,d".format(it.wageToman)} تومان)" }}", style = MaterialTheme.typography.bodySmall)
+                            orderItems.forEach { garment ->
+                                Text("• ${garment.garmentName} — ${"%,d".format(garment.wageToman)} تومان", style = MaterialTheme.typography.bodyMedium)
+                                if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}", style = MaterialTheme.typography.bodySmall)
+                                if (garment.details.isNotBlank()) Text("مدل/توضیحات: ${garment.details}", style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         Text("مشتری: $customer")
                         if (order.dueDateJalali.isNotBlank()) Text("موعد: ${order.dueDateJalali}")
