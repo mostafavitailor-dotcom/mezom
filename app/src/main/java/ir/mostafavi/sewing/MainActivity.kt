@@ -651,14 +651,28 @@ private fun CustomerScreen(
             runCatching {
                 var pickedName = ""
                 var pickedPhone = ""
+                var contactId = ""
                 context.contentResolver.query(
                     uri,
-                    arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                    arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME),
                     null, null, null
-                )?.use { phoneCursor ->
-                    if (phoneCursor.moveToFirst()) {
-                        pickedName = phoneCursor.getString(0).orEmpty().trim()
-                        pickedPhone = phoneCursor.getString(1).orEmpty().trim()
+                )?.use { contactCursor ->
+                    if (contactCursor.moveToFirst()) {
+                        contactId = contactCursor.getString(0).orEmpty()
+                        pickedName = contactCursor.getString(1).orEmpty().trim()
+                    }
+                }
+                if (contactId.isNotBlank()) {
+                    context.contentResolver.query(
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                        "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
+                        arrayOf(contactId),
+                        "${ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY} DESC, ${ContactsContract.CommonDataKinds.Phone.IS_PRIMARY} DESC, ${ContactsContract.CommonDataKinds.Phone._ID} ASC"
+                    )?.use { phoneCursor ->
+                        if (phoneCursor.moveToFirst()) {
+                            pickedPhone = phoneCursor.getString(0).orEmpty().trim()
+                        }
                     }
                 }
                 if (pickedName.isNotBlank()) {
@@ -708,7 +722,7 @@ private fun CustomerScreen(
         OutlinedTextField(name, { name = it }, label = { Text("نام و نام خانوادگی") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(phone, { phone = it }, label = { Text("شماره تماس") }, modifier = Modifier.fillMaxWidth())
         OutlinedButton(
-            onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
+            onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("انتخاب / همگام‌سازی از مخاطبین گوشی") }
         if (contactMessage.isNotBlank()) Text(contactMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
