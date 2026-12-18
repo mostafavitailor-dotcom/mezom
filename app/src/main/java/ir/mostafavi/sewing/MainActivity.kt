@@ -1335,6 +1335,8 @@ private fun OrderScreen(
     var editDescription by remember { mutableStateOf("") }
     var editDue by remember { mutableStateOf("") }
     var historyTarget by remember { mutableStateOf<SewingOrder?>(null) }
+    var orderHistorySearch by remember { mutableStateOf("") }
+    var orderHistoryLastMonthOnly by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var photoTargetIndex by remember { mutableIntStateOf(-1) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1469,14 +1471,87 @@ private fun OrderScreen(
             Text("ثبت یک سفارش با ${garmentDrafts.count { it.name.isNotBlank() }} لباس")
         }
         Divider()
-        Text("سفارش‌های ثبت‌شده: ${orders.size}")
+        Text("جست‌وجو در سوابق سفارش و دوخت", style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(
+            value = orderHistorySearch,
+            onValueChange = { orderHistorySearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("جست‌وجوی لباس، مدل، پارچه یا نام مشتری") },
+            placeholder = { Text("مثلاً مانتو، یقه انگلیسی، ژاکارد، کرپ یا نام مشتری") },
+            singleLine = true,
+            trailingIcon = {
+                if (orderHistorySearch.isNotBlank()) {
+                    TextButton(onClick = { orderHistorySearch = "" }) { Text("پاک") }
+                }
+            }
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !orderHistoryLastMonthOnly,
+                onClick = { orderHistoryLastMonthOnly = false },
+                label = { Text("همه سفارش‌ها") }
+            )
+            FilterChip(
+                selected = orderHistoryLastMonthOnly,
+                onClick = { orderHistoryLastMonthOnly = true },
+                label = { Text("ماه گذشته") }
+            )
+        }
+        val nowForHistory = System.currentTimeMillis()
+        val oneMonthAgo = java.util.Calendar.getInstance().apply {
+            timeInMillis = nowForHistory
+            add(java.util.Calendar.MONTH, -1)
+        }.timeInMillis
+        val historyQuery = orderHistorySearch.trim()
+        val matchingOrderGarments = orders.flatMap { order ->
+            val customer = customers.firstOrNull { it.id == order.customerId }
+            val customerNameForSearch = customer?.fullName.orEmpty()
+            val customerPhoneForSearch = customer?.phone.orEmpty()
+            val dateMatches = !orderHistoryLastMonthOnly ||
+                (order.createdAt in oneMonthAgo..nowForHistory)
+            if (!dateMatches) emptyList() else garments
+                .filter { it.orderId == order.id }
+                .filter { garment ->
+                    historyQuery.isBlank() ||
+                        garment.garmentName.contains(historyQuery, ignoreCase = true) ||
+                        garment.fabric.contains(historyQuery, ignoreCase = true) ||
+                        garment.details.contains(historyQuery, ignoreCase = true) ||
+                        customerNameForSearch.contains(historyQuery, ignoreCase = true) ||
+                        customerPhoneForSearch.contains(historyQuery, ignoreCase = true) ||
+                        order.title.contains(historyQuery, ignoreCase = true) ||
+                        order.description.contains(historyQuery, ignoreCase = true)
+                }
+                .map { garment -> order to garment }
+        }
+        val matchingCustomerNames = matchingOrderGarments.mapNotNull { (order, _) ->
+            customers.firstOrNull { it.id == order.customerId }?.fullName
+        }.distinct()
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("تعداد لباس‌های پیدا‌شده: ${matchingOrderGarments.size}", style = MaterialTheme.typography.titleMedium)
+                Text("تعداد مشتریان: ${matchingCustomerNames.size}")
+                if (matchingCustomerNames.isNotEmpty()) {
+                    Text("مشتریان: ${matchingCustomerNames.joinToString("، ")}", style = MaterialTheme.typography.bodySmall)
+                }
+                if (orderHistoryLastMonthOnly) {
+                    Text("بازه: از یک ماه قبل تا امروز", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (matchingOrderGarments.isEmpty()) {
+            Text("موردی با این مشخصات در سوابق پیدا نشد.")
+        }
+        val matchingOrderIds = matchingOrderGarments.map { it.first.id }.distinct()
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            orders.forEach { order ->
+            matchingOrderIds.forEach { orderId ->
+                val order = orders.first { it.id == orderId }
                 val customer = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری"
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text(order.title, style = MaterialTheme.typography.titleMedium)
-                        val orderItems = garments.filter { it.orderId == order.id }
+                        Text("مشتری: $customer")
+                        Text("تاریخ ثبت: ${java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa")).format(java.util.Date(order.createdAt))}", style = MaterialTheme.typography.bodySmall)
+                        val orderItems = matchingOrderGarments.filter { it.first.id == order.id }.map { it.second }
                         if (orderItems.isNotEmpty()) {
                             Text("تعداد لباس: ${orderItems.size}", style = MaterialTheme.typography.bodySmall)
                             Text("لباس‌ها: ${orderItems.joinToString("، ") { "${it.garmentName} (${"%,d".format(it.wageToman)} تومان)" }}", style = MaterialTheme.typography.bodySmall)
