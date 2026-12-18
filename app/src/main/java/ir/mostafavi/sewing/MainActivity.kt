@@ -1324,7 +1324,7 @@ private fun OrderScreen(
     onDelete: (Long) -> Unit
 ) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
-    var expanded by remember { mutableStateOf(false) }
+    var customerSearch by remember { mutableStateOf("") }
     var garmentDrafts by remember { mutableStateOf(listOf(GarmentDraft())) }
     var description by remember { mutableStateOf("") }
     var due by remember { mutableStateOf("") }
@@ -1347,16 +1347,59 @@ private fun OrderScreen(
     val customerName = customers.firstOrNull { it.id == selectedId }?.fullName ?: "انتخاب مشتری"
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ثبت سفارش جدید", style = MaterialTheme.typography.titleLarge)
-        Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text(customerName) }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                customers.forEach { customer ->
-                    DropdownMenuItem(
-                        text = { Text("${customer.fullName} - ${customer.phone}") },
-                        onClick = { selectedId = customer.id; expanded = false }
-                    )
+        OutlinedTextField(
+            value = customerSearch,
+            onValueChange = { customerSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("جست‌وجوی مشتری با نام یا شماره تلفن") },
+            placeholder = { Text(if (selectedId != null) "مشتری انتخاب‌شده: $customerName" else "نام یا شماره مشتری را بنویسید") },
+            singleLine = true,
+            trailingIcon = {
+                if (customerSearch.isNotBlank()) {
+                    TextButton(onClick = { customerSearch = "" }) { Text("پاک") }
                 }
             }
+        )
+        if (customerSearch.isNotBlank()) {
+            val query = customerSearch.trim()
+            val digits = query.filter(Char::isDigit)
+            val matchingCustomers = customers.filter { customer ->
+                customer.fullName.contains(query, ignoreCase = true) ||
+                    (digits.isNotBlank() && customer.phone.filter(Char::isDigit).contains(digits))
+            }.take(30)
+            Card(Modifier.fillMaxWidth()) {
+                if (matchingCustomers.isEmpty()) {
+                    Text("مشتری‌ای با این نام یا شماره پیدا نشد.", Modifier.padding(12.dp))
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState())
+                    ) {
+                        matchingCustomers.forEach { customer ->
+                            TextButton(
+                                onClick = {
+                                    selectedId = customer.id
+                                    customerSearch = ""
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(customer.fullName, style = MaterialTheme.typography.titleMedium)
+                                    if (customer.phone.isNotBlank()) {
+                                        Text(customer.phone, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (selectedId == customer.id) {
+                                        Text("مشتری انتخاب‌شده", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                            if (customer != matchingCustomers.last()) HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
+        if (selectedId != null) {
+            Text("مشتری سفارش: $customerName", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
         Text("لباس‌های این مراجعه", style = MaterialTheme.typography.titleMedium)
         Text("می‌توانی چند مدل لباس را زیر یک سفارش و یک مراجعه ثبت کنی. هر لباس مرحله دوخت مستقل دارد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
