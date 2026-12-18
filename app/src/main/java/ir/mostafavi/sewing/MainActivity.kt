@@ -765,6 +765,16 @@ private fun CustomerScreen(
             }
         }
     }
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            contactMessage = "دسترسی مخاطبین تأیید شد."
+            contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI))
+        } else {
+            contactMessage = "برای انتخاب نام و شماره مخاطب، اجازه دسترسی به مخاطبین را فعال کنید."
+        }
+    }
     fun dialCustomer(number: String) {
         if (number.isBlank()) return
         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))) }
@@ -793,7 +803,13 @@ private fun CustomerScreen(
         OutlinedTextField(name, { name = it }, label = { Text("نام و نام خانوادگی") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(phone, { phone = it }, label = { Text("شماره تماس") }, modifier = Modifier.fillMaxWidth())
         OutlinedButton(
-            onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)) },
+            onClick = {
+                if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI))
+                } else {
+                    contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS)
+                }
+            },
             modifier = Modifier.fillMaxWidth()
         ) { Text("انتخاب / همگام‌سازی از مخاطبین گوشی") }
         if (contactMessage.isNotBlank()) Text(contactMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
