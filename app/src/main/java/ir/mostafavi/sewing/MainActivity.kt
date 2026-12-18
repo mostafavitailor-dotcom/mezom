@@ -2593,7 +2593,9 @@ private fun GarmentWorkflowScreen(
             if (selectedStage != null) TextButton(onClick = { selectedStage = null }) { Text("نمایش همه") }
         }
         val visibleGarments = scopedGarments.filter { garment ->
-            selectedStage == null || GarmentWorkflowStages.indexOf(garment.stage) == GarmentWorkflowStages.indexOf(selectedStage)
+            selectedStage?.let { stage ->
+                GarmentWorkflowStages.indexOf(garment.stage) == GarmentWorkflowStages.indexOf(stage)
+            } ?: true
         }
         if (visibleGarments.isEmpty()) {
             Text("در این بازه و با این فیلتر، لباسی پیدا نشد.")
