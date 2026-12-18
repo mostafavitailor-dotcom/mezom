@@ -670,6 +670,10 @@ private fun CustomerScreen(
     var editName by remember { mutableStateOf("") }
     var editPhone by remember { mutableStateOf("") }
     var expandedCustomer by remember { mutableStateOf<Long?>(null) }
+    var fullScreenCustomer by remember { mutableStateOf<Customer?>(null) }
+    var fullScreenName by remember { mutableStateOf("") }
+    var fullScreenPhone by remember { mutableStateOf("") }
+    var fullScreenNotes by remember { mutableStateOf("") }
     var contactMessage by remember { mutableStateOf("") }
     var measurementType by remember { mutableStateOf("") }
     var measurementName by remember { mutableStateOf("") }
@@ -792,7 +796,17 @@ private fun CustomerScreen(
             shown.forEach { c ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(c.fullName, style = MaterialTheme.typography.titleMedium)
+                        TextButton(
+                            onClick = {
+                                fullScreenCustomer = c
+                                fullScreenName = c.fullName
+                                fullScreenPhone = c.phone
+                                fullScreenNotes = c.notes
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(c.fullName, style = MaterialTheme.typography.titleMedium)
+                        }
                         if (c.phone.isNotBlank()) Text(c.phone)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = { dialCustomer(c.phone) }, enabled = c.phone.isNotBlank()) { Text("تماس") }
@@ -925,6 +939,121 @@ private fun CustomerScreen(
                             if (history.isEmpty()) Text("هنوز سفارشی برای این مشتری ثبت نشده است.")
                             history.forEach { order ->
                                 Text("• ${order.title} | موعد: ${order.dueDateJalali.ifBlank { "ثبت نشده" }} | اجرت: ${"%,d".format(order.wageToman)} تومان")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fullScreenCustomer?.let { customer ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { fullScreenCustomer = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("پرونده کامل مشتری", style = MaterialTheme.typography.headlineSmall)
+                        TextButton(onClick = { fullScreenCustomer = null }) { Text("بازگشت") }
+                    }
+                    Text("مشخصات مشتری", style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(
+                        value = fullScreenName,
+                        onValueChange = { fullScreenName = it },
+                        label = { Text("نام و نام خانوادگی") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = fullScreenPhone,
+                        onValueChange = { fullScreenPhone = it },
+                        label = { Text("شماره تماس") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = fullScreenNotes,
+                        onValueChange = { fullScreenNotes = it },
+                        label = { Text("توضیحات و یادداشت مشتری") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
+                    Button(
+                        onClick = {
+                            if (fullScreenName.isNotBlank()) {
+                                onUpdate(customer.copy(
+                                    fullName = fullScreenName.trim(),
+                                    phone = fullScreenPhone.trim(),
+                                    notes = fullScreenNotes.trim()
+                                ))
+                                fullScreenCustomer = customer.copy(
+                                    fullName = fullScreenName.trim(),
+                                    phone = fullScreenPhone.trim(),
+                                    notes = fullScreenNotes.trim()
+                                )
+                            }
+                        },
+                        enabled = fullScreenName.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("ذخیره تغییرات مشتری") }
+
+                    HorizontalDivider()
+                    Text("اندازه‌های ثبت‌شده", style = MaterialTheme.typography.titleLarge)
+                    val customerMeasurementsFull = measurements.filter { it.customerId == customer.id }
+                    if (customerMeasurementsFull.isEmpty()) {
+                        Text("هنوز اندازه‌ای برای این مشتری ثبت نشده است.")
+                    } else {
+                        customerMeasurementsFull.sortedBy { it.garmentType + it.measurementName }.forEach { measurement ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(measurement.measurementName, style = MaterialTheme.typography.titleMedium)
+                                        Text("${measurement.measurementValue} ${measurement.unit}")
+                                        if (measurement.garmentType.isNotBlank()) {
+                                            Text("نوع لباس: ${measurement.garmentType}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        if (measurement.note.isNotBlank()) {
+                                            Text(measurement.note, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                    TextButton(onClick = {
+                                        editingMeasurement = measurement
+                                        editMeasurementName = measurement.measurementName
+                                        editMeasurementValue = measurement.measurementValue
+                                        editMeasurementType = measurement.garmentType
+                                        editMeasurementUnit = measurement.unit
+                                        editMeasurementNote = measurement.note
+                                        fullScreenCustomer = null
+                                    }) { Text("ویرایش") }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                    Text("سفارش‌های مشتری", style = MaterialTheme.typography.titleLarge)
+                    val fullCustomerOrders = orders.filter { it.customerId == customer.id }.sortedByDescending { it.createdAt }
+                    if (fullCustomerOrders.isEmpty()) Text("هنوز سفارشی برای این مشتری ثبت نشده است.")
+                    else fullCustomerOrders.forEach { order ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(order.title, style = MaterialTheme.typography.titleMedium)
+                                Text("موعد تحویل: ${order.dueDateJalali.ifBlank { "ثبت نشده" }}")
+                                Text("اجرت: ${"%,d".format(order.wageToman)} تومان")
                             }
                         }
                     }
