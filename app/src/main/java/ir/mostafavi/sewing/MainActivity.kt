@@ -700,7 +700,7 @@ private fun CustomerScreen(
     val shown = customers.filter {
         it.fullName.contains(search, ignoreCase = true) || it.phone.contains(search)
     }
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ثبت مشتری", style = MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick = onOpenMeasurements, modifier = Modifier.fillMaxWidth()) {
             Text("ورود به صفحه مستقل اندازه‌گیری مشتری")
@@ -717,8 +717,8 @@ private fun CustomerScreen(
         }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره مشتری") }
         OutlinedTextField(search, { search = it }, label = { Text("جست‌وجوی نام یا شماره") }, modifier = Modifier.fillMaxWidth())
         Text("تعداد مشتریان: ${customers.size}")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(shown) { c ->
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            shown.forEach { c ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(c.fullName, style = MaterialTheme.typography.titleMedium)
