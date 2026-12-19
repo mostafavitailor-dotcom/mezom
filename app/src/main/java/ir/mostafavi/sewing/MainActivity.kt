@@ -1457,7 +1457,7 @@ private fun OrderScreen(
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(details = value) } },
                         label = { Text("مدل و توضیحات این لباس (اختیاری)") }, modifier = Modifier.fillMaxWidth(), minLines = 1
                     )
-                    OutlinedTextField(keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), 
+                    OutlinedTextField(keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), 
                         value = draft.wageToman,
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } },
                         label = { Text("اجرت همین لباس به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true
@@ -1479,7 +1479,7 @@ private fun OrderScreen(
         }
         OutlinedTextField(description, { description = it }, label = { Text("توضیحات مشترک کل سفارش (اختیاری)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
         JalaliDatePickerField(value = due, onValueChange = { due = it }, label = "موعد تحویل کل سفارش (اختیاری)")
-        OutlinedTextField(advanceAmount, { advanceAmount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        OutlinedTextField(advanceAmount, { advanceAmount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             label = { Text("دریافت بیعانه هنگام ثبت سفارش (تومان، اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         if (advanceAmount.isNotBlank() && MoneyInput.parseNonNegative(advanceAmount) == null) Text("مبلغ بیعانه معتبر نیست.", color = MaterialTheme.colorScheme.error)
         if (due.isNotBlank() && JalaliDate.normalize(due) == null) Text("تاریخ را به شکل سال/ماه/روز و با ماه ۱ تا ۱۲ وارد کن.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -1946,7 +1946,7 @@ private fun PaymentScreen(
                     Text("مانده حساب: ${"%,d".format(balance)} تومان", style = MaterialTheme.typography.titleMedium)
                 }
             }
-            OutlinedTextField(amount, { amount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            OutlinedTextField(amount, { amount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 label = { Text("مبلغ پرداختی به تومان") }, modifier = Modifier.fillMaxWidth())
             val parsedPayment = MoneyInput.parseNonNegative(amount)
             val preview = parsedPayment?.takeIf { it > 0L }?.let {
@@ -2076,7 +2076,7 @@ private fun PaymentScreen(
             title = { Text("ویرایش پرداخت") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(editPaymentAmount, { editPaymentAmount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مبلغ به تومان") })
+                    OutlinedTextField(editPaymentAmount, { editPaymentAmount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("مبلغ به تومان") })
                     val editedAmount = MoneyInput.parseNonNegative(editPaymentAmount)
                     val targetOrder = orders.firstOrNull { it.id == target.orderId }
                     val editPreview = if (targetOrder != null && editedAmount != null && editedAmount > 0L)
@@ -2197,7 +2197,7 @@ private fun RepairScreen(
         OutlinedTextField(garment, { garment = it }, label = { Text("نوع لباس؛ مثلاً شلوار یا مانتو") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(description, { description = it }, label = { Text("شرح تعمیر؛ مثلاً کوتاهی، تعویض زیپ") }, modifier = Modifier.fillMaxWidth())
         JalaliDatePickerField(value = due, onValueChange = { due = it }, label = "تاریخ تحویل")
-        OutlinedTextField(price, { price = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("اجرت تعمیر به تومان") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(price, { price = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("اجرت تعمیر به تومان") }, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 enabled = customerId != null && garment.isNotBlank() && MoneyInput.parseNonNegative(price) != null,
@@ -2338,7 +2338,7 @@ private fun RepairExpenseDialog(
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("مجموع هزینه مستقیم: ${"%,d".format(total)} تومان")
                 OutlinedTextField(title, { title = it }, label = { Text("عنوان هزینه؛ مثلاً زیپ یا دکمه") }, singleLine = true)
-                OutlinedTextField(amount, { amount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مبلغ به تومان") }, singleLine = true)
+                OutlinedTextField(amount, { amount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("مبلغ به تومان") }, singleLine = true)
                 JalaliDatePickerField(value = date, onValueChange = { date = it }, label = "تاریخ هزینه")
                 OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
                 Button(enabled = title.isNotBlank() && MoneyInput.parseNonNegative(amount)?.let { it > 0L } == true, onClick = {
@@ -2388,7 +2388,7 @@ private fun RepairPaymentDialog(
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("اجرت: ${"%,d".format(repair.priceToman)} | دریافتی: ${"%,d".format(paid)} | مانده: ${"%,d".format(balance)} تومان" + if (credit > 0L) " | اضافه‌دریافتی: ${"%,d".format(credit)} تومان" else "")
-                OutlinedTextField(amount, { amount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مبلغ پرداختی (تومان)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(amount, { amount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("مبلغ پرداختی (تومان)") }, modifier = Modifier.fillMaxWidth())
                 JalaliDatePickerField(value = date, onValueChange = { date = it }, label = "تاریخ پرداخت")
                 OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth())
                 Button(enabled = MoneyInput.parseNonNegative(amount)?.let { it > 0L } == true, onClick = {
@@ -2819,7 +2819,7 @@ private fun GarmentWorkflowScreen(
                     OutlinedTextField(editGarmentName, { editGarmentName = it }, label = { Text("نام لباس") })
                     OutlinedTextField(editFabric, { editFabric = it }, label = { Text("نوع پارچه") })
                     OutlinedTextField(editDetails, { editDetails = it }, label = { Text("توضیحات") })
-                    OutlinedTextField(editGarmentWage, { editGarmentWage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("اجرت این لباس به تومان") })
+                    OutlinedTextField(editGarmentWage, { editGarmentWage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("اجرت این لباس به تومان") })
                     JalaliDatePickerField(value = editFirstFittingDate, onValueChange = { editFirstFittingDate = it }, label = "موعد پرو اول این لباس (اختیاری)")
                     JalaliDatePickerField(value = editSecondFittingDate, onValueChange = { editSecondFittingDate = it }, label = "موعد پرو دوم این لباس (اختیاری)")
                     JalaliDatePickerField(value = editThirdFittingDate, onValueChange = { editThirdFittingDate = it }, label = "موعد پرو سوم این لباس (اختیاری)")
@@ -2995,7 +2995,7 @@ private fun ExpenseScreen(
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             categories.forEach { item -> FilterChip(selected = category == item, onClick = { category = item }, label = { Text(item) }) }
         }
-        OutlinedTextField(amountText, { amountText = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مبلغ به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(amountText, { amountText = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("مبلغ به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         if (amountText.isNotBlank() && MoneyInput.parseNonNegative(amountText)?.let { it > 0 } != true) {
             Text("مبلغ باید عددی معتبر و بیشتر از صفر باشد.", color = MaterialTheme.colorScheme.error)
         }
@@ -3041,7 +3041,7 @@ private fun ExpenseScreen(
                         FilterChip(selected = editType == item, onClick = { editType = item }, label = { Text(item) })
                     }
                 }
-                OutlinedTextField(editAmount, { editAmount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مبلغ تومان") })
+                OutlinedTextField(editAmount, { editAmount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("مبلغ تومان") })
                 JalaliDatePickerField(value = editDate, onValueChange = { editDate = it }, label = "تاریخ هزینه")
                 OutlinedTextField(editNote, { editNote = it }, label = { Text("توضیحات") })
             }
