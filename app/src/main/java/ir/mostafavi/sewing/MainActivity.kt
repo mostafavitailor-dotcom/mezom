@@ -305,15 +305,40 @@ class MainActivity : ComponentActivity() {
                             onStageCheck = { garment, stage, completed ->
                                 lifecycleScope.launch {
                                     val existing = db.garmentStageCheckDao().get(garment.id, stage)
-                                    db.garmentStageCheckDao().upsert(
-                                        GarmentStageCheck(
-                                            id = existing?.id ?: 0,
-                                            garmentId = garment.id,
-                                            stage = stage,
-                                            isCompleted = completed,
-                                            completedAtMillis = if (completed) System.currentTimeMillis() else null
+                                    val changedAt = System.currentTimeMillis()
+                                    db.withTransaction {
+                                        db.garmentStageCheckDao().upsert(
+                                            GarmentStageCheck(
+                                                id = existing?.id ?: 0,
+                                                garmentId = garment.id,
+                                                stage = stage,
+                                                isCompleted = completed,
+                                                completedAtMillis = if (completed) changedAt else null
+                                            )
                                         )
-                                    )
+                                        val completedStages = garmentStageChecks
+                                            .filter { it.garmentId == garment.id && it.isCompleted && it.stage != stage }
+                                            .map { it.stage }
+                                            .toMutableSet()
+                                        if (completed) completedStages.add(stage)
+                                        val nextStage = GarmentWorkflowStages.ordered
+                                            .lastOrNull { it in completedStages }
+                                            ?: GarmentWorkflowStages.MEASUREMENT_AND_FABRIC
+                                        if (garment.stage != nextStage) {
+                                            db.garmentDao().update(
+                                                garment.copy(
+                                                    stage = nextStage,
+                                                    deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(nextStage)) changedAt else null
+                                                )
+                                            )
+                                            db.garmentStageHistoryDao().insert(GarmentStageHistory(
+                                                garmentId = garment.id,
+                                                fromStage = garment.stage,
+                                                toStage = nextStage,
+                                                changedAtMillis = changedAt
+                                            ))
+                                        }
+                                    }
                                 }
                             },
                             onStageChange = { garment, stage ->
@@ -2809,24 +2834,7 @@ private fun GarmentWorkflowScreen(
                     if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}")
                     if (garment.details.isNotBlank()) Text("توضیحات: ${garment.details}")
                     Text("اجرت: ${"%,d".format(garment.wageToman)} تومان")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("مرحله فعلی: ${garment.stage}", style = MaterialTheme.typography.titleMedium)
-                        Box {
-                            OutlinedButton(onClick = { stageMenus = stageMenus + garment.id }) { Text("تغییر مرحله") }
-                            DropdownMenu(expanded = garment.id in stageMenus, onDismissRequest = { stageMenus = stageMenus - garment.id }) {
-                                stages.forEach { stage ->
-                                    DropdownMenuItem(
-                                        text = { Text(stage) },
-                                        onClick = {
-                                            onStageChange(garment, stage)
-                                            stageMenus = stageMenus - garment.id
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Text("علامت‌گذاری مستقل مراحل", style = MaterialTheme.typography.titleMedium)
+                    Text("علامت‌گذاری مراحل لباس", style = MaterialTheme.typography.titleMedium)
                     stages.forEach { milestone ->
                         val checked = stageChecks.any { it.garmentId == garment.id && it.stage == milestone && it.isCompleted }
                         Row(verticalAlignment = Alignment.CenterVertically) {
