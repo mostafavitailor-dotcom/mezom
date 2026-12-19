@@ -5,6 +5,9 @@ import android.net.Uri
 import android.content.Intent
 import android.provider.ContactsContract
 import android.widget.ImageView
+import android.content.Context
+import androidx.core.content.FileProvider
+import java.io.File
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.print.PrintAttributes
@@ -33,6 +36,16 @@ import androidx.lifecycle.lifecycleScope
 import androidx.room.withTransaction
 import ir.mostafavi.sewing.data.*
 import kotlinx.coroutines.launch
+
+private fun createPhotoCaptureUri(context: Context, prefix: String): Uri {
+    val directory = File(context.filesDir, "captured_images").apply { mkdirs() }
+    val imageFile = File.createTempFile(prefix, ".jpg", directory)
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        imageFile
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
@@ -1367,9 +1380,17 @@ private fun OrderScreen(
     var orderHistoryLastMonthOnly by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var photoTargetIndex by remember { mutableIntStateOf(-1) }
+    var pendingGarmentCameraUri by remember { mutableStateOf<Uri?>(null) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val targetIndex = photoTargetIndex
+            if (targetIndex in garmentDrafts.indices) garmentDrafts = garmentDrafts.toMutableList().also { it[targetIndex] = it[targetIndex].copy(photoUri = uri.toString()) }
+        }
+    }
+    val garmentCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val uri = pendingGarmentCameraUri
+        if (saved && uri != null) {
             val targetIndex = photoTargetIndex
             if (targetIndex in garmentDrafts.indices) garmentDrafts = garmentDrafts.toMutableList().also { it[targetIndex] = it[targetIndex].copy(photoUri = uri.toString()) }
         }
@@ -1462,9 +1483,19 @@ private fun OrderScreen(
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } },
                         label = { Text("اجرت همین لباس به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true
                     )
-                    OutlinedButton(onClick = { photoTargetIndex = index; photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (draft.photoUri.isNullOrBlank()) "انتخاب عکس پارچه یا مدل از گالری" else "تغییر عکس پارچه یا مدل")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { photoTargetIndex = index; photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
+                            Text("انتخاب از گالری")
+                        }
+                        OutlinedButton(onClick = {
+                            photoTargetIndex = index
+                            runCatching { createPhotoCaptureUri(context, "garment_") }
+                                .onSuccess { uri -> pendingGarmentCameraUri = uri; garmentCamera.launch(uri) }
+                        }, modifier = Modifier.weight(1f)) {
+                            Text("گرفتن عکس")
+                        }
                     }
+                    if (!draft.photoUri.isNullOrBlank()) Text("عکس لباس انتخاب شده است.", style = MaterialTheme.typography.bodySmall)
                     if (!draft.photoUri.isNullOrBlank()) {
                         AndroidView(factory = { view -> ImageView(view).apply { setImageURI(Uri.parse(draft.photoUri)); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } }, modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp))
                     }
@@ -2485,6 +2516,8 @@ private fun GarmentWorkflowScreen(
     var correctionBeforePhoto by remember { mutableStateOf<String?>(null) }
     var correctionAfterPhoto by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    var pendingBeforeCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingAfterCameraUri by remember { mutableStateOf<Uri?>(null) }
     val beforePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -2496,6 +2529,12 @@ private fun GarmentWorkflowScreen(
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             correctionAfterPhoto = uri.toString()
         }
+    }
+    val beforeCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        if (saved) correctionBeforePhoto = pendingBeforeCameraUri?.toString()
+    }
+    val afterCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        if (saved) correctionAfterPhoto = pendingAfterCameraUri?.toString()
     }
     var correctionDeleteTarget by remember { mutableStateOf<GarmentCorrection?>(null) }
 
@@ -2781,8 +2820,18 @@ private fun GarmentWorkflowScreen(
                     JalaliDatePickerField(value = correctionDate, onValueChange = { correctionDate = it }, label = "تاریخ اصلاح")
                     Text("عکس‌های قبل و بعد از اصلاح", style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { beforePhotoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f)) { Text(if (correctionBeforePhoto == null) "انتخاب عکس قبل" else "تغییر عکس قبل") }
-                        OutlinedButton(onClick = { afterPhotoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f)) { Text(if (correctionAfterPhoto == null) "انتخاب عکس بعد" else "تغییر عکس بعد") }
+                        OutlinedButton(onClick = { beforePhotoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f)) { Text("گالری عکس قبل") }
+                        OutlinedButton(onClick = {
+                            runCatching { createPhotoCaptureUri(context, "correction_before_") }
+                                .onSuccess { uri -> pendingBeforeCameraUri = uri; beforeCamera.launch(uri) }
+                        }, modifier = Modifier.weight(1f)) { Text("دوربین قبل") }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { afterPhotoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f)) { Text("گالری عکس بعد") }
+                        OutlinedButton(onClick = {
+                            runCatching { createPhotoCaptureUri(context, "correction_after_") }
+                                .onSuccess { uri -> pendingAfterCameraUri = uri; afterCamera.launch(uri) }
+                        }, modifier = Modifier.weight(1f)) { Text("دوربین بعد") }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         correctionBeforePhoto?.let { PhotoEvidence(it, "قبل") }
