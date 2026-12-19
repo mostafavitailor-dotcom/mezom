@@ -472,6 +472,7 @@ class MainActivity : ComponentActivity() {
                             onUpdate = { expense -> lifecycleScope.launch { db.expenseDao().update(expense) } },
                             onDelete = { expense -> lifecycleScope.launch { db.expenseDao().deleteById(expense.id) } }
                         )
+                        12 -> PatternArchiveScreen(Modifier.padding(padding))
                         else -> BackupScreen(
                             db = db,
                             modifier = Modifier.padding(padding),
@@ -497,7 +498,8 @@ private fun MainMenuDashboard(onSelect: (Int) -> Unit) {
         Triple("هزینه‌ها", "🧾", 7),
         Triple("تعمیرات", "🪡", 8),
         Triple("تقویم", "🗓️", 9),
-        Triple("اندازه‌گیری مشتری", "📏", 10)
+        Triple("اندازه‌گیری مشتری", "📏", 10),
+        Triple("آرشیو الگوها", "📐", 12)
     )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -527,6 +529,34 @@ private fun MainMenuDashboard(onSelect: (Int) -> Unit) {
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable
+private fun PatternArchiveScreen(modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("آرشیو الگوها", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            "این بخش برای نگهداری و دسته‌بندی الگوهای خیاطی در برنامه مزون در نظر گرفته شده است.",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("امکانات در حال اضافه شدن", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("ثبت کاور و الگو، دسته‌بندی بر اساس نوع لباس، ثبت متد رسم، نگهداری تصویر الگو و جست‌وجو.")
+            }
+        }
+        Text(
+            "در این مرحله فقط ورودی آرشیو به منوی اصلی اضافه شده است؛ امکان ثبت و مدیریت الگوها هنوز پیاده‌سازی نشده است.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
