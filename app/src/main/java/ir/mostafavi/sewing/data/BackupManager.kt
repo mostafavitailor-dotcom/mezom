@@ -73,7 +73,7 @@ object BackupManager {
                         "SELECT id, fittingPhotoUris FROM pattern_uses WHERE fittingPhotoUris != '' ORDER BY id"
                     ).use { cursor ->
                         while (cursor.moveToNext()) {
-                            cursor.getString(1).split('\\n').filter { it.isNotBlank() }.forEachIndexed { index, uri ->
+                            cursor.getString(1).split('\n').filter { it.isNotBlank() }.forEachIndexed { index, uri ->
                                 photos += "pattern_use_${cursor.getLong(0)}_${index}" to uri
                             }
                         }
@@ -188,10 +188,10 @@ object BackupManager {
                                     val index = parts[1].toInt()
                                     rawDb.rawQuery("SELECT fittingPhotoUris FROM pattern_uses WHERE id = ?", arrayOf(useId.toString())).use { cursor ->
                                         if (cursor.moveToFirst()) {
-                                            val uris = cursor.getString(0).split('\\n').toMutableList()
+                                            val uris = cursor.getString(0).split('\n').toMutableList()
                                             while (uris.size <= index) uris.add("")
                                             uris[index] = Uri.fromFile(photo).toString()
-                                            rawDb.execSQL("UPDATE pattern_uses SET fittingPhotoUris = ? WHERE id = ?", arrayOf(uris.joinToString("\\n"), useId))
+                                            rawDb.execSQL("UPDATE pattern_uses SET fittingPhotoUris = ? WHERE id = ?", arrayOf(uris.joinToString("\n"), useId))
                                         }
                                     }
                                 } else if (key.startsWith("pattern_")) {
@@ -257,7 +257,7 @@ object BackupManager {
             if ("fittingPhotoUris" in columns("pattern_uses")) {
                 checkDb.rawQuery("SELECT id, fittingPhotoUris FROM pattern_uses WHERE fittingPhotoUris != ''", null).use { cursor ->
                     while (cursor.moveToNext()) {
-                        cursor.getString(1).split('\\n').forEachIndexed { index, uri ->
+                        cursor.getString(1).split('\n').forEachIndexed { index, uri ->
                             if (uri.isNotBlank()) expected += "pattern_use_${cursor.getLong(0)}_${index}"
                         }
                     }
