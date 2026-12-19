@@ -2958,7 +2958,13 @@ private fun GarmentWorkflowScreen(
             onDismissRequest = { correctionTarget = null; editingCorrection = null; correctionBeforePhoto = null; correctionAfterPhoto = null },
             title = { Text(if (isEditing) "ویرایش اصلاح لباس" else "ثبت توضیحات و اصلاحات — ${activeCorrectionTarget.garmentName}") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(correctionTitle, { correctionTitle = it }, label = { Text("عنوان اصلاح؛ مثلاً کوتاه کردن آستین") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(correctionDescription, { correctionDescription = it }, label = { Text("شرح کار و تغییر انجام‌شده") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                     Text("مرحله پرو", style = MaterialTheme.typography.labelLarge)
@@ -2982,8 +2988,8 @@ private fun GarmentWorkflowScreen(
                         }, modifier = Modifier.weight(1f)) { Text("دوربین بعد") }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        correctionBeforePhoto?.let { PhotoEvidence(it, "قبل") }
-                        correctionAfterPhoto?.let { PhotoEvidence(it, "بعد") }
+                        correctionBeforePhoto?.let { PhotoEvidence(it, "قبل", width = 112.dp, height = 120.dp) }
+                        correctionAfterPhoto?.let { PhotoEvidence(it, "بعد", width = 112.dp, height = 120.dp) }
                     }
                     if (correctionBeforePhoto != null) TextButton(onClick = { correctionBeforePhoto = null }) { Text("حذف عکس قبل") }
                     if (correctionAfterPhoto != null) TextButton(onClick = { correctionAfterPhoto = null }) { Text("حذف عکس بعد") }
