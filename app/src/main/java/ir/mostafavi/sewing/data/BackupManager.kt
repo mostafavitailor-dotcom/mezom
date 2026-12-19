@@ -85,6 +85,8 @@ object BackupManager {
             val rollback = File(target.parentFile, "$DATABASE_NAME.restore_previous")
             val restoredPhotos = mutableListOf<Pair<String, File>>()
             val photoFolder = File(context.filesDir, "restored_garment_photos_${System.currentTimeMillis()}")
+            var wasZipBackup = false
+            var restoreCompleted = false
             try {
                 context.contentResolver.openInputStream(sourceUri).use { input ->
                     requireNotNull(input) { "فایل انتخاب‌شده قابل خواندن نیست." }
@@ -96,6 +98,7 @@ object BackupManager {
                     if (read == SQLITE_HEADER.size && header.contentEquals(SQLITE_HEADER)) {
                         FileOutputStream(incoming).use { buffered.copyTo(it) }
                     } else {
+                        wasZipBackup = true
                         ZipInputStream(buffered).use { zip ->
                             var total = 0L
                             var foundDatabase = false
@@ -121,14 +124,19 @@ object BackupManager {
                                         require(key.matches(Regex("(?:[0-9]+_(?:before|after)|garment_[0-9]+)"))) { "نام یکی از عکس‌های پشتیبان نامعتبر است." }
                                         photoFolder.mkdirs()
                                         val photoFile = File(photoFolder, "$key.img")
+                                        var photoBytes = 0L
                                         FileOutputStream(photoFile).use { out ->
                                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                                             while (true) {
                                                 val n = zip.read(buffer); if (n < 0) break
-                                                total += n; require(total <= MAX_BACKUP_BYTES) { "حجم فایل پشتیبان بیش از حد مجاز است." }
+                                                total += n
+                                                photoBytes += n
+                                                require(total <= MAX_BACKUP_BYTES) { "حجم فایل پشتیبان بیش از حد مجاز است." }
                                                 out.write(buffer, 0, n)
                                             }
                                         }
+                                        require(photoBytes > 0L) { "یکی از عکس‌های فایل پشتیبان خالی یا خراب است." }
+                                        require(restoredPhotos.none { it.first == key }) { "یک عکس در فایل پشتیبان تکراری است." }
                                         restoredPhotos.add(key to photoFile)
                                     }
                                 }
@@ -139,6 +147,7 @@ object BackupManager {
                     }
                 }
                 validateBackup(incoming)
+                if (wasZipBackup) validateArchivedPhotos(incoming, restoredPhotos)
                 staged.parentFile?.mkdirs()
                 incoming.copyTo(staged, overwrite = true)
                 AppDatabase.closeAndReset()
@@ -167,6 +176,7 @@ object BackupManager {
                     val restored = AppDatabase.get(context)
                     restored.openHelper.writableDatabase
                     rollback.delete()
+                    restoreCompleted = true
                     restored
                 } catch (failure: Exception) {
                     AppDatabase.closeAndReset()
@@ -181,8 +191,58 @@ object BackupManager {
             } finally {
                 incoming.delete()
                 staged.delete()
+                if (!restoreCompleted) photoFolder.deleteRecursively()
             }
         }
+
+    /**
+     * A ZIP backup must contain every photo referenced by its database.
+     * Without this check a restore could appear successful while showing broken photo links.
+     */
+    private fun validateArchivedPhotos(databaseFile: File, photos: List<Pair<String, File>>) {
+        val expected = mutableSetOf<String>()
+        val checkDb = SQLiteDatabase.openDatabase(databaseFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+        try {
+            fun columns(table: String): Set<String> {
+                val result = mutableSetOf<String>()
+                checkDb.rawQuery("PRAGMA table_info(`$table`)", null).use { cursor ->
+                    val nameIndex = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) result += cursor.getString(nameIndex)
+                }
+                return result
+            }
+            val garmentColumns = columns("garments")
+            if ("photoUri" in garmentColumns) {
+                checkDb.rawQuery("SELECT id FROM garments WHERE photoUri IS NOT NULL AND TRIM(photoUri) != ''", null).use { cursor ->
+                    while (cursor.moveToNext()) expected += "garment_${cursor.getLong(0)}"
+                }
+            }
+            val correctionColumns = columns("garment_corrections")
+            if ("beforePhotoUri" in correctionColumns || "afterPhotoUri" in correctionColumns) {
+                val beforeExpr = if ("beforePhotoUri" in correctionColumns) "beforePhotoUri" else "NULL"
+                val afterExpr = if ("afterPhotoUri" in correctionColumns) "afterPhotoUri" else "NULL"
+                checkDb.rawQuery(
+                    "SELECT id, $beforeExpr, $afterExpr FROM garment_corrections ORDER BY id", null
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(0)
+                        if (!cursor.isNull(1) && cursor.getString(1).isNotBlank()) expected += "${id}_before"
+                        if (!cursor.isNull(2) && cursor.getString(2).isNotBlank()) expected += "${id}_after"
+                    }
+                }
+            }
+        } finally {
+            checkDb.close()
+        }
+        val actual = photos.map { it.first }.toSet()
+        val missing = expected - actual
+        require(missing.isEmpty()) {
+            "پشتیبان ناقص است؛ ${missing.size} عکس ثبت‌شده در فایل وجود ندارد. از نسخه اصلی دوباره پشتیبان بگیرید."
+        }
+        require(photos.all { it.second.isFile && it.second.length() > 0L }) {
+            "یکی از عکس‌های پشتیبان قابل بازیابی نیست."
+        }
+    }
 
     private fun validateBackup(file: File) {
         require(file.exists() && file.length() > SQLITE_HEADER.size) { "فایل پشتیبان خالی یا ناقص است." }
