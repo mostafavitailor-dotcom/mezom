@@ -28,7 +28,7 @@ class MoneyInputTest {
 
     @Test fun acceptsFlexibleGroupingSeparators() {
         assertEquals(1_250_000L, MoneyInput.parseNonNegative("12,50,000"))
-        assertEquals(1_250_000L, MoneyInput.parseNonNegative("۱.۲۵.۰۰۰"))
+        assertEquals(1_250_000L, MoneyInput.parseNonNegative("۱.۲۵۰.۰۰۰"))
         assertEquals(1_250_000L, MoneyInput.parseNonNegative("1٫250٫000"))
         assertNull(MoneyInput.parseNonNegative("-500"))
         assertNull(MoneyInput.parseNonNegative("1,,000"))
