@@ -252,16 +252,6 @@ interface GarmentStageCheckDao {
 
 
 @Dao
-interface PatternArchiveDao {
-    @androidx.room.Upsert
-    suspend fun save(state: PatternArchiveState)
-
-    @Query("SELECT * FROM pattern_archive_state WHERE id = 1")
-    fun observe(): Flow<PatternArchiveState?>
-}
-
-
-@Dao
 interface PatternCoverDao {
     @Insert suspend fun insert(item: PatternCover): Long
     @Update suspend fun update(item: PatternCover)
