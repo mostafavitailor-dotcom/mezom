@@ -472,7 +472,7 @@ class MainActivity : ComponentActivity() {
                             onUpdate = { expense -> lifecycleScope.launch { db.expenseDao().update(expense) } },
                             onDelete = { expense -> lifecycleScope.launch { db.expenseDao().deleteById(expense.id) } }
                         )
-                        12 -> PatternArchiveScreen(Modifier.padding(padding))
+                        12 -> PatternArchiveScreen(db = db, modifier = Modifier.padding(padding))
                         else -> BackupScreen(
                             db = db,
                             modifier = Modifier.padding(padding),
