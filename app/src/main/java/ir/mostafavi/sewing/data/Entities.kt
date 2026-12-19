@@ -251,3 +251,39 @@ data class GarmentStageCheck(
     @ColumnInfo(defaultValue = "0") val isCompleted: Boolean = false,
     val completedAtMillis: Long? = null
 )
+
+
+/** Pattern archive cover groups multiple sewing patterns. */
+@Entity(tableName = "pattern_covers")
+data class PatternCover(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val size: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/** Individual sewing pattern stored inside a cover. */
+@Entity(tableName = "sewing_patterns", indices = [Index(value = ["coverId"])])
+data class SewingPattern(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val coverId: Long,
+    val name: String,
+    val category: String = "سایر",
+    val method: String = "ثبت نشده",
+    val description: String = "",
+    val photoUri: String? = null,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/** Customer linked to a pattern use / fitting history entry. */
+@Entity(tableName = "pattern_uses", indices = [Index(value = ["patternId"]), Index(value = ["customerId"])])
+data class PatternUse(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val patternId: Long,
+    val customerId: Long,
+    val dateJalali: String = "",
+    val note: String = "",
+    val fittingPhotoUris: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
