@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
                                                 orderId = orderId, garmentName = draft.name.trim(),
                                                 fabric = draft.fabric.trim(), details = draft.details.trim(),
                                                 wageToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
-                                                photoUri = draft.photoUri
+                                                photoUri = draft.photoUri, patternId = draft.patternId
                                             ))
                                             db.garmentStageHistoryDao().insert(GarmentStageHistory(
                                                 garmentId = garmentId, fromStage = "—",
@@ -195,19 +195,36 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            onUpdate = { order -> lifecycleScope.launch {
+                            onUpdate = { order, drafts, advance -> lifecycleScope.launch {
                                 db.withTransaction {
                                     val previous = db.orderDao().getById(order.id)
-                                    if (previous != null && (previous.title != order.title || previous.description != order.description || previous.dueDateJalali != order.dueDateJalali || previous.wageToman != order.wageToman)) {
-                                        db.orderChangeHistoryDao().insert(OrderChangeHistory(
-                                            orderId = order.id,
-                                            oldTitle = previous.title, newTitle = order.title,
-                                            oldDescription = previous.description, newDescription = order.description,
-                                            oldDueDateJalali = previous.dueDateJalali, newDueDateJalali = order.dueDateJalali,
-                                            oldWageToman = previous.wageToman, newWageToman = order.wageToman
-                                        ))
+                                    val cleanDrafts = drafts.filter { it.name.isNotBlank() }
+                                    val totalWage = cleanDrafts.sumOf { MoneyInput.parseNonNegative(it.wageToman) ?: 0L }
+                                    val updatedOrder = order.copy(wageToman = totalWage)
+                                    if (previous != null && (previous.title != updatedOrder.title || previous.description != updatedOrder.description || previous.dueDateJalali != updatedOrder.dueDateJalali || previous.wageToman != updatedOrder.wageToman)) {
+                                        db.orderChangeHistoryDao().insert(OrderChangeHistory(orderId = order.id, oldTitle = previous.title, newTitle = updatedOrder.title, oldDescription = previous.description, newDescription = updatedOrder.description, oldDueDateJalali = previous.dueDateJalali, newDueDateJalali = updatedOrder.dueDateJalali, oldWageToman = previous.wageToman, newWageToman = updatedOrder.wageToman))
                                     }
-                                    db.orderDao().update(order)
+                                    db.orderDao().update(updatedOrder)
+                                    val existingGarments = db.garmentDao().getForOrderOnce(order.id)
+                                    cleanDrafts.forEach { draft ->
+                                        val wage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
+                                        if (draft.garmentId != null) {
+                                            val oldGarment = existingGarments.firstOrNull { it.id == draft.garmentId }
+                                            if (oldGarment != null) db.garmentDao().update(oldGarment.copy(garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), wageToman = wage, patternId = draft.patternId))
+                                        } else {
+                                            val id = db.garmentDao().insert(Garment(orderId = order.id, garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), wageToman = wage, patternId = draft.patternId))
+                                            db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = id, fromStage = "—", toStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC))
+                                        }
+                                    }
+                                    val initial = payments.firstOrNull { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }
+                                    if (initial == null && advance > 0L) {
+                                        val today = JalaliDate.today()
+                                        val id = db.paymentDao().insert(Payment(orderId = order.id, amountToman = advance, paymentDateJalali = today, note = "بیعانه هنگام ثبت سفارش"))
+                                        db.paymentHistoryDao().insert(PaymentHistory(paymentId = id, orderId = order.id, action = "ثبت بیعانه از ویرایش سفارش", newAmountToman = advance, newPaymentDateJalali = today, newNote = "بیعانه هنگام ثبت سفارش"))
+                                    } else if (initial != null && initial.amountToman != advance) {
+                                        db.paymentHistoryDao().insert(PaymentHistory(paymentId = initial.id, orderId = order.id, action = "ویرایش بیعانه از ویرایش سفارش", oldAmountToman = initial.amountToman, newAmountToman = advance, oldPaymentDateJalali = initial.paymentDateJalali, newPaymentDateJalali = initial.paymentDateJalali, oldNote = initial.note, newNote = initial.note))
+                                        if (advance > 0L) db.paymentDao().update(initial.copy(amountToman = advance)) else db.paymentDao().deleteById(initial.id)
+                                    }
                                 }
                             } },
                             onDelete = { orderId ->
@@ -1412,7 +1429,7 @@ private fun OrderScreen(
     sewingPatterns: List<SewingPattern>,
     modifier: Modifier = Modifier,
     onSave: (Long, List<GarmentDraft>, String, String, Long) -> Unit,
-    onUpdate: (SewingOrder) -> Unit,
+    onUpdate: (SewingOrder, List<GarmentDraft>, Long) -> Unit,
     onDelete: (Long) -> Unit
 ) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
@@ -1426,6 +1443,9 @@ private fun OrderScreen(
     var editTitle by remember { mutableStateOf("") }
     var editDescription by remember { mutableStateOf("") }
     var editDue by remember { mutableStateOf("") }
+    var editGarmentDrafts by remember { mutableStateOf(emptyList<GarmentDraft>()) }
+    var editAdvanceAmount by remember { mutableStateOf("") }
+    var patternPickerEditing by remember { mutableStateOf(false) }
     var historyTarget by remember { mutableStateOf<SewingOrder?>(null) }
     var orderHistorySearch by remember { mutableStateOf("") }
     var orderHistoryLastMonthOnly by remember { mutableStateOf(false) }
@@ -1523,7 +1543,7 @@ private fun OrderScreen(
                     )
                     val selectedPattern = sewingPatterns.firstOrNull { it.id == draft.patternId }
                     val selectedCover = patternCovers.firstOrNull { it.id == selectedPattern?.coverId }
-                    OutlinedButton(onClick = { patternPickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { patternPickerEditing = false; patternPickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
                         Text(selectedPattern?.let { "الگو: ${it.name}${selectedCover?.let { cover -> " • کاور ${cover.name}" } ?: ""}" } ?: "انتخاب الگو از آرشیو")
                     }
                     if (draft.patternId != null) TextButton(onClick = {
@@ -1731,6 +1751,8 @@ private fun OrderScreen(
                             TextButton(onClick = {
                                 editTarget = order; editTitle = order.title; editDescription = order.description
                                 editDue = order.dueDateJalali
+                                editGarmentDrafts = garments.filter { it.orderId == order.id }.map { item -> GarmentDraft(name = item.garmentName, fabric = item.fabric, details = item.details, wageToman = item.wageToman.toString(), photoUri = item.photoUri, patternId = item.patternId, garmentId = item.id) }
+                                editAdvanceAmount = payments.filter { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }.sumOf { it.amountToman }.toString()
                             }) { Text("ویرایش") }
                             TextButton(onClick = { historyTarget = order }) { Text("تاریخچه تغییرات") }
                             TextButton(onClick = { deleteTarget = order }) { Text("حذف سفارش") }
@@ -1775,7 +1797,7 @@ private fun OrderScreen(
             confirmButton = { TextButton(onClick = { historyTarget = null }) { Text("بستن") } }
         )
     }
-    if (patternPickerIndex in garmentDrafts.indices) {
+    if (patternPickerIndex >= 0 && (if (patternPickerEditing) patternPickerIndex in editGarmentDrafts.indices else patternPickerIndex in garmentDrafts.indices)) {
         val patternQuery = patternPickerSearch.trim()
         val matchingPatterns = sewingPatterns.filter { pattern ->
             val cover = patternCovers.firstOrNull { it.id == pattern.coverId }
@@ -1814,7 +1836,9 @@ private fun OrderScreen(
                             val cover = patternCovers.firstOrNull { it.id == pattern.coverId }
                             Card(Modifier.fillMaxWidth().clickable {
                                 val index = patternPickerIndex
-                                if (index in garmentDrafts.indices) garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(patternId = pattern.id) }
+                                if (patternPickerEditing) {
+                                    if (index in editGarmentDrafts.indices) editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(patternId = pattern.id) }
+                                } else if (index in garmentDrafts.indices) garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(patternId = pattern.id) }
                                 patternPickerIndex = -1
                                 patternPickerSearch = ""
                             }) {
@@ -1835,16 +1859,35 @@ private fun OrderScreen(
             onDismissRequest = { editTarget = null },
             title = { Text("ویرایش سفارش") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(editTitle, { editTitle = it }, label = { Text("عنوان سفارش") })
-                    OutlinedTextField(editDescription, { editDescription = it }, label = { Text("توضیحات") })
+                Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(editTitle, { editTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان سفارش") })
                     JalaliDatePickerField(value = editDue, onValueChange = { editDue = it }, label = "موعد تحویل")
-                    Text("برای تغییر اجرت، از بخش «مراحل دوخت» لباس موردنظر را ویرایش کن. جمع اجرت‌ها به‌صورت خودکار در حساب سفارش به‌روزرسانی می‌شود.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(editDescription, { editDescription = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات سفارش") }, minLines = 2)
+                    OutlinedTextField(editAdvanceAmount, { editAdvanceAmount = it }, modifier = Modifier.fillMaxWidth(), label = { Text("بیعانه (تومان)") }, singleLine = true)
+                    Text("لباس‌ها و جزئیات سفارش", style = MaterialTheme.typography.titleMedium)
+                    editGarmentDrafts.forEachIndexed { index, draft ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("لباس ${index + 1}", style = MaterialTheme.typography.titleSmall)
+                                OutlinedTextField(draft.name, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(name = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("نوع لباس") })
+                                val selectedPattern = sewingPatterns.firstOrNull { it.id == draft.patternId }
+                                OutlinedButton(onClick = { patternPickerEditing = true; patternPickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(selectedPattern?.let { "الگو: ${it.name}" } ?: "انتخاب الگو از آرشیو")
+                                }
+                                OutlinedTextField(draft.fabric, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(fabric = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("نوع پارچه") })
+                                OutlinedTextField(draft.details, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(details = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("مدل") }, minLines = 2)
+                                OutlinedTextField(draft.wageToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("اجرت دوخت (تومان)") }, singleLine = true)
+                            }
+                        }
+                    }
+                    TextButton(onClick = { editGarmentDrafts = editGarmentDrafts + GarmentDraft() }) { Text("افزودن لباس به سفارش") }
+                    if (editGarmentDrafts.any { it.wageToman.isNotBlank() && MoneyInput.parseNonNegative(it.wageToman) == null }) Text("مبلغ اجرت معتبر نیست.", color = MaterialTheme.colorScheme.error)
+                    if (editAdvanceAmount.isNotBlank() && MoneyInput.parseNonNegative(editAdvanceAmount) == null) Text("مبلغ بیعانه معتبر نیست.", color = MaterialTheme.colorScheme.error)
                     if (editDue.isNotBlank() && JalaliDate.normalize(editDue) == null) Text("قالب تاریخ معتبر نیست.", color = MaterialTheme.colorScheme.error)
                 }
             },
-            confirmButton = { TextButton(enabled = editTitle.isNotBlank() && (editDue.isBlank() || JalaliDate.normalize(editDue) != null), onClick = {
-                onUpdate(target.copy(title = editTitle.trim(), description = editDescription.trim(), dueDateJalali = if (editDue.isBlank()) "" else JalaliDate.normalize(editDue)!!))
+            confirmButton = { TextButton(enabled = editTitle.isNotBlank() && editGarmentDrafts.isNotEmpty() && editGarmentDrafts.all { it.name.isNotBlank() && (it.wageToman.isBlank() || MoneyInput.parseNonNegative(it.wageToman) != null) } && (editAdvanceAmount.isBlank() || MoneyInput.parseNonNegative(editAdvanceAmount) != null) && (editDue.isBlank() || JalaliDate.normalize(editDue) != null), onClick = {
+                onUpdate(target.copy(title = editTitle.trim(), description = editDescription.trim(), dueDateJalali = if (editDue.isBlank()) "" else JalaliDate.normalize(editDue)!!), editGarmentDrafts, MoneyInput.parseNonNegative(editAdvanceAmount) ?: 0L)
                 editTarget = null
             }) { Text("ذخیره تغییرات") } },
             dismissButton = { TextButton(onClick = { editTarget = null }) { Text("انصراف") } }
