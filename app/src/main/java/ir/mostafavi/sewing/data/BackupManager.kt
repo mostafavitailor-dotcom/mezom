@@ -69,7 +69,10 @@ object BackupManager {
                         val input = context.contentResolver.openInputStream(photoUri)
                             ?: throw IllegalStateException("یکی از عکس‌های لباس یا اصلاحات قابل خواندن نیست؛ عکس را دوباره انتخاب کن و پشتیبان بگیر.")
                         zip.putNextEntry(ZipEntry("photos/$entryName.img"))
-                        input.use { it.copyTo(zip) }
+                        val copiedBytes = input.use { it.copyTo(zip) }
+                        require(copiedBytes > 0L) {
+                            "یکی از عکس‌های لباس یا اصلاحات خالی است؛ پشتیبان‌گیری متوقف شد."
+                        }
                         zip.closeEntry()
                     }
                     zip.finish()
