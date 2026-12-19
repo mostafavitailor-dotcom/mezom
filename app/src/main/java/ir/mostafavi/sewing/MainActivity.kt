@@ -973,15 +973,11 @@ private fun CustomerScreen(
                                 }
                             }
                             Text("گالری تصاویر مشتری", style = MaterialTheme.typography.titleSmall)
-                            if (galleryPhotos.isEmpty()) Text("هنوز عکسی برای اصلاحات این مشتری ثبت نشده است.", style = MaterialTheme.typography.bodySmall)
+                            if (galleryPhotos.isEmpty()) Text("هنوز عکسی برای لباس‌ها یا اصلاحات این مشتری ثبت نشده است.", style = MaterialTheme.typography.bodySmall)
                             else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 galleryPhotos.forEach { (photoUri, photoKind, photoDescription) ->
                                     Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        AndroidView(factory = { ctx -> ImageView(ctx).apply {
-                                            scaleType = ImageView.ScaleType.CENTER_CROP
-                                            setImageURI(Uri.parse(photoUri))
-                                        } }, modifier = Modifier.fillMaxWidth().height(130.dp))
-                                        Text(photoKind, style = MaterialTheme.typography.labelMedium)
+                                        PhotoEvidence(photoUri, photoKind, width = 150.dp, height = 130.dp)
                                         Text(photoDescription, style = MaterialTheme.typography.bodySmall, maxLines = 3)
                                     }
                                 }
