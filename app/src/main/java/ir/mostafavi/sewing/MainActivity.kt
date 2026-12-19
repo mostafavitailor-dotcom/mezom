@@ -3058,6 +3058,8 @@ private fun PhotoEvidence(
 ) {
     val context = LocalContext.current
     var showFullScreen by remember(uri) { mutableStateOf(false) }
+    var thumbnailDragX by remember(uri) { mutableFloatStateOf(0f) }
+    var thumbnailDragY by remember(uri) { mutableFloatStateOf(0f) }
     val bitmap = remember(uri) {
         runCatching {
             context.contentResolver.openInputStream(Uri.parse(uri))?.use { input ->
@@ -3073,6 +3075,19 @@ private fun PhotoEvidence(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
+                .graphicsLayer {
+                    translationX = thumbnailDragX
+                    translationY = thumbnailDragY
+                }
+                .pointerInput(uri) {
+                    androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress(
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            thumbnailDragX += dragAmount.x
+                            thumbnailDragY += dragAmount.y
+                        }
+                    )
+                }
                 .clickable(enabled = bitmap != null) { showFullScreen = true }
         )
         Text(label, style = MaterialTheme.typography.labelSmall)
