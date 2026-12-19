@@ -25,6 +25,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.*
@@ -3080,7 +3082,7 @@ private fun PhotoEvidence(
                     translationY = thumbnailDragY
                 }
                 .pointerInput(uri) {
-                    androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress(
+                    detectDragGesturesAfterLongPress(
                         onDrag = { change, dragAmount ->
                             change.consume()
                             thumbnailDragX += dragAmount.x
