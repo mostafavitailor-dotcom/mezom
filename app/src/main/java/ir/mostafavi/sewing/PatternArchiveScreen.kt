@@ -45,6 +45,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
     var coverName by remember { mutableStateOf("") }
     var coverSize by remember { mutableStateOf("") }
     var coverNote by remember { mutableStateOf("") }
+    var editingCoverId by remember { mutableLongStateOf(0L) }
     var patternName by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("مانتو") }
     var method by remember { mutableStateOf("مولر") }
@@ -117,7 +118,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
         }
         if(tab==0) {
             OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("جست‌وجوی نام الگو، نوع لباس، سایز یا متد")})
-            Button(onClick={dialog="cover";coverName="";coverSize="";coverNote=""},modifier=Modifier.fillMaxWidth()){Text("＋ ثبت کاور جدید")}
+            Button(onClick={editingCoverId=0L;dialog="cover";coverName="";coverSize="";coverNote=""},modifier=Modifier.fillMaxWidth()){Text("＋ ثبت کاور جدید")}
             val q=search.trim().lowercase()
             covers.forEach { cover ->
                 val coverPatterns=patterns.filter { it.coverId==cover.id }
@@ -130,6 +131,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
                                     Text(cover.name,fontWeight=FontWeight.Bold)
                                     Text("سایز: ${cover.size.ifBlank{"—"}} · تعداد الگو: ${coverPatterns.size}",style=MaterialTheme.typography.bodySmall)
                                 }
+                                TextButton(onClick={editingCoverId=cover.id;coverName=cover.name;coverSize=cover.size;coverNote=cover.note;dialog="cover"}){Text("ویرایش کاور")}
                                 TextButton(onClick={selectedCover=cover.id;dialog="pattern";patternName="";category="مانتو";method="مولر";patternNote=""}){Text("افزودن الگو")}
                             }
                             if(cover.note.isNotBlank()) Text(cover.note,style=MaterialTheme.typography.bodySmall)
@@ -185,7 +187,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
     }
 
     when(dialog) {
-        "cover" -> AlertDialog(onDismissRequest={dialog=""},title={Text("ثبت کاور جدید")},text={Column(verticalArrangement=Arrangement.spacedBy(7.dp)){OutlinedTextField(coverName,{coverName=it},label={Text("نام یا شماره کاور")});OutlinedTextField(coverSize,{coverSize=it},label={Text("سایز")});OutlinedTextField(coverNote,{coverNote=it},label={Text("توضیحات")})}},confirmButton={TextButton(onClick={if(coverName.isNotBlank()){scope.launch{db.patternCoverDao().insert(PatternCover(name=coverName.trim(),size=coverSize.trim(),note=coverNote.trim()))};dialog=""}}){Text("ذخیره")}},dismissButton={TextButton(onClick={dialog=""}){Text("انصراف")}})
+        "cover" -> AlertDialog(onDismissRequest={dialog=""},title={Text(if(editingCoverId==0L)"ثبت کاور جدید" else "ویرایش کاور")},text={Column(verticalArrangement=Arrangement.spacedBy(7.dp)){OutlinedTextField(coverName,{coverName=it},label={Text("نام یا شماره کاور")});OutlinedTextField(coverSize,{coverSize=it},label={Text("سایز")});OutlinedTextField(coverNote,{coverNote=it},label={Text("توضیحات")})}},confirmButton={TextButton(onClick={if(coverName.isNotBlank()){scope.launch{if(editingCoverId==0L){db.patternCoverDao().insert(PatternCover(name=coverName.trim(),size=coverSize.trim(),note=coverNote.trim()))}else{covers.firstOrNull{it.id==editingCoverId}?.let{db.patternCoverDao().update(it.copy(name=coverName.trim(),size=coverSize.trim(),note=coverNote.trim()))}}};dialog="";editingCoverId=0L}}){Text("ذخیره تغییرات")}},dismissButton={TextButton(onClick={dialog="";editingCoverId=0L}){Text("انصراف")}})
         "pattern" -> AlertDialog(onDismissRequest={dialog=""},title={Text("ثبت الگو")},text={Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)){OutlinedTextField(patternName,{patternName=it},label={Text("نام الگو")});Text("نوع لباس");categories.forEach{item->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=category==item,onClick={category=item});Text(item)}};OutlinedTextField(method,{method=it},label={Text("متد رسم؛ مولر، متریک، گرلاوین یا شخصی")});OutlinedTextField(patternNote,{patternNote=it},label={Text("توضیحات")})}},confirmButton={TextButton(onClick={if(patternName.isNotBlank()){scope.launch{db.sewingPatternDao().insert(SewingPattern(coverId=selectedCover,name=patternName.trim(),category=category,method=method.trim(),description=patternNote.trim()))};dialog=""}}){Text("ذخیره")}},dismissButton={TextButton(onClick={dialog=""}){Text("انصراف")}})
         "use" -> AlertDialog(onDismissRequest={dialog=""},title={Text("ثبت استفاده از الگو")},text={Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){if(customers.isEmpty())Text("ابتدا مشتری را در برنامه مزون ثبت کنید.") else customers.forEach{c->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=useCustomerId==c.id,onClick={useCustomerId=c.id});Text(c.fullName)}};OutlinedTextField(useDate,{useDate=it},label={Text("تاریخ استفاده یا پرو")});OutlinedTextField(useNote,{useNote=it},label={Text("اصلاحات انجام‌شده هنگام پرو")})}},confirmButton={TextButton(onClick={if(useCustomerId!=0L){scope.launch{db.patternUseDao().insert(PatternUse(patternId=selectedPattern,customerId=useCustomerId,dateJalali=useDate.trim(),note=useNote.trim()))};dialog=""}}){Text("ثبت")}},dismissButton={TextButton(onClick={dialog=""}){Text("انصراف")}})
         "photo" -> AlertDialog(onDismissRequest={dialog=""},title={Text("افزودن عکس")},text={Text("عکس را از گالری انتخاب کنید یا با دوربین بگیرید. عکس‌ها در پوشه داخلی برنامه ذخیره می‌شوند.")},confirmButton={Row{TextButton(onClick={gallery.launch("image/*");dialog=""}){Text("گالری")};TextButton(onClick={val dir=File(context.filesDir,"captured_images").apply{mkdirs()};val file=File.createTempFile("pattern_archive_",".jpg",dir);val uri=FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",file);cameraCaptureUri=uri;camera.launch(uri);dialog=""}){Text("دوربین")}}},dismissButton={TextButton(onClick={dialog=""}){Text("بستن")}})
