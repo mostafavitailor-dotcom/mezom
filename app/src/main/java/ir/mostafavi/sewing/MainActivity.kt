@@ -2338,7 +2338,7 @@ private fun RepairExpenseDialog(
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("مجموع هزینه مستقیم: ${"%,d".format(total)} تومان")
                 OutlinedTextField(title, { title = it }, label = { Text("عنوان هزینه؛ مثلاً زیپ یا دکمه") }, singleLine = true)
-                OutlinedTextField(keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), amount, { amount = it }, label = { Text("مبلغ به تومان") }, singleLine = true)
+                OutlinedTextField(amount, { amount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مبلغ به تومان") }, singleLine = true)
                 JalaliDatePickerField(value = date, onValueChange = { date = it }, label = "تاریخ هزینه")
                 OutlinedTextField(note, { note = it }, label = { Text("توضیحات") })
                 Button(enabled = title.isNotBlank() && MoneyInput.parseNonNegative(amount)?.let { it > 0L } == true, onClick = {
@@ -2388,7 +2388,7 @@ private fun RepairPaymentDialog(
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("اجرت: ${"%,d".format(repair.priceToman)} | دریافتی: ${"%,d".format(paid)} | مانده: ${"%,d".format(balance)} تومان" + if (credit > 0L) " | اضافه‌دریافتی: ${"%,d".format(credit)} تومان" else "")
-                OutlinedTextField(keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), amount, { amount = it }, label = { Text("مبلغ پرداختی (تومان)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(amount, { amount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مبلغ پرداختی (تومان)") }, modifier = Modifier.fillMaxWidth())
                 JalaliDatePickerField(value = date, onValueChange = { date = it }, label = "تاریخ پرداخت")
                 OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, modifier = Modifier.fillMaxWidth())
                 Button(enabled = MoneyInput.parseNonNegative(amount)?.let { it > 0L } == true, onClick = {
