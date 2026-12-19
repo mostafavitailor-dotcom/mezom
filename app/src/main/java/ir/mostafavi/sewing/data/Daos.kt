@@ -259,3 +259,34 @@ interface PatternArchiveDao {
     @Query("SELECT * FROM pattern_archive_state WHERE id = 1")
     fun observe(): Flow<PatternArchiveState?>
 }
+
+
+@Dao
+interface PatternCoverDao {
+    @Insert suspend fun insert(item: PatternCover): Long
+    @Update suspend fun update(item: PatternCover)
+    @Query("DELETE FROM pattern_covers WHERE id = :id") suspend fun deleteById(id: Long)
+    @Query("SELECT * FROM pattern_covers ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<PatternCover>>
+}
+
+@Dao
+interface SewingPatternDao {
+    @Insert suspend fun insert(item: SewingPattern): Long
+    @Update suspend fun update(item: SewingPattern)
+    @Query("DELETE FROM sewing_patterns WHERE id = :id") suspend fun deleteById(id: Long)
+    @Query("DELETE FROM sewing_patterns WHERE coverId = :coverId") suspend fun deleteForCover(coverId: Long)
+    @Query("SELECT * FROM sewing_patterns ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<SewingPattern>>
+}
+
+@Dao
+interface PatternUseDao {
+    @Insert suspend fun insert(item: PatternUse): Long
+    @Update suspend fun update(item: PatternUse)
+    @Query("DELETE FROM pattern_uses WHERE id = :id") suspend fun deleteById(id: Long)
+    @Query("DELETE FROM pattern_uses WHERE patternId = :patternId") suspend fun deleteForPattern(patternId: Long)
+    @Query("DELETE FROM pattern_uses WHERE customerId = :customerId") suspend fun deleteForCustomer(customerId: Long)
+    @Query("SELECT * FROM pattern_uses ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<PatternUse>>
+}
