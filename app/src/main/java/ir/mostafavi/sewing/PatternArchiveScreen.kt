@@ -21,14 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.mostafavi.sewing.data.*
 import kotlinx.coroutines.launch
-import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
 
-private fun decodeArchivePhotos(value: String): List<String> = runCatching {
-    val array = JSONArray(value)
-    (0 until array.length()).map { array.getString(it) }
-}.getOrDefault(emptyList())
+private fun decodeArchivePhotos(value: String): List<String> = value.split('\\n').filter { it.isNotBlank() }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,7 +86,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
                 } else {
                     uses.firstOrNull { it.id == selectedUse }?.let { use ->
                         val photos = decodeArchivePhotos(use.fittingPhotoUris) + savedUri
-                        db.patternUseDao().update(use.copy(fittingPhotoUris=JSONArray(photos).toString()))
+                        db.patternUseDao().update(use.copy(fittingPhotoUris=photos.joinToString("\\n")))
                     }
                 }
             }
@@ -105,7 +101,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
             } else {
                 uses.firstOrNull { it.id == selectedUse }?.let { use ->
                     val photos = decodeArchivePhotos(use.fittingPhotoUris) + savedUri
-                    db.patternUseDao().update(use.copy(fittingPhotoUris=JSONArray(photos).toString()))
+                    db.patternUseDao().update(use.copy(fittingPhotoUris=photos.joinToString("\\n")))
                 }
             }
         }
@@ -160,7 +156,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
-                            TextButton(onClick={scope.launch { db.sewingPatternDao().deleteForCover(cover.id);db.patternCoverDao().deleteById(cover.id) }}){Text("حذف کاور و الگوهای آن",color=MaterialTheme.colorScheme.error)}
+                            TextButton(onClick={scope.launch { coverPatterns.forEach { db.patternUseDao().deleteForPattern(it.id) };db.sewingPatternDao().deleteForCover(cover.id);db.patternCoverDao().deleteById(cover.id) }}){Text("حذف کاور و الگوهای آن",color=MaterialTheme.colorScheme.error)}
                         }
                     }
                 }
