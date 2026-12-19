@@ -172,7 +172,8 @@ data class GarmentDraft(
     val fabric: String = "",
     val details: String = "",
     val wageToman: String = "",
-    val photoUri: String? = null
+    val photoUri: String? = null,
+    val patternId: Long? = null
 )
 
 /** Customer-specific, user-defined body measurement. */
