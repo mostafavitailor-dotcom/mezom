@@ -182,9 +182,6 @@ object BackupManager {
                                 if (key.startsWith("garment_")) {
                                     val garmentId = key.removePrefix("garment_").toLong()
                                     rawDb.execSQL("UPDATE garments SET photoUri = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), garmentId))
-                                } else if (key.startsWith("pattern_")) {
-                                    val patternId = key.removePrefix("pattern_").toLong()
-                                    rawDb.execSQL("UPDATE sewing_patterns SET photoUri = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), patternId))
                                 } else if (key.startsWith("pattern_use_")) {
                                     val parts = key.removePrefix("pattern_use_").split('_')
                                     val useId = parts[0].toLong()
@@ -197,6 +194,9 @@ object BackupManager {
                                             rawDb.execSQL("UPDATE pattern_uses SET fittingPhotoUris = ? WHERE id = ?", arrayOf(uris.joinToString("\\n"), useId))
                                         }
                                     }
+                                } else if (key.startsWith("pattern_")) {
+                                    val patternId = key.removePrefix("pattern_").toLong()
+                                    rawDb.execSQL("UPDATE sewing_patterns SET photoUri = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), patternId))
                                 } else {
                                     val parts = key.split('_')
                                     val column = if (parts[1] == "before") "beforePhotoUri" else "afterPhotoUri"
