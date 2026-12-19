@@ -1385,6 +1385,8 @@ private fun OrderScreen(
     orderChangeHistory: List<OrderChangeHistory>,
     paymentHistory: List<PaymentHistory>,
     orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
+    patternCovers: List<PatternCover>,
+    sewingPatterns: List<SewingPattern>,
     modifier: Modifier = Modifier,
     onSave: (Long, List<GarmentDraft>, String, String, Long) -> Unit,
     onUpdate: (SewingOrder) -> Unit,
