@@ -660,7 +660,7 @@ private fun PatternArchiveScreen(
         confirmButton = { TextButton(enabled=coverName.isNotBlank(),onClick={scope.launch {
             db.patternCoverDao().insert(PatternCover(name=coverName.trim(),size=coverSize.trim(),note=coverNote.trim()))
             coverName="";coverSize="";coverNote="";showCover=false
-        }.let { {} } }) { Text("ذخیره") } },
+        } }) { Text("ذخیره") } },
         dismissButton = { TextButton(onClick={showCover=false}) { Text("انصراف") } }
     )
 
@@ -682,7 +682,7 @@ private fun PatternArchiveScreen(
             val coverId=activeCover
             if(coverId!=null) db.sewingPatternDao().insert(SewingPattern(coverId=coverId,name=patternName.trim(),category=category,method=method.trim().ifBlank{"ثبت نشده"},description=description.trim(),photoUri=patternPhoto))
             showPattern=false
-        }.let { {} } }) { Text("ذخیره الگو") } },
+        } }) { Text("ذخیره الگو") } },
         dismissButton = { TextButton(onClick={showPattern=false}) { Text("انصراف") } }
     )
 
