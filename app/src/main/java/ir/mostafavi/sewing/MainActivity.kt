@@ -688,8 +688,6 @@ private fun CustomerScreen(
     garments: List<Garment>,
     corrections: List<GarmentCorrection>,
     orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
-    patternCovers: List<PatternCover>,
-    sewingPatterns: List<SewingPattern>,
     modifier: Modifier = Modifier,
     onSave: (String, String) -> Unit,
     onUpdate: (Customer) -> Unit,
