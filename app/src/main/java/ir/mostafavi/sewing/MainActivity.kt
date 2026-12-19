@@ -5,6 +5,7 @@ import android.net.Uri
 import android.content.Intent
 import android.provider.ContactsContract
 import android.widget.ImageView
+import android.graphics.BitmapFactory
 import android.content.Context
 import androidx.core.content.FileProvider
 import java.io.File
@@ -953,12 +954,22 @@ private fun CustomerScreen(
                             val customerGarments = garments.filter { it.orderId in customerOrderIds }
                             val garmentById = customerGarments.associateBy { it.id }
                             val customerCorrections = corrections.filter { it.garmentId in garmentById.keys }
-                            val galleryPhotos = customerCorrections.flatMap { correction ->
-                                val garment = garmentById[correction.garmentId]
-                                val order = history.firstOrNull { it.id == garment?.orderId }
-                                buildList {
-                                    correction.beforePhotoUri?.takeIf { it.isNotBlank() }?.let { add(Triple(it, "قبل از اصلاح", "${order?.title.orEmpty()} • ${garment?.garmentName.orEmpty()} • ${correction.title}")) }
-                                    correction.afterPhotoUri?.takeIf { it.isNotBlank() }?.let { add(Triple(it, "بعد از اصلاح", "${order?.title.orEmpty()} • ${garment?.garmentName.orEmpty()} • ${correction.title}")) }
+                            val galleryPhotos = buildList {
+                                customerGarments.forEach { garment ->
+                                    val order = history.firstOrNull { it.id == garment.orderId }
+                                    garment.photoUri?.takeIf { it.isNotBlank() }?.let {
+                                        add(Triple(it, "عکس مدل لباس", "${order?.title.orEmpty()} • ${garment.garmentName}"))
+                                    }
+                                }
+                                customerCorrections.forEach { correction ->
+                                    val garment = garmentById[correction.garmentId]
+                                    val order = history.firstOrNull { it.id == garment?.orderId }
+                                    correction.beforePhotoUri?.takeIf { it.isNotBlank() }?.let {
+                                        add(Triple(it, "قبل از اصلاح", "${order?.title.orEmpty()} • ${garment?.garmentName.orEmpty()} • ${correction.title}"))
+                                    }
+                                    correction.afterPhotoUri?.takeIf { it.isNotBlank() }?.let {
+                                        add(Triple(it, "بعد از اصلاح", "${order?.title.orEmpty()} • ${garment?.garmentName.orEmpty()} • ${correction.title}"))
+                                    }
                                 }
                             }
                             Text("گالری تصاویر مشتری", style = MaterialTheme.typography.titleSmall)
@@ -2681,6 +2692,9 @@ private fun GarmentWorkflowScreen(
                                     Text(garment.garmentName, style = MaterialTheme.typography.titleMedium)
                                     Text("مرحله فعلی: ${garment.stage}", style = MaterialTheme.typography.bodySmall)
                                     if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}", style = MaterialTheme.typography.bodySmall)
+                                    if (!garment.photoUri.isNullOrBlank()) {
+                                        PhotoEvidence(garment.photoUri, "عکس مدل لباس")
+                                    }
                                 }
                             }
                         }
@@ -2709,6 +2723,9 @@ private fun GarmentWorkflowScreen(
                     Text("مشتری: ${selectedGarmentCustomer?.fullName.orEmpty()}", style = MaterialTheme.typography.titleMedium)
                     Text("سفارش: ${selectedGarmentOrder?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium)
                     Text(garment.garmentName, style = MaterialTheme.typography.titleLarge)
+                    if (!garment.photoUri.isNullOrBlank()) {
+                        PhotoEvidence(garment.photoUri, "عکس مدل لباس", width = 240.dp, height = 220.dp)
+                    }
                     if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}")
                     if (garment.details.isNotBlank()) Text("توضیحات: ${garment.details}")
                     Text("اجرت: ${"%,d".format(garment.wageToman)} تومان")
@@ -2896,12 +2913,25 @@ private fun GarmentWorkflowScreen(
 
 
 @Composable
-private fun PhotoEvidence(uri: String, label: String) {
-    Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+private fun PhotoEvidence(
+    uri: String,
+    label: String,
+    width: androidx.compose.ui.unit.Dp = 112.dp,
+    height: androidx.compose.ui.unit.Dp = 92.dp
+) {
+    val context = LocalContext.current
+    Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         AndroidView(
             factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
-            update = { view -> runCatching { view.setImageURI(Uri.parse(uri)) }.onFailure { view.setImageDrawable(null) } },
-            modifier = Modifier.fillMaxWidth().height(92.dp)
+            update = { view ->
+                val bitmap = runCatching {
+                    context.contentResolver.openInputStream(Uri.parse(uri))?.use { input ->
+                        BitmapFactory.decodeStream(input)
+                    }
+                }.getOrNull()
+                view.setImageBitmap(bitmap)
+            },
+            modifier = Modifier.fillMaxWidth().height(height)
         )
         Text(label, style = MaterialTheme.typography.labelSmall)
     }
