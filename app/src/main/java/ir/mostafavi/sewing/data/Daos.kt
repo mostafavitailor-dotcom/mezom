@@ -249,3 +249,13 @@ interface GarmentStageCheckDao {
     @Query("DELETE FROM garment_stage_checks WHERE garmentId IN (SELECT id FROM garments WHERE orderId = :orderId)")
     suspend fun deleteForOrder(orderId: Long)
 }
+
+
+@Dao
+interface PatternArchiveDao {
+    @androidx.room.Upsert
+    suspend fun save(state: PatternArchiveState)
+
+    @Query("SELECT * FROM pattern_archive_state WHERE id = 1")
+    fun observe(): Flow<PatternArchiveState?>
+}
