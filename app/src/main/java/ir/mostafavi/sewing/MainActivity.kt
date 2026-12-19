@@ -23,6 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -2916,20 +2920,85 @@ private fun PhotoEvidence(
     height: androidx.compose.ui.unit.Dp = 92.dp
 ) {
     val context = LocalContext.current
+    var showFullScreen by remember(uri) { mutableStateOf(false) }
+    val bitmap = remember(uri) {
+        runCatching {
+            context.contentResolver.openInputStream(Uri.parse(uri))?.use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+        }.getOrNull()
+    }
+
     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         AndroidView(
             factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
-            update = { view ->
-                val bitmap = runCatching {
-                    context.contentResolver.openInputStream(Uri.parse(uri))?.use { input ->
-                        BitmapFactory.decodeStream(input)
-                    }
-                }.getOrNull()
-                view.setImageBitmap(bitmap)
-            },
-            modifier = Modifier.fillMaxWidth().height(height)
+            update = { view -> view.setImageBitmap(bitmap) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height)
+                .clickable(enabled = bitmap != null) { showFullScreen = true }
         )
         Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+
+    if (showFullScreen && bitmap != null) {
+        var scale by remember(uri) { mutableFloatStateOf(1f) }
+        var offsetX by remember(uri) { mutableFloatStateOf(0f) }
+        var offsetY by remember(uri) { mutableFloatStateOf(0f) }
+        val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+            scale = (scale * zoomChange).coerceIn(1f, 5f)
+            if (scale == 1f) {
+                offsetX = 0f
+                offsetY = 0f
+            } else {
+                offsetX += panChange.x
+                offsetY += panChange.y
+            }
+        }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showFullScreen = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.ui.graphics.Color.Black)
+            ) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = label,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offsetX
+                            translationY = offsetY
+                        }
+                        .transformable(transformState)
+                        .clickable {
+                            if (scale > 1f) {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                            }
+                        }
+                )
+                TextButton(
+                    onClick = { showFullScreen = false },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                ) {
+                    Text("بستن", color = androidx.compose.ui.graphics.Color.White)
+                }
+                Text(
+                    "برای بزرگ‌نمایی دو انگشت را روی عکس حرکت بده",
+                    color = androidx.compose.ui.graphics.Color.White,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
+                )
+            }
+        }
     }
 }
 
