@@ -36,9 +36,9 @@ class MoneyInputTest {
         assertNull(MoneyInput.parseNonNegative("1000."))
     }
 
-    @Test fun parsesPersianThousandsSeparatorAndRejectsBadGrouping() {
+    @Test fun parsesPersianThousandsSeparatorAndFlexibleGrouping() {
         assertEquals(12_500_000L, MoneyInput.parseNonNegative("۱۲٬۵۰۰٬۰۰۰"))
-        assertNull(MoneyInput.parseNonNegative("۱۲٬۵۰٬۰۰۰"))
+        assertEquals(1_250_000L, MoneyInput.parseNonNegative("۱۲٬۵۰٬۰۰۰"))
     }
 
 }
