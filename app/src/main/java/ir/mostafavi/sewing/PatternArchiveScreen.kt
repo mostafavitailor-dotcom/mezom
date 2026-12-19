@@ -101,7 +101,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
             } else {
                 uses.firstOrNull { it.id == selectedUse }?.let { use ->
                     val photos = decodeArchivePhotos(use.fittingPhotoUris) + savedUri
-                    db.patternUseDao().update(use.copy(fittingPhotoUris=photos.joinToString("\\n")))
+                    db.patternUseDao().update(use.copy(fittingPhotoUris=photos.joinToString("\n")))
                 }
             }
         }
