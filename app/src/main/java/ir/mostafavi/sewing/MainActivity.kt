@@ -81,6 +81,8 @@ class MainActivity : ComponentActivity() {
                 var orderMeasurementSnapshots by remember { mutableStateOf(emptyList<OrderMeasurementSnapshot>()) }
                 var garmentCorrections by remember { mutableStateOf(emptyList<GarmentCorrection>()) }
                 var garmentStageChecks by remember { mutableStateOf(emptyList<GarmentStageCheck>()) }
+                var patternCovers by remember { mutableStateOf(emptyList<PatternCover>()) }
+                var sewingPatterns by remember { mutableStateOf(emptyList<SewingPattern>()) }
                 LaunchedEffect(db) { db.customerDao().observeAll().collect { customers = it } }
                 LaunchedEffect(db) { db.orderDao().observeAll().collect { orders = it } }
                 LaunchedEffect(db) { db.garmentDao().observeAll().collect { garments = it } }
@@ -98,6 +100,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(db) { db.orderMeasurementSnapshotDao().observeAll().collect { orderMeasurementSnapshots = it } }
                 LaunchedEffect(db) { db.garmentCorrectionDao().observeAll().collect { garmentCorrections = it } }
                 LaunchedEffect(db) { db.garmentStageCheckDao().observeAll().collect { garmentStageChecks = it } }
+                LaunchedEffect(db) { db.patternCoverDao().observeAll().collect { patternCovers = it } }
+                LaunchedEffect(db) { db.sewingPatternDao().observeAll().collect { sewingPatterns = it } }
                 LaunchedEffect(orders, garments) {
                     DeliveryReminderScheduler.scheduleAll(this@MainActivity, orders, garments)
                 }
@@ -132,7 +136,7 @@ class MainActivity : ComponentActivity() {
                             onOpenMeasurements = { tab = 10 }
                         )
                         1 -> OrderScreen(
-                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, Modifier.padding(padding),
+                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, Modifier.padding(padding),
                             onSave = { customerId, garmentDrafts, description, due, advance ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
@@ -166,6 +170,13 @@ class MainActivity : ComponentActivity() {
                                                 garmentId = garmentId, fromStage = "—",
                                                 toStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC
                                             ))
+                                            draft.patternId?.let { patternId ->
+                                                db.patternUseDao().insert(PatternUse(
+                                                    patternId = patternId, customerId = customerId,
+                                                    dateJalali = JalaliDate.today(),
+                                                    note = "انتخاب‌شده هنگام ثبت سفارش #$orderId"
+                                                ))
+                                            }
                                         }
                                         val capturedMeasurements = db.customerMeasurementDao().getForCustomer(customerId)
                                         val createdGarments = db.garmentDao().getForOrderOnce(orderId)
@@ -677,6 +688,8 @@ private fun CustomerScreen(
     garments: List<Garment>,
     corrections: List<GarmentCorrection>,
     orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
+    patternCovers: List<PatternCover>,
+    sewingPatterns: List<SewingPattern>,
     modifier: Modifier = Modifier,
     onSave: (String, String) -> Unit,
     onUpdate: (Customer) -> Unit,
@@ -1391,6 +1404,7 @@ private fun OrderScreen(
     var historyTarget by remember { mutableStateOf<SewingOrder?>(null) }
     var orderHistorySearch by remember { mutableStateOf("") }
     var orderHistoryLastMonthOnly by remember { mutableStateOf(false) }
+    var patternPickerIndex by remember { mutableIntStateOf(-1) }
     val context = LocalContext.current
     var photoTargetIndex by remember { mutableIntStateOf(-1) }
     var pendingGarmentCameraUri by remember { mutableStateOf<Uri?>(null) }
@@ -1481,6 +1495,14 @@ private fun OrderScreen(
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(name = value) } },
                         label = { Text("نوع لباس؛ مثلاً مانتو، شلوار، شومیز") }, modifier = Modifier.fillMaxWidth(), singleLine = true
                     )
+                    val selectedPattern = sewingPatterns.firstOrNull { it.id == draft.patternId }
+                    val selectedCover = patternCovers.firstOrNull { it.id == selectedPattern?.coverId }
+                    OutlinedButton(onClick = { patternPickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
+                        Text(selectedPattern?.let { "الگو: ${it.name}${selectedCover?.let { cover -> " • کاور ${cover.name}" } ?: ""}" } ?: "انتخاب الگو از آرشیو")
+                    }
+                    if (draft.patternId != null) TextButton(onClick = {
+                        garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(patternId = null) }
+                    }) { Text("حذف انتخاب الگو") }
                     OutlinedTextField(
                         value = draft.fabric,
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(fabric = value) } },
@@ -1725,6 +1747,31 @@ private fun OrderScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { historyTarget = null }) { Text("بستن") } }
+        )
+    }
+    if (patternPickerIndex in garmentDrafts.indices) {
+        AlertDialog(
+            onDismissRequest = { patternPickerIndex = -1 },
+            title = { Text("انتخاب الگو از آرشیو الگوها") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (sewingPatterns.isEmpty()) Text("هنوز الگویی در آرشیو ثبت نشده است. ابتدا از بخش آرشیو الگوها، کاور و الگو اضافه کنید.")
+                    sewingPatterns.sortedBy { it.name }.forEach { pattern ->
+                        val cover = patternCovers.firstOrNull { it.id == pattern.coverId }
+                        Card(Modifier.fillMaxWidth().clickable {
+                            val index = patternPickerIndex
+                            if (index in garmentDrafts.indices) garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(patternId = pattern.id) }
+                            patternPickerIndex = -1
+                        }) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text(pattern.name, style = MaterialTheme.typography.titleMedium)
+                                Text("کاور: ${cover?.name ?: "بدون کاور"} • ${pattern.category} • ${pattern.method}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { patternPickerIndex = -1 }) { Text("بستن") } }
         )
     }
     editTarget?.let { target ->
