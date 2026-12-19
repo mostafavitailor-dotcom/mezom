@@ -1405,6 +1405,7 @@ private fun OrderScreen(
     var orderHistorySearch by remember { mutableStateOf("") }
     var orderHistoryLastMonthOnly by remember { mutableStateOf(false) }
     var patternPickerIndex by remember { mutableIntStateOf(-1) }
+    var patternPickerSearch by remember { mutableStateOf("") }
     val context = LocalContext.current
     var photoTargetIndex by remember { mutableIntStateOf(-1) }
     var pendingGarmentCameraUri by remember { mutableStateOf<Uri?>(null) }
@@ -1750,28 +1751,58 @@ private fun OrderScreen(
         )
     }
     if (patternPickerIndex in garmentDrafts.indices) {
+        val patternQuery = patternPickerSearch.trim()
+        val matchingPatterns = sewingPatterns.filter { pattern ->
+            val cover = patternCovers.firstOrNull { it.id == pattern.coverId }
+            patternQuery.isBlank() ||
+                pattern.name.contains(patternQuery, ignoreCase = true) ||
+                pattern.category.contains(patternQuery, ignoreCase = true) ||
+                pattern.method.contains(patternQuery, ignoreCase = true) ||
+                cover?.name?.contains(patternQuery, ignoreCase = true) == true ||
+                cover?.size?.contains(patternQuery, ignoreCase = true) == true
+        }.sortedBy { it.name }
         AlertDialog(
-            onDismissRequest = { patternPickerIndex = -1 },
+            onDismissRequest = { patternPickerIndex = -1; patternPickerSearch = "" },
             title = { Text("انتخاب الگو از آرشیو الگوها") },
             text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (sewingPatterns.isEmpty()) Text("هنوز الگویی در آرشیو ثبت نشده است. ابتدا از بخش آرشیو الگوها، کاور و الگو اضافه کنید.")
-                    sewingPatterns.sortedBy { it.name }.forEach { pattern ->
-                        val cover = patternCovers.firstOrNull { it.id == pattern.coverId }
-                        Card(Modifier.fillMaxWidth().clickable {
-                            val index = patternPickerIndex
-                            if (index in garmentDrafts.indices) garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(patternId = pattern.id) }
-                            patternPickerIndex = -1
-                        }) {
-                            Column(Modifier.padding(10.dp)) {
-                                Text(pattern.name, style = MaterialTheme.typography.titleMedium)
-                                Text("کاور: ${cover?.name ?: "بدون کاور"} • ${pattern.category} • ${pattern.method}", style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = patternPickerSearch,
+                        onValueChange = { patternPickerSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("جست‌وجوی نام الگو، نوع لباس، متد یا کاور") },
+                        trailingIcon = {
+                            if (patternPickerSearch.isNotBlank()) {
+                                TextButton(onClick = { patternPickerSearch = "" }) { Text("پاک") }
+                            }
+                        }
+                    )
+                    Text("الگوهای پیدا‌شده: ${matchingPatterns.size}", style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.fillMaxWidth().heightIn(max = 330.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (sewingPatterns.isEmpty()) {
+                            Text("هنوز الگویی در آرشیو ثبت نشده است. ابتدا از بخش آرشیو الگوها، کاور و الگو اضافه کنید.")
+                        } else if (matchingPatterns.isEmpty()) {
+                            Text("الگویی با این عبارت پیدا نشد.")
+                        }
+                        matchingPatterns.forEach { pattern ->
+                            val cover = patternCovers.firstOrNull { it.id == pattern.coverId }
+                            Card(Modifier.fillMaxWidth().clickable {
+                                val index = patternPickerIndex
+                                if (index in garmentDrafts.indices) garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(patternId = pattern.id) }
+                                patternPickerIndex = -1
+                                patternPickerSearch = ""
+                            }) {
+                                Column(Modifier.padding(10.dp)) {
+                                    Text(pattern.name, style = MaterialTheme.typography.titleMedium)
+                                    Text("کاور: ${cover?.name ?: "بدون کاور"} • ${pattern.category} • ${pattern.method}", style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { patternPickerIndex = -1 }) { Text("بستن") } }
+            confirmButton = { TextButton(onClick = { patternPickerIndex = -1; patternPickerSearch = "" }) { Text("بستن") } }
         )
     }
     editTarget?.let { target ->
