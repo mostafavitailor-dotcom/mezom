@@ -8,7 +8,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Customer::class, SewingOrder::class, Garment::class, Payment::class, Expense::class, GarmentStageHistory::class, OrderChangeHistory::class, PaymentHistory::class, RepairOrder::class, RepairPayment::class, RepairPaymentHistory::class, RepairExpense::class, CustomerMeasurement::class, OrderMeasurementSnapshot::class, GarmentCorrection::class, MeasurementTemplate::class, GarmentStageCheck::class, PatternArchiveState::class],
+    entities = [Customer::class, SewingOrder::class, Garment::class, Payment::class, Expense::class, GarmentStageHistory::class, OrderChangeHistory::class, PaymentHistory::class, RepairOrder::class, RepairPayment::class, RepairPaymentHistory::class, RepairExpense::class, CustomerMeasurement::class, OrderMeasurementSnapshot::class, GarmentCorrection::class, MeasurementTemplate::class, GarmentStageCheck::class, PatternCover::class, SewingPattern::class, PatternUse::class],
     version = 21,
     exportSchema = true
 )
@@ -33,7 +33,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun patternCoverDao(): PatternCoverDao
     abstract fun sewingPatternDao(): SewingPatternDao
     abstract fun patternUseDao(): PatternUseDao
-    abstract fun patternArchiveDao(): PatternArchiveDao
 
 
     companion object {
@@ -243,11 +242,6 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                 """.trimIndent())
                 database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_garment_stage_checks_garmentId_stage ON garment_stage_checks(garmentId, stage)")
-            }
-        }
-        val MIGRATION_20_21 = object : Migration(20, 21) {
-            override fun migrate(database: SupportSQLiteDatabase) {
-                database.execSQL("CREATE TABLE IF NOT EXISTS pattern_archive_state (id INTEGER NOT NULL PRIMARY KEY, dataJson TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
             }
         }
         val MIGRATION_20_21 = object : Migration(20, 21) {
