@@ -40,7 +40,8 @@ data class Garment(
     @ColumnInfo(defaultValue = "''") val firstFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val secondFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val thirdFittingDateJalali: String = "",
-    val photoUri: String? = null
+    val photoUri: String? = null,
+    val patternId: Long? = null
 )
 
 @Entity(tableName = "payments")
@@ -173,7 +174,8 @@ data class GarmentDraft(
     val details: String = "",
     val wageToman: String = "",
     val photoUri: String? = null,
-    val patternId: Long? = null
+    val patternId: Long? = null,
+    val garmentId: Long? = null
 )
 
 /** Customer-specific, user-defined body measurement. */
