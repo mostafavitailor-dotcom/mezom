@@ -16,7 +16,7 @@ import java.util.zip.ZipOutputStream
 object BackupManager {
     private const val DATABASE_NAME = "mostafavi_sewing.db"
     private const val MIN_SUPPORTED_SCHEMA_VERSION = 2
-    private const val CURRENT_SCHEMA_VERSION = 20
+    private const val CURRENT_SCHEMA_VERSION = 21
     private const val MAX_BACKUP_BYTES = 250L * 1024L * 1024L
     private val SQLITE_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
     private val requiredColumns = mapOf(
@@ -63,6 +63,20 @@ object BackupManager {
                         "SELECT id, photoUri FROM garments WHERE photoUri IS NOT NULL AND TRIM(photoUri) != '' ORDER BY id"
                     ).use { cursor ->
                         while (cursor.moveToNext()) photos += "garment_${cursor.getLong(0)}" to cursor.getString(1)
+                    }
+                    db.openHelper.readableDatabase.query(
+                        "SELECT id, photoUri FROM sewing_patterns WHERE photoUri IS NOT NULL AND TRIM(photoUri) != '' ORDER BY id"
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) photos += "pattern_${cursor.getLong(0)}" to cursor.getString(1)
+                    }
+                    db.openHelper.readableDatabase.query(
+                        "SELECT id, fittingPhotoUris FROM pattern_uses WHERE fittingPhotoUris != '' ORDER BY id"
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            cursor.getString(1).split('\\n').filter { it.isNotBlank() }.forEachIndexed { index, uri ->
+                                photos += "pattern_use_${cursor.getLong(0)}_${index}" to uri
+                            }
+                        }
                     }
                     photos.forEach { (entryName, uriText) ->
                         val photoUri = Uri.parse(uriText)
@@ -124,7 +138,7 @@ object BackupManager {
                                     }
                                     entry.name.startsWith("photos/") && entry.name.endsWith(".img") -> {
                                         val key = entry.name.removePrefix("photos/").removeSuffix(".img")
-                                        require(key.matches(Regex("(?:[0-9]+_(?:before|after)|garment_[0-9]+)"))) { "نام یکی از عکس‌های پشتیبان نامعتبر است." }
+                                        require(key.matches(Regex("(?:[0-9]+_(?:before|after)|garment_[0-9]+|pattern_[0-9]+|pattern_use_[0-9]+_[0-9]+)"))) { "نام یکی از عکس‌های پشتیبان نامعتبر است." }
                                         photoFolder.mkdirs()
                                         val photoFile = File(photoFolder, "$key.img")
                                         var photoBytes = 0L
@@ -168,6 +182,21 @@ object BackupManager {
                                 if (key.startsWith("garment_")) {
                                     val garmentId = key.removePrefix("garment_").toLong()
                                     rawDb.execSQL("UPDATE garments SET photoUri = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), garmentId))
+                                } else if (key.startsWith("pattern_")) {
+                                    val patternId = key.removePrefix("pattern_").toLong()
+                                    rawDb.execSQL("UPDATE sewing_patterns SET photoUri = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), patternId))
+                                } else if (key.startsWith("pattern_use_")) {
+                                    val parts = key.removePrefix("pattern_use_").split('_')
+                                    val useId = parts[0].toLong()
+                                    val index = parts[1].toInt()
+                                    rawDb.rawQuery("SELECT fittingPhotoUris FROM pattern_uses WHERE id = ?", arrayOf(useId.toString())).use { cursor ->
+                                        if (cursor.moveToFirst()) {
+                                            val uris = cursor.getString(0).split('\\n').toMutableList()
+                                            while (uris.size <= index) uris.add("")
+                                            uris[index] = Uri.fromFile(photo).toString()
+                                            rawDb.execSQL("UPDATE pattern_uses SET fittingPhotoUris = ? WHERE id = ?", arrayOf(uris.joinToString("\\n"), useId))
+                                        }
+                                    }
                                 } else {
                                     val parts = key.split('_')
                                     val column = if (parts[1] == "before") "beforePhotoUri" else "afterPhotoUri"
@@ -218,6 +247,20 @@ object BackupManager {
             if ("photoUri" in garmentColumns) {
                 checkDb.rawQuery("SELECT id FROM garments WHERE photoUri IS NOT NULL AND TRIM(photoUri) != ''", null).use { cursor ->
                     while (cursor.moveToNext()) expected += "garment_${cursor.getLong(0)}"
+                }
+            }
+            if ("photoUri" in columns("sewing_patterns")) {
+                checkDb.rawQuery("SELECT id FROM sewing_patterns WHERE photoUri IS NOT NULL AND TRIM(photoUri) != ''", null).use { cursor ->
+                    while (cursor.moveToNext()) expected += "pattern_${cursor.getLong(0)}"
+                }
+            }
+            if ("fittingPhotoUris" in columns("pattern_uses")) {
+                checkDb.rawQuery("SELECT id, fittingPhotoUris FROM pattern_uses WHERE fittingPhotoUris != ''", null).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        cursor.getString(1).split('\\n').forEachIndexed { index, uri ->
+                            if (uri.isNotBlank()) expected += "pattern_use_${cursor.getLong(0)}_${index}"
+                        }
+                    }
                 }
             }
             val correctionColumns = columns("garment_corrections")
