@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 
-private fun decodeArchivePhotos(value: String): List<String> = value.split('\\n').filter { it.isNotBlank() }
+private fun decodeArchivePhotos(value: String): List<String> = value.split('\n').filter { it.isNotBlank() }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,7 +86,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
                 } else {
                     uses.firstOrNull { it.id == selectedUse }?.let { use ->
                         val photos = decodeArchivePhotos(use.fittingPhotoUris) + savedUri
-                        db.patternUseDao().update(use.copy(fittingPhotoUris=photos.joinToString("\\n")))
+                        db.patternUseDao().update(use.copy(fittingPhotoUris=photos.joinToString("\n")))
                     }
                 }
             }
