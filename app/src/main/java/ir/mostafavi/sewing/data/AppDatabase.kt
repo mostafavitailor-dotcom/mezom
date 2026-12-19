@@ -30,6 +30,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun orderMeasurementSnapshotDao(): OrderMeasurementSnapshotDao
     abstract fun garmentCorrectionDao(): GarmentCorrectionDao
     abstract fun garmentStageCheckDao(): GarmentStageCheckDao
+    abstract fun patternCoverDao(): PatternCoverDao
+    abstract fun sewingPatternDao(): SewingPatternDao
+    abstract fun patternUseDao(): PatternUseDao
     abstract fun patternArchiveDao(): PatternArchiveDao
 
 
@@ -245,6 +248,16 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_20_21 = object : Migration(20, 21) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("CREATE TABLE IF NOT EXISTS pattern_archive_state (id INTEGER NOT NULL PRIMARY KEY, dataJson TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+            }
+        }
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS pattern_covers (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, size TEXT NOT NULL, note TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                database.execSQL("CREATE TABLE IF NOT EXISTS sewing_patterns (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, coverId INTEGER NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL, method TEXT NOT NULL, description TEXT NOT NULL, photoUri TEXT, createdAt INTEGER NOT NULL)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_sewing_patterns_coverId ON sewing_patterns(coverId)")
+                database.execSQL("CREATE TABLE IF NOT EXISTS pattern_uses (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, patternId INTEGER NOT NULL, customerId INTEGER NOT NULL, dateJalali TEXT NOT NULL, note TEXT NOT NULL, fittingPhotoUris TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_pattern_uses_patternId ON pattern_uses(patternId)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_pattern_uses_customerId ON pattern_uses(customerId)")
             }
         }
         @Volatile private var INSTANCE: AppDatabase? = null
