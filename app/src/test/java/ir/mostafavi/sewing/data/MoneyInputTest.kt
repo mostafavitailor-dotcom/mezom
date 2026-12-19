@@ -26,9 +26,14 @@ class MoneyInputTest {
         assertNull(MoneyInput.parseNonNegative("999999999999999999999999"))
     }
 
-    @Test fun malformedSeparatorsAreRejected() {
-        assertNull(MoneyInput.parseNonNegative("12,50,000"))
+    @Test fun acceptsFlexibleGroupingSeparators() {
+        assertEquals(1_250_000L, MoneyInput.parseNonNegative("12,50,000"))
+        assertEquals(1_250_000L, MoneyInput.parseNonNegative("۱.۲۵.۰۰۰"))
+        assertEquals(1_250_000L, MoneyInput.parseNonNegative("1٫250٫000"))
         assertNull(MoneyInput.parseNonNegative("-500"))
+        assertNull(MoneyInput.parseNonNegative("1,,000"))
+        assertNull(MoneyInput.parseNonNegative(".1000"))
+        assertNull(MoneyInput.parseNonNegative("1000."))
     }
 
     @Test fun parsesPersianThousandsSeparatorAndRejectsBadGrouping() {
