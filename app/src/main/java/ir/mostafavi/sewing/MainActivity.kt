@@ -430,6 +430,7 @@ class MainActivity : ComponentActivity() {
                             customers = customers,
                             orders = orders,
                             garments = garments,
+                            sewingPatterns = sewingPatterns,
                             payments = payments,
                             expenses = expenses,
                             stageHistory = stageHistory,
@@ -3470,7 +3471,8 @@ private fun jalaliDaysUntil(date: String): Int? {
 private fun ProductionSearchReport(
     customers: List<Customer>,
     orders: List<SewingOrder>,
-    garments: List<Garment>
+    garments: List<Garment>,
+    sewingPatterns: List<SewingPattern>
 ) {
     var searchText by remember { mutableStateOf("") }
     var fromDate by remember { mutableStateOf("") }
@@ -3486,7 +3488,10 @@ private fun ProductionSearchReport(
         val searchable = listOf(
             garment.garmentName, garment.fabric, garment.details, garment.stage,
             order.title, order.description, customer?.fullName.orEmpty(), customer?.phone.orEmpty(),
-            garment.patternId?.toString().orEmpty()
+            garment.patternId?.toString().orEmpty(),
+            sewingPatterns.firstOrNull { it.id == garment.patternId }?.let { pattern ->
+                listOf(pattern.name, pattern.category, pattern.method, pattern.description).joinToString(" ")
+            }.orEmpty()
         ).joinToString(" ").lowercase()
         dateMatches && (searchText.isBlank() || searchable.contains(searchText.trim().lowercase()))
     }
@@ -3565,6 +3570,7 @@ private fun ReportsScreen(
     customers: List<Customer>,
     orders: List<SewingOrder>,
     garments: List<Garment>,
+    sewingPatterns: List<SewingPattern>,
     payments: List<Payment>,
     expenses: List<Expense>,
     stageHistory: List<GarmentStageHistory>,
@@ -3669,7 +3675,7 @@ private fun ReportsScreen(
     ) {
         Text("گزارش مدیریتی مزون", style = MaterialTheme.typography.titleLarge)
         Text("تاریخ امروز: $today", style = MaterialTheme.typography.bodySmall)
-        ProductionSearchReport(customers = customers, orders = orders, garments = garments)
+        ProductionSearchReport(customers = customers, orders = orders, garments = garments, sewingPatterns = sewingPatterns)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportMetric("مشتریان", customers.size.toString(), Modifier.weight(1f))
             ReportMetric("سفارش‌ها", orders.size.toString(), Modifier.weight(1f))
