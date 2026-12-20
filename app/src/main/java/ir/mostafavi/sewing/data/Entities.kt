@@ -11,6 +11,8 @@ data class Customer(
     val fullName: String,
     val phone: String = "",
     val notes: String = "",
+    val notebookName: String = "",
+    val notebookPage: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -188,6 +190,8 @@ data class CustomerMeasurement(
     val measurementValue: String,
     val unit: String = "سانتی‌متر",
     val note: String = "",
+    val notebookName: String = "",
+    val notebookPage: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
 
