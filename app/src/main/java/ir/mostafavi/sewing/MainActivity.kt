@@ -283,8 +283,10 @@ class MainActivity : ComponentActivity() {
                             },
                             payments = payments,
                             repairPayments = repairPayments,
+                            repairs = repairs,
                             expenses = expenses,
                             repairExpenses = repairExpenses,
+                            staffMembers = staffMembers,
                             staffPayments = staffPayments,
                             onUpdatePayment = { payment -> lifecycleScope.launch {
                                 db.withTransaction {
@@ -2150,8 +2152,10 @@ private fun PaymentScreen(
     onAddPayment: (Long, Long, String, String) -> Unit,
     payments: List<Payment>,
     repairPayments: List<RepairPayment>,
+    repairs: List<RepairOrder>,
     expenses: List<Expense>,
     repairExpenses: List<RepairExpense>,
+    staffMembers: List<StaffMember>,
     staffPayments: List<StaffPayment>,
     onUpdatePayment: (Payment) -> Unit,
     onDeletePayment: (Payment) -> Unit
@@ -2201,12 +2205,12 @@ private fun PaymentScreen(
                     }
                 }
                 HorizontalDivider()
-                Text("دوخت: % ,d تومان".replace("% ,d", "%,d").format(dailySewingIncome))
-                Text("تعمیرات: % ,d تومان".replace("% ,d", "%,d").format(dailyRepairIncome))
-                Text("هزینه‌های مزون: % ,d تومان".replace("% ,d", "%,d").format(dailyGeneralExpenses))
-                Text("هزینه تعمیرات: % ,d تومان".replace("% ,d", "%,d").format(dailyRepairExpenses))
-                Text("حقوق پرداختی: % ,d تومان".replace("% ,d", "%,d").format(dailyPayroll))
-                Text("خالص امروز: % ,d تومان".replace("% ,d", "%,d").format(dailyIncome - dailyCosts), style = MaterialTheme.typography.titleSmall)
+                Text("دوخت: %,d تومان".format(dailySewingIncome))
+                Text("تعمیرات: %,d تومان".format(dailyRepairIncome))
+                Text("هزینه‌های مزون: %,d تومان".format(dailyGeneralExpenses))
+                Text("هزینه تعمیرات: %,d تومان".format(dailyRepairExpenses))
+                Text("حقوق پرداختی: %,d تومان".format(dailyPayroll))
+                Text("خالص امروز: %,d تومان".format(dailyIncome - dailyCosts), style = MaterialTheme.typography.titleSmall)
             }
         }
 
@@ -2239,8 +2243,9 @@ private fun PaymentScreen(
                     if (info.contains(query, true) || (digits.isNotBlank() && payment.amountToman.toString().contains(digits))) add(Triple("دریافت", info, payment.amountToman))
                 }
                 repairPayments.forEach { payment ->
-                    val repair = orders.firstOrNull { false }
-                    val info = "دریافت تعمیرات • سفارش تعمیر #${payment.repairOrderId} • ${payment.paymentDateJalali} • ${payment.note}"
+                    val repair = repairs.firstOrNull { it.id == payment.repairOrderId }
+                    val customer = customers.firstOrNull { it.id == repair?.customerId }
+                    val info = "دریافت تعمیرات • ${customer?.fullName.orEmpty()} • ${customer?.phone.orEmpty()} • ${repair?.garmentName.orEmpty()} • ${payment.paymentDateJalali} • ${payment.note}"
                     if (info.contains(query, true) || (digits.isNotBlank() && payment.amountToman.toString().contains(digits))) add(Triple("دریافت", info, payment.amountToman))
                 }
                 expenses.forEach { expense ->
@@ -2248,11 +2253,14 @@ private fun PaymentScreen(
                     if (info.contains(query, true) || (digits.isNotBlank() && expense.amountToman.toString().contains(digits))) add(Triple("هزینه", info, expense.amountToman))
                 }
                 repairExpenses.forEach { expense ->
-                    val info = "هزینه تعمیرات • ${expense.title} • تعمیر #${expense.repairOrderId} • ${expense.expenseDateJalali} • ${expense.note}"
+                    val repair = repairs.firstOrNull { it.id == expense.repairOrderId }
+                    val customer = customers.firstOrNull { it.id == repair?.customerId }
+                    val info = "هزینه تعمیرات • ${expense.title} • ${customer?.fullName.orEmpty()} • ${repair?.garmentName.orEmpty()} • ${expense.expenseDateJalali} • ${expense.note}"
                     if (info.contains(query, true) || (digits.isNotBlank() && expense.amountToman.toString().contains(digits))) add(Triple("هزینه", info, expense.amountToman))
                 }
                 staffPayments.forEach { payment ->
-                    val info = "حقوق • کارمند #${payment.staffId} • ${payment.paymentDateJalali} • ${payment.periodMonth} • ${payment.note}"
+                    val staffName = staffMembers.firstOrNull { it.id == payment.staffId }?.fullName.orEmpty()
+                    val info = "حقوق • ${staffName} • ${payment.paymentDateJalali} • ${payment.periodMonth} • ${payment.note}"
                     if (info.contains(query, true) || (digits.isNotBlank() && payment.amountToman.toString().contains(digits))) add(Triple("هزینه", info, payment.amountToman))
                 }
             }.filter { financialFilter == "همه" || it.first == financialFilter }.take(100)
