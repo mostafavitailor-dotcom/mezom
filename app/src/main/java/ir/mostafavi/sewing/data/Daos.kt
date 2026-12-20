@@ -280,3 +280,26 @@ interface PatternUseDao {
     @Query("SELECT * FROM pattern_uses ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<PatternUse>>
 }
+
+
+@Dao
+interface StaffMemberDao {
+    @Insert suspend fun insert(member: StaffMember): Long
+    @Update suspend fun update(member: StaffMember)
+    @Query("DELETE FROM staff_members WHERE id = :id")
+    suspend fun deleteById(id: Long)
+    @Query("SELECT * FROM staff_members ORDER BY isActive DESC, fullName COLLATE NOCASE")
+    fun observeAll(): Flow<List<StaffMember>>
+}
+
+@Dao
+interface StaffPaymentDao {
+    @Insert suspend fun insert(payment: StaffPayment): Long
+    @Update suspend fun update(payment: StaffPayment)
+    @Query("DELETE FROM staff_payments WHERE id = :id")
+    suspend fun deleteById(id: Long)
+    @Query("SELECT * FROM staff_payments ORDER BY paymentDateJalali DESC, id DESC")
+    fun observeAll(): Flow<List<StaffPayment>>
+    @Query("SELECT * FROM staff_payments WHERE staffId = :staffId ORDER BY paymentDateJalali DESC, id DESC")
+    fun observeForStaff(staffId: Long): Flow<List<StaffPayment>>
+}
