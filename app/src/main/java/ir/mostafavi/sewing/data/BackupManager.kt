@@ -2,6 +2,7 @@ package ir.mostafavi.sewing.data
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.database.sqlite.SQLiteDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,6 +12,9 @@ import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Backup and restore helpers with validation and rollback protection. */
 object BackupManager {
@@ -29,6 +33,38 @@ object BackupManager {
     private val expenseTypeColumn = "expenseType"
     private val deliveredAtColumn = "deliveredAtMillis"
 
+    private const val AUTO_BACKUP_PREFS = "automatic_backup_settings"
+    private const val AUTO_BACKUP_FOLDER_KEY = "folder_uri"
+
+    fun getAutoBackupFolder(context: Context): Uri? {
+        val value = context.getSharedPreferences(AUTO_BACKUP_PREFS, Context.MODE_PRIVATE)
+            .getString(AUTO_BACKUP_FOLDER_KEY, null)
+        return value?.let(Uri::parse)
+    }
+
+    fun setAutoBackupFolder(context: Context, folder: Uri) {
+        context.getSharedPreferences(AUTO_BACKUP_PREFS, Context.MODE_PRIVATE)
+            .edit().putString(AUTO_BACKUP_FOLDER_KEY, folder.toString()).apply()
+    }
+
+    suspend fun exportAutomatic(context: Context, db: AppDatabase): String? =
+        withContext(Dispatchers.IO) {
+            val treeUri = getAutoBackupFolder(context) ?: return@withContext null
+            val treeDocumentId = DocumentsContract.getTreeDocumentId(treeUri)
+            val rootDocumentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocumentId)
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val fileName = "MostafaviSewing_AutoBackup_$stamp.zip"
+            val destination = DocumentsContract.createDocument(
+                context.contentResolver, rootDocumentUri, "application/zip", fileName
+            ) ?: throw IllegalStateException("ساخت فایل در پوشه پشتیبان ممکن نشد؛ دسترسی پوشه را دوباره انتخاب کن.")
+            try {
+                export(context, db, destination)
+                fileName
+            } catch (failure: Exception) {
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver, destination) }
+                throw failure
+            }
+        }
     suspend fun export(context: Context, db: AppDatabase, destination: Uri) =
         withContext(Dispatchers.IO) {
             val checkpoint = db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)")
