@@ -3389,7 +3389,7 @@ private fun ExpenseScreen(
     var note by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Expense?>(null) }
     var deleteTarget by remember { mutableStateOf<Expense?>(null) }
-    val categories = listOf("اجاره", "حقوق", "برق و آب و گاز", "لوازم خیاطی", "تعمیرات", "حمل‌ونقل", "تبلیغات", "سایر")
+    val categories = listOf("اجاره", "برق و آب و گاز", "لوازم خیاطی", "تعمیرات", "حمل‌ونقل", "تبلیغات", "سایر")
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("ثبت هزینه‌های مزون", style = MaterialTheme.typography.titleLarge)
@@ -3853,7 +3853,7 @@ private fun ReportsScreen(
                     writer.write(CsvReport.build(
                         customers, orders, garments, payments, expenses, stageHistory, repairs, repairPayments,
                         repairExpenses, customerMeasurements, orderSnapshots, corrections, paymentHistory,
-                        repairPaymentHistory, stageChecks
+                        repairPaymentHistory, stageChecks, staffMembers, staffPayments
                     ))
                 } ?: error("امکان نوشتن فایل وجود ندارد")
             }.onSuccess {
