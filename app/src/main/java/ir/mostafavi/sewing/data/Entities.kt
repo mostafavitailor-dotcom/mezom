@@ -294,3 +294,26 @@ data class PatternUse(
     val fittingPhotoUris: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
+
+
+@Entity(tableName = "staff_members")
+data class StaffMember(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fullName: String,
+    val jobTitle: String = "",
+    val phone: String = "",
+    val isActive: Boolean = true,
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "staff_payments", indices = [Index(value = ["staffId"]), Index(value = ["paymentDateJalali"])])
+data class StaffPayment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val staffId: Long,
+    val amountToman: Long,
+    val paymentDateJalali: String,
+    val periodMonth: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
