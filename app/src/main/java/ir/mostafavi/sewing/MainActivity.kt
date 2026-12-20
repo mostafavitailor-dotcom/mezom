@@ -43,6 +43,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.room.withTransaction
 import ir.mostafavi.sewing.data.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 private fun createPhotoCaptureUri(context: Context, prefix: String): Uri {
     val directory = File(context.filesDir, "captured_images").apply { mkdirs() }
@@ -60,7 +63,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         if (isChangingConfigurations) return
         val currentDb = runCatching { AppDatabase.get(this) }.getOrNull() ?: return
-        lifecycleScope.launch {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching { BackupManager.exportAutomatic(this@MainActivity, currentDb) }
         }
     }
