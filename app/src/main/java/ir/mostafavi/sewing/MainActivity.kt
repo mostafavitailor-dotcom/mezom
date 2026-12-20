@@ -3467,7 +3467,6 @@ private fun jalaliDaysUntil(date: String): Int? {
 }
 
 @Composable
-@Composable
 private fun ProductionSearchReport(
     customers: List<Customer>,
     orders: List<SewingOrder>,
@@ -3566,6 +3565,7 @@ private fun ProductionSearchReport(
     }
 }
 
+@Composable
 private fun ReportsScreen(
     customers: List<Customer>,
     orders: List<SewingOrder>,
