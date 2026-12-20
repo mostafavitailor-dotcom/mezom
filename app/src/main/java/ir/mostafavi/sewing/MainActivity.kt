@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
                                         val wage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
                                         if (draft.garmentId != null) {
                                             val oldGarment = existingGarments.firstOrNull { it.id == draft.garmentId }
-                                            if (oldGarment != null) db.garmentDao().update(oldGarment.copy(garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), wageToman = wage, patternId = draft.patternId))
+                                            if (oldGarment != null) db.garmentDao().update(oldGarment.copy(garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), wageToman = wage, photoUri = draft.photoUri, patternId = draft.patternId))
                                         } else {
                                             val id = db.garmentDao().insert(Garment(orderId = order.id, garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), wageToman = wage, patternId = draft.patternId))
                                             db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = id, fromStage = "—", toStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC))
@@ -1455,6 +1455,8 @@ private fun OrderScreen(
     var patternPickerSearch by remember { mutableStateOf("") }
     val context = LocalContext.current
     var photoTargetIndex by remember { mutableIntStateOf(-1) }
+    var editPhotoTargetIndex by remember { mutableIntStateOf(-1) }
+    var pendingEditGarmentCameraUri by remember { mutableStateOf<Uri?>(null) }
     var pendingGarmentCameraUri by remember { mutableStateOf<Uri?>(null) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1471,6 +1473,20 @@ private fun OrderScreen(
         }
     }
     val customerName = customers.firstOrNull { it.id == selectedId }?.fullName ?: "انتخاب مشتری"
+    val editPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val index = editPhotoTargetIndex
+            if (index in editGarmentDrafts.indices) editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(photoUri = uri.toString()) }
+        }
+    }
+    val editGarmentCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val uri = pendingEditGarmentCameraUri
+        if (saved && uri != null) {
+            val index = editPhotoTargetIndex
+            if (index in editGarmentDrafts.indices) editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(photoUri = uri.toString()) }
+        }
+    }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ثبت سفارش جدید", style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(
@@ -1879,6 +1895,18 @@ private fun OrderScreen(
                                 OutlinedTextField(draft.fabric, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(fabric = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("نوع پارچه") })
                                 OutlinedTextField(draft.details, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(details = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("مدل") }, minLines = 2)
                                 OutlinedTextField(draft.wageToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("اجرت دوخت (تومان)") }, singleLine = true)
+                                 Text("عکس لباس", style = MaterialTheme.typography.labelLarge)
+                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                     OutlinedButton(onClick = { editPhotoTargetIndex = index; editPhotoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) { Text("انتخاب عکس") }
+                                     OutlinedButton(onClick = {
+                                         editPhotoTargetIndex = index
+                                         runCatching { createPhotoCaptureUri(context, "edit_garment_") }.onSuccess { uri -> pendingEditGarmentCameraUri = uri; editGarmentCamera.launch(uri) }
+                                     }, modifier = Modifier.weight(1f)) { Text("دوربین") }
+                                 }
+                                 if (!draft.photoUri.isNullOrBlank()) {
+                                     AndroidView(factory = { view -> ImageView(view).apply { setImageURI(Uri.parse(draft.photoUri)); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } }, modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp))
+                                     TextButton(onClick = { editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(photoUri = null) } }) { Text("حذف عکس فعلی") }
+                                 } else Text("برای این لباس عکسی انتخاب نشده است.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -2668,6 +2696,8 @@ private fun GarmentWorkflowScreen(
     var editFirstFittingDate by remember { mutableStateOf("") }
     var editSecondFittingDate by remember { mutableStateOf("") }
     var editThirdFittingDate by remember { mutableStateOf("") }
+    var editGarmentPhoto by remember { mutableStateOf<String?>(null) }
+    var pendingEditGarmentPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var correctionTarget by remember { mutableStateOf<Garment?>(null) }
     var editingCorrection by remember { mutableStateOf<GarmentCorrection?>(null) }
     var correctionTitle by remember { mutableStateOf("") }
@@ -2695,6 +2725,12 @@ private fun GarmentWorkflowScreen(
         if (saved) correctionBeforePhoto = pendingBeforeCameraUri?.toString()
     }
     val afterCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+    val editGarmentPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; editGarmentPhoto = uri.toString() }
+    }
+    val editGarmentPhotoCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        if (saved) editGarmentPhoto = pendingEditGarmentPhotoUri?.toString()
+    }
         if (saved) correctionAfterPhoto = pendingAfterCameraUri?.toString()
     }
     var correctionDeleteTarget by remember { mutableStateOf<GarmentCorrection?>(null) }
@@ -2941,6 +2977,7 @@ private fun GarmentWorkflowScreen(
                                 editFabric = garment.fabric
                                 editDetails = garment.details
                                 editGarmentWage = garment.wageToman.toString()
+                                editGarmentPhoto = garment.photoUri
                                 editFirstFittingDate = garment.firstFittingDateJalali
                                 editSecondFittingDate = garment.secondFittingDateJalali
                                 editThirdFittingDate = garment.thirdFittingDateJalali
@@ -3025,6 +3062,15 @@ private fun GarmentWorkflowScreen(
                     OutlinedTextField(editFabric, { editFabric = it }, label = { Text("نوع پارچه") })
                     OutlinedTextField(editDetails, { editDetails = it }, label = { Text("توضیحات") })
                     OutlinedTextField(editGarmentWage, { editGarmentWage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("اجرت این لباس به تومان") })
+                     Text("عکس لباس", style = MaterialTheme.typography.labelLarge)
+                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                         OutlinedButton(onClick = { editGarmentPhotoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) { Text("انتخاب از گالری") }
+                         OutlinedButton(onClick = { runCatching { createPhotoCaptureUri(context, "edit_stage_garment_") }.onSuccess { uri -> pendingEditGarmentPhotoUri = uri; editGarmentPhotoCamera.launch(uri) } }, modifier = Modifier.weight(1f)) { Text("دوربین") }
+                     }
+                     if (!editGarmentPhoto.isNullOrBlank()) {
+                         AndroidView(factory = { view -> ImageView(view).apply { setImageURI(Uri.parse(editGarmentPhoto)); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } }, modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp))
+                         TextButton(onClick = { editGarmentPhoto = null }) { Text("حذف عکس فعلی") }
+                     } else Text("برای این لباس عکسی انتخاب نشده است.", style = MaterialTheme.typography.bodySmall)
                     JalaliDatePickerField(value = editFirstFittingDate, onValueChange = { editFirstFittingDate = it }, label = "موعد پرو اول این لباس (اختیاری)")
                     JalaliDatePickerField(value = editSecondFittingDate, onValueChange = { editSecondFittingDate = it }, label = "موعد پرو دوم این لباس (اختیاری)")
                     JalaliDatePickerField(value = editThirdFittingDate, onValueChange = { editThirdFittingDate = it }, label = "موعد پرو سوم این لباس (اختیاری)")
@@ -3033,7 +3079,7 @@ private fun GarmentWorkflowScreen(
                 }
             },
             confirmButton = { TextButton(enabled = editGarmentName.isNotBlank() && MoneyInput.parseNonNegative(editGarmentWage) != null && (editFirstFittingDate.isBlank() || JalaliDate.normalize(editFirstFittingDate) != null) && (editSecondFittingDate.isBlank() || JalaliDate.normalize(editSecondFittingDate) != null) && (editThirdFittingDate.isBlank() || JalaliDate.normalize(editThirdFittingDate) != null), onClick = {
-                onUpdateGarment(target.copy(garmentName = editGarmentName.trim(), fabric = editFabric.trim(), details = editDetails.trim(), wageToman = MoneyInput.parseNonNegative(editGarmentWage)!!, firstFittingDateJalali = if (editFirstFittingDate.isBlank()) "" else JalaliDate.normalize(editFirstFittingDate).orEmpty(), secondFittingDateJalali = if (editSecondFittingDate.isBlank()) "" else JalaliDate.normalize(editSecondFittingDate).orEmpty(), thirdFittingDateJalali = if (editThirdFittingDate.isBlank()) "" else JalaliDate.normalize(editThirdFittingDate).orEmpty()))
+                onUpdateGarment(target.copy(garmentName = editGarmentName.trim(), fabric = editFabric.trim(), details = editDetails.trim(), wageToman = MoneyInput.parseNonNegative(editGarmentWage)!!, firstFittingDateJalali = if (editFirstFittingDate.isBlank()) "" else JalaliDate.normalize(editFirstFittingDate).orEmpty(), secondFittingDateJalali = if (editSecondFittingDate.isBlank()) "" else JalaliDate.normalize(editSecondFittingDate).orEmpty(), thirdFittingDateJalali = if (editThirdFittingDate.isBlank()) "" else JalaliDate.normalize(editThirdFittingDate).orEmpty(), photoUri = editGarmentPhoto))
                 editGarmentTarget = null
             }) { Text("ذخیره تغییرات") } },
             dismissButton = { TextButton(onClick = { editGarmentTarget = null }) { Text("انصراف") } }
