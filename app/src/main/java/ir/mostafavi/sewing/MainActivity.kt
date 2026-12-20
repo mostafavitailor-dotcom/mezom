@@ -2725,13 +2725,13 @@ private fun GarmentWorkflowScreen(
         if (saved) correctionBeforePhoto = pendingBeforeCameraUri?.toString()
     }
     val afterCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        if (saved) correctionAfterPhoto = pendingAfterCameraUri?.toString()
+    }
     val editGarmentPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }; editGarmentPhoto = uri.toString() }
     }
     val editGarmentPhotoCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         if (saved) editGarmentPhoto = pendingEditGarmentPhotoUri?.toString()
-    }
-        if (saved) correctionAfterPhoto = pendingAfterCameraUri?.toString()
     }
     var correctionDeleteTarget by remember { mutableStateOf<GarmentCorrection?>(null) }
 
