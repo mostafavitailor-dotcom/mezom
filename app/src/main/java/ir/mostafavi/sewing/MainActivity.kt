@@ -56,6 +56,15 @@ private fun createPhotoCaptureUri(context: Context, prefix: String): Uri {
 
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations) return
+        val currentDb = runCatching { AppDatabase.get(this) }.getOrNull() ?: return
+        lifecycleScope.launch {
+            runCatching { BackupManager.exportAutomatic(this@MainActivity, currentDb) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -3276,7 +3285,26 @@ private fun BackupScreen(
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
-    var message by remember { mutableStateOf("برای نگهداری اطلاعات، مرتباً فایل پشتیبان بگیرید.") }
+    var autoBackupFolder by remember { mutableStateOf(BackupManager.getAutoBackupFolder(context)) }
+    var message by remember { mutableStateOf("برای پشتیبان‌گیری خودکار، یک پوشه انتخاب کن.") }
+
+    val folderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                BackupManager.setAutoBackupFolder(context, uri)
+                autoBackupFolder = uri
+                message = "پوشه ذخیره پشتیبان خودکار انتخاب شد."
+            } catch (e: Exception) {
+                message = "ذخیره دسترسی پوشه ناموفق بود: ${e.localizedMessage ?: "خطای نامشخص"}"
+            }
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -3298,8 +3326,6 @@ private fun BackupScreen(
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        // Selecting a file only stages the operation. Replacing live customer and
-        // accounting data requires a second, explicit confirmation in the UI.
         if (uri != null) pendingRestoreUri = uri
     }
 
@@ -3325,8 +3351,6 @@ private fun BackupScreen(
                             onRestored(restored)
                             message = "بازیابی انجام شد. اطلاعات برنامه با محتوای فایل پشتیبان جایگزین شد."
                         } catch (e: Exception) {
-                            // Restore may have closed and reopened Room while rolling back.
-                            // Refresh the activity's database reference even when restore fails.
                             runCatching { onRestored(AppDatabase.get(context)) }
                             message = "بازیابی انجام نشد: ${e.localizedMessage ?: "خطای نامشخص"}"
                         } finally { busy = false }
@@ -3340,16 +3364,35 @@ private fun BackupScreen(
     }
 
     Column(
-        modifier.fillMaxSize().padding(16.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("پشتیبان‌گیری و بازیابی", style = MaterialTheme.typography.titleLarge)
-        Text("فایل پشتیبان شامل اطلاعات مشتریان، سفارش‌ها، پرداخت‌ها، اندازه‌ها و عکس‌های قبل و بعد اصلاح لباس است.")
+        Text("فایل پشتیبان شامل اطلاعات مشتریان، سفارش‌ها، پرداخت‌ها، اندازه‌ها و عکس‌های ثبت‌شده است.")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("پشتیبان‌گیری خودکار هنگام خروج", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (autoBackupFolder != null)
+                        "پوشه ذخیره‌سازی انتخاب شده است. با خارج شدن از برنامه یا رفتن آن به پس‌زمینه، یک فایل پشتیبان جدید در همین پوشه ساخته می‌شود."
+                    else
+                        "هنوز پوشه‌ای انتخاب نشده است. یک بار پوشه دلخواهت را انتخاب کن تا پشتیبان‌گیری خودکار فعال شود."
+                )
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = { folderPicker.launch(autoBackupFolder) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (autoBackupFolder == null) "انتخاب پوشه پشتیبان" else "تغییر پوشه پشتیبان") }
+                if (autoBackupFolder != null) {
+                    Text("نام فایل‌ها با تاریخ و ساعت ساخته می‌شود و فایل‌های قبلی پاک یا جایگزین نمی‌شوند.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         Button(
             enabled = !busy,
             onClick = { exportLauncher.launch("MostafaviSewing_Backup.zip") },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("تهیه فایل پشتیبان") }
+        ) { Text("تهیه فایل پشتیبان دستی") }
         OutlinedButton(
             enabled = !busy,
             onClick = { restoreLauncher.launch(arrayOf("*/*")) },
@@ -3358,8 +3401,7 @@ private fun BackupScreen(
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(message, style = MaterialTheme.typography.bodyMedium)
         Text(
-            "هشدار: بازیابی، اطلاعات فعلی برنامه را با اطلاعات فایل پشتیبان جایگزین می‌کند. " +
-                "قبل از بازیابی، از اطلاعات فعلی نیز یک فایل پشتیبان جداگانه بگیرید.",
+            "توجه: پشتیبان‌گیری خودکار هنگام رفتن برنامه به پس‌زمینه انجام می‌شود؛ اگر سیستم گوشی برنامه را ناگهانی متوقف کند یا گوشی خاموش شود، اجرای آن تضمین‌شده نیست. برای اطمینان، گاهی پشتیبان دستی هم بگیر.",
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall
         )
@@ -3369,7 +3411,6 @@ private fun BackupScreen(
         )
     }
 }
-
 
 @Composable
 private fun ExpenseScreen(
