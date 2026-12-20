@@ -3743,6 +3743,8 @@ private fun FinancialPeriodReport(
                 Text("هزینه‌های ثبت‌شده به تفکیک دسته", style = MaterialTheme.typography.titleSmall)
                 if (categoryTotals.isEmpty()) Text("هزینه‌ای در این بازه ثبت نشده است.")
                 categoryTotals.forEach { (category, amount) -> ReportLine(category, amount) }
+                ReportLine("هزینه‌های ثابت", periodExpenses.filter { ExpenseCalculator.normalizeType(it.expenseType) == ExpenseCalculator.FIXED }.sumOf { it.amountToman })
+                ReportLine("هزینه‌های متغیر", periodExpenses.filter { ExpenseCalculator.normalizeType(it.expenseType) != ExpenseCalculator.FIXED }.sumOf { it.amountToman })
                 ReportLine("جمع هزینه‌های جاری", normalExpenses, emphasize = true)
                 Text("حقوق پرداختی به تفکیک کارکنان", style = MaterialTheme.typography.titleSmall)
                 if (payroll.isEmpty()) Text("پرداخت حقوقی در این بازه ثبت نشده است.")
