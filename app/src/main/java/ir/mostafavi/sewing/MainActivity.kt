@@ -282,6 +282,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             payments = payments,
+                            repairPayments = repairPayments,
+                            expenses = expenses,
+                            repairExpenses = repairExpenses,
+                            staffPayments = staffPayments,
                             onUpdatePayment = { payment -> lifecycleScope.launch {
                                 db.withTransaction {
                                     val old = db.paymentDao().getById(payment.id)
@@ -2145,6 +2149,10 @@ private fun PaymentScreen(
     modifier: Modifier = Modifier,
     onAddPayment: (Long, Long, String, String) -> Unit,
     payments: List<Payment>,
+    repairPayments: List<RepairPayment>,
+    expenses: List<Expense>,
+    repairExpenses: List<RepairExpense>,
+    staffPayments: List<StaffPayment>,
     onUpdatePayment: (Payment) -> Unit,
     onDeletePayment: (Payment) -> Unit
 ) {
@@ -2169,6 +2177,97 @@ private fun PaymentScreen(
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ثبت و پیگیری پرداخت", style = MaterialTheme.typography.titleLarge)
+
+        val today = JalaliDate.today()
+        val dailySewingIncome = payments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }.sumOf { it.amountToman }
+        val dailyRepairIncome = repairPayments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }.sumOf { it.amountToman }
+        val dailyGeneralExpenses = expenses.filter { JalaliDate.normalize(it.expenseDateJalali) == today }.sumOf { it.amountToman }
+        val dailyRepairExpenses = repairExpenses.filter { JalaliDate.normalize(it.expenseDateJalali) == today }.sumOf { it.amountToman }
+        val dailyPayroll = staffPayments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }.sumOf { it.amountToman }
+        val dailyIncome = dailySewingIncome + dailyRepairIncome
+        val dailyCosts = dailyGeneralExpenses + dailyRepairExpenses + dailyPayroll
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("خلاصه مالی امروز • $today", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text("دریافت‌های امروز", style = MaterialTheme.typography.bodySmall)
+                        Text("%,d تومان".format(dailyIncome), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("هزینه‌های امروز", style = MaterialTheme.typography.bodySmall)
+                        Text("%,d تومان".format(dailyCosts), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    }
+                }
+                HorizontalDivider()
+                Text("دوخت: % ,d تومان".replace("% ,d", "%,d").format(dailySewingIncome))
+                Text("تعمیرات: % ,d تومان".replace("% ,d", "%,d").format(dailyRepairIncome))
+                Text("هزینه‌های مزون: % ,d تومان".replace("% ,d", "%,d").format(dailyGeneralExpenses))
+                Text("هزینه تعمیرات: % ,d تومان".replace("% ,d", "%,d").format(dailyRepairExpenses))
+                Text("حقوق پرداختی: % ,d تومان".replace("% ,d", "%,d").format(dailyPayroll))
+                Text("خالص امروز: % ,d تومان".replace("% ,d", "%,d").format(dailyIncome - dailyCosts), style = MaterialTheme.typography.titleSmall)
+            }
+        }
+
+        var financialSearch by remember { mutableStateOf("") }
+        var financialFilter by remember { mutableStateOf("همه") }
+        OutlinedTextField(
+            value = financialSearch,
+            onValueChange = { financialSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("جست‌وجوی دریافت‌ها و هزینه‌ها") },
+            placeholder = { Text("نام مشتری، شماره، تاریخ، مبلغ، شرح یا دسته هزینه") },
+            singleLine = true,
+            trailingIcon = {
+                if (financialSearch.isNotBlank()) TextButton(onClick = { financialSearch = "" }) { Text("پاک") }
+            }
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("همه", "دریافت", "هزینه").forEach { kind ->
+                FilterChip(selected = financialFilter == kind, onClick = { financialFilter = kind }, label = { Text(kind) })
+            }
+        }
+        if (financialSearch.isNotBlank()) {
+            val query = financialSearch.trim()
+            val digits = query.filter(Char::isDigit)
+            val rows = buildList<Triple<String, String, Long>> {
+                payments.forEach { payment ->
+                    val order = orders.firstOrNull { it.id == payment.orderId }
+                    val customer = customers.firstOrNull { it.id == order?.customerId }
+                    val info = "دریافت دوخت • ${customer?.fullName.orEmpty()} • ${customer?.phone.orEmpty()} • ${order?.title.orEmpty()} • ${payment.paymentDateJalali} • ${payment.note}"
+                    if (info.contains(query, true) || (digits.isNotBlank() && payment.amountToman.toString().contains(digits))) add(Triple("دریافت", info, payment.amountToman))
+                }
+                repairPayments.forEach { payment ->
+                    val repair = orders.firstOrNull { false }
+                    val info = "دریافت تعمیرات • سفارش تعمیر #${payment.repairOrderId} • ${payment.paymentDateJalali} • ${payment.note}"
+                    if (info.contains(query, true) || (digits.isNotBlank() && payment.amountToman.toString().contains(digits))) add(Triple("دریافت", info, payment.amountToman))
+                }
+                expenses.forEach { expense ->
+                    val info = "هزینه • ${expense.title} • ${expense.category} • ${expense.expenseDateJalali} • ${expense.note}"
+                    if (info.contains(query, true) || (digits.isNotBlank() && expense.amountToman.toString().contains(digits))) add(Triple("هزینه", info, expense.amountToman))
+                }
+                repairExpenses.forEach { expense ->
+                    val info = "هزینه تعمیرات • ${expense.title} • تعمیر #${expense.repairOrderId} • ${expense.expenseDateJalali} • ${expense.note}"
+                    if (info.contains(query, true) || (digits.isNotBlank() && expense.amountToman.toString().contains(digits))) add(Triple("هزینه", info, expense.amountToman))
+                }
+                staffPayments.forEach { payment ->
+                    val info = "حقوق • کارمند #${payment.staffId} • ${payment.paymentDateJalali} • ${payment.periodMonth} • ${payment.note}"
+                    if (info.contains(query, true) || (digits.isNotBlank() && payment.amountToman.toString().contains(digits))) add(Triple("هزینه", info, payment.amountToman))
+                }
+            }.filter { financialFilter == "همه" || it.first == financialFilter }.take(100)
+            Text("نتایج جست‌وجو: ${rows.size}", style = MaterialTheme.typography.titleSmall)
+            if (rows.isEmpty()) Text("موردی با این عبارت پیدا نشد.")
+            rows.forEach { (kind, info, amountValue) ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(info, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text("%,d تومان".format(amountValue), color = if (kind == "دریافت") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+
         OutlinedTextField(
             value = orderSearch,
             onValueChange = { orderSearch = it },
