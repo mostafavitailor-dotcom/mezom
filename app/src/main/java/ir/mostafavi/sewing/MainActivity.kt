@@ -449,6 +449,8 @@ class MainActivity : ComponentActivity() {
                             paymentHistory = paymentHistory,
                             repairPaymentHistory = repairPaymentHistory,
                             stageChecks = garmentStageChecks,
+                            staffMembers = staffMembers,
+                            staffPayments = staffPayments,
                             modifier = Modifier.padding(padding)
                         )
                         5 -> FittingDeliveryReminderScreen(
