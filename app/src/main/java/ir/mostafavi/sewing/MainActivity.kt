@@ -2214,6 +2214,80 @@ private fun PaymentScreen(
             }
         }
 
+        val dailyPaymentRows = payments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }
+        val dailyRepairPaymentRows = repairPayments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }
+        val dailyExpenseRows = expenses.filter { JalaliDate.normalize(it.expenseDateJalali) == today }
+        val dailyRepairExpenseRows = repairExpenses.filter { JalaliDate.normalize(it.expenseDateJalali) == today }
+        val dailyPayrollRows = staffPayments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }
+        val dailyTransactionCount = dailyPaymentRows.size + dailyRepairPaymentRows.size +
+            dailyExpenseRows.size + dailyRepairExpenseRows.size + dailyPayrollRows.size
+        Text("تراکنش‌های ثبت‌شده امروز", style = MaterialTheme.typography.titleMedium)
+        if (dailyTransactionCount == 0) {
+            Text("امروز هنوز دریافت یا هزینه‌ای ثبت نشده است.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            dailyPaymentRows.forEach { payment ->
+                val order = orders.firstOrNull { it.id == payment.orderId }
+                val customer = customers.firstOrNull { it.id == order?.customerId }
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("دریافت بابت دوخت • ${customer?.fullName ?: "مشتری"}")
+                            Text("${order?.title.orEmpty()} • ${payment.note}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("%,d تومان".format(payment.amountToman), color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            dailyRepairPaymentRows.forEach { payment ->
+                val repair = repairs.firstOrNull { it.id == payment.repairOrderId }
+                val customer = customers.firstOrNull { it.id == repair?.customerId }
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("دریافت بابت تعمیرات • ${customer?.fullName ?: "مشتری"}")
+                            Text("${repair?.garmentName.orEmpty()} • ${payment.note}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("%,d تومان".format(payment.amountToman), color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            dailyExpenseRows.forEach { expense ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("هزینه • ${expense.title}")
+                            Text("${expense.category} • ${expense.note}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("%,d تومان".format(expense.amountToman), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            dailyRepairExpenseRows.forEach { expense ->
+                val repair = repairs.firstOrNull { it.id == expense.repairOrderId }
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("هزینه تعمیرات • ${expense.title}")
+                            Text(repair?.garmentName.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("%,d تومان".format(expense.amountToman), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            dailyPayrollRows.forEach { payment ->
+                val staffName = staffMembers.firstOrNull { it.id == payment.staffId }?.fullName ?: "کارمند"
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("حقوق پرداختی • $staffName")
+                            Text("${payment.periodMonth} • ${payment.note}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("%,d تومان".format(payment.amountToman), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+
         var financialSearch by remember { mutableStateOf("") }
         var financialFilter by remember { mutableStateOf("همه") }
         OutlinedTextField(
