@@ -1258,9 +1258,10 @@ private fun buildCustomerReportHtml(
     val body = StringBuilder()
     body.append("<h1>پرونده مشتری</h1><h2>${htmlEscape(customer.fullName)}</h2>")
     body.append("<p>شماره تماس: ${htmlEscape(customer.phone.ifBlank { "ثبت نشده" })}</p>")
+    body.append("<p>دفتر اندازه‌گیری: ${htmlEscape(customer.notebookName.ifBlank { "ثبت نشده" })} | صفحه: ${htmlEscape(customer.notebookPage.ifBlank { "ثبت نشده" })}</p>")
     body.append("<h2>اندازه‌های فعلی مشتری</h2>")
     if (measurements.isEmpty()) body.append("<p>اندازه‌ای ثبت نشده است.</p>")
-    measurements.forEach { m -> body.append("<p>• ${htmlEscape(m.garmentType)} — ${htmlEscape(m.measurementName)}: ${htmlEscape(m.measurementValue)} ${htmlEscape(m.unit)} ${htmlEscape(m.note)}</p>") }
+    measurements.forEach { m -> body.append("<p>• ${htmlEscape(m.garmentType)} — ${htmlEscape(m.measurementName)}: ${htmlEscape(m.measurementValue)} ${htmlEscape(m.unit)} | دفتر: ${htmlEscape(m.notebookName)} | صفحه: ${htmlEscape(m.notebookPage)} ${htmlEscape(m.note)}</p>") }
     body.append("<h2>سوابق سفارش‌ها</h2>")
     if (orders.isEmpty()) body.append("<p>سفارشی ثبت نشده است.</p>")
     orders.forEach { order ->
