@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
                     when (tab) {
                         11 -> MainMenuDashboard(onSelect = { tab = it })
                         0 -> CustomerScreen(customers, orders, customerMeasurements, measurementTemplates, garments, garmentCorrections, orderMeasurementSnapshots, Modifier.padding(padding),
-                            onSave = { n, p -> lifecycleScope.launch { db.customerDao().insert(Customer(fullName = n, phone = p)) } },
+                            onSave = { n, p, book, page -> lifecycleScope.launch { db.customerDao().insert(Customer(fullName = n, phone = p, notebookName = book, notebookPage = page)) } },
                             onUpdate = { customer -> lifecycleScope.launch { db.customerDao().update(customer) } },
                             onAddMeasurement = { measurement -> lifecycleScope.launch {
                                 if (measurement.garmentType.isNotBlank() && measurement.measurementName.isNotBlank()) {
@@ -733,7 +733,7 @@ private fun CustomerScreen(
     corrections: List<GarmentCorrection>,
     orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
     modifier: Modifier = Modifier,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, String, String) -> Unit,
     onUpdate: (Customer) -> Unit,
     onAddMeasurement: (CustomerMeasurement) -> Unit,
     onUpdateMeasurement: (CustomerMeasurement) -> Unit,
@@ -742,27 +742,37 @@ private fun CustomerScreen(
 ) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var notebookName by remember { mutableStateOf("") }
+    var notebookPage by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Customer?>(null) }
     var editName by remember { mutableStateOf("") }
     var editPhone by remember { mutableStateOf("") }
+    var editNotebookName by remember { mutableStateOf("") }
+    var editNotebookPage by remember { mutableStateOf("") }
     var expandedCustomer by remember { mutableStateOf<Long?>(null) }
     var fullScreenCustomer by remember { mutableStateOf<Customer?>(null) }
     var fullScreenName by remember { mutableStateOf("") }
     var fullScreenPhone by remember { mutableStateOf("") }
     var fullScreenNotes by remember { mutableStateOf("") }
+    var fullScreenNotebookName by remember { mutableStateOf("") }
+    var fullScreenNotebookPage by remember { mutableStateOf("") }
     var contactMessage by remember { mutableStateOf("") }
     var measurementType by remember { mutableStateOf("") }
     var measurementName by remember { mutableStateOf("") }
     var measurementValue by remember { mutableStateOf("") }
     var measurementUnit by remember { mutableStateOf("سانتی‌متر") }
     var measurementNote by remember { mutableStateOf("") }
+    var measurementNotebookName by remember { mutableStateOf("") }
+    var measurementNotebookPage by remember { mutableStateOf("") }
     var editingMeasurement by remember { mutableStateOf<CustomerMeasurement?>(null) }
     var editMeasurementName by remember { mutableStateOf("") }
     var editMeasurementValue by remember { mutableStateOf("") }
     var editMeasurementType by remember { mutableStateOf("") }
     var editMeasurementUnit by remember { mutableStateOf("") }
     var editMeasurementNote by remember { mutableStateOf("") }
+    var editMeasurementNotebookName by remember { mutableStateOf("") }
+    var editMeasurementNotebookPage by remember { mutableStateOf("") }
     val context = LocalContext.current
     val contactPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -879,6 +889,8 @@ private fun CustomerScreen(
         }
         OutlinedTextField(name, { name = it }, label = { Text("نام و نام خانوادگی") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(phone, { phone = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), label = { Text("شماره تماس") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(notebookName, { notebookName = it }, label = { Text("نام دفتر اندازه‌گیری") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(notebookPage, { notebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه دفتر") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         OutlinedButton(
             onClick = {
                 if (context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -891,7 +903,7 @@ private fun CustomerScreen(
         ) { Text("انتخاب / همگام‌سازی از مخاطبین گوشی") }
         if (contactMessage.isNotBlank()) Text(contactMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         Button(onClick = {
-            if (name.isNotBlank()) { onSave(name.trim(), phone.trim()); name = ""; phone = "" }
+            if (name.isNotBlank()) { onSave(name.trim(), phone.trim(), notebookName.trim(), notebookPage.trim()); name = ""; phone = ""; notebookName = ""; notebookPage = "" }
         }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره مشتری") }
         OutlinedTextField(search, { search = it }, label = { Text("جست‌وجوی نام یا شماره") }, modifier = Modifier.fillMaxWidth())
         Text("تعداد مشتریان: ${customers.size}")
@@ -905,12 +917,15 @@ private fun CustomerScreen(
                                 fullScreenName = c.fullName
                                 fullScreenPhone = c.phone
                                 fullScreenNotes = c.notes
+                                fullScreenNotebookName = c.notebookName
+                                fullScreenNotebookPage = c.notebookPage
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(c.fullName, style = MaterialTheme.typography.titleMedium)
                         }
                         if (c.phone.isNotBlank()) Text(c.phone)
+                        if (c.notebookName.isNotBlank() || c.notebookPage.isNotBlank()) Text("دفتر اندازه‌گیری: ${c.notebookName.ifBlank { "ثبت نشده" }} | صفحه: ${c.notebookPage.ifBlank { "ثبت نشده" }}", style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = { dialCustomer(c.phone) }, enabled = c.phone.isNotBlank()) { Text("تماس") }
                             TextButton(onClick = { messageCustomer(c.phone) }, enabled = c.phone.isNotBlank()) { Text("پیامک") }
@@ -920,7 +935,7 @@ private fun CustomerScreen(
                             TextButton(onClick = { expandedCustomer = if (expandedCustomer == c.id) null else c.id }) {
                                 Text(if (expandedCustomer == c.id) "بستن سوابق" else "مشاهده پرونده و سوابق")
                             }
-                            TextButton(onClick = { editing = c; editName = c.fullName; editPhone = c.phone }) { Text("ویرایش") }
+                            TextButton(onClick = { editing = c; editName = c.fullName; editPhone = c.phone; editNotebookName = c.notebookName; editNotebookPage = c.notebookPage }) { Text("ویرایش") }
                         }
                         if (expandedCustomer == c.id) {
                             HorizontalDivider()
@@ -989,10 +1004,12 @@ private fun CustomerScreen(
                                 OutlinedTextField(measurementUnit, { measurementUnit = it }, label = { Text("واحد") }, modifier = Modifier.weight(1f), singleLine = true)
                             }
                             OutlinedTextField(measurementNote, { measurementNote = it }, label = { Text("توضیح (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(measurementNotebookName, { measurementNotebookName = it }, label = { Text("دفتر اندازه‌گیری") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(measurementNotebookPage, { measurementNotebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             Button(onClick = {
                                 if (measurementName.isNotBlank() && measurementValue.isNotBlank()) {
-                                    onAddMeasurement(CustomerMeasurement(customerId = c.id, garmentType = measurementType.trim(), measurementName = measurementName.trim(), measurementValue = measurementValue.trim(), unit = measurementUnit.trim().ifBlank { "" }, note = measurementNote.trim()))
-                                    measurementType = ""; measurementName = ""; measurementValue = ""; measurementUnit = "سانتی‌متر"; measurementNote = ""
+                                    onAddMeasurement(CustomerMeasurement(customerId = c.id, garmentType = measurementType.trim(), measurementName = measurementName.trim(), measurementValue = measurementValue.trim(), unit = measurementUnit.trim().ifBlank { "" }, note = measurementNote.trim(), notebookName = measurementNotebookName.trim(), notebookPage = measurementNotebookPage.trim()))
+                                    measurementType = ""; measurementName = ""; measurementValue = ""; measurementUnit = "سانتی‌متر"; measurementNote = ""; measurementNotebookName = ""; measurementNotebookPage = ""
                                 }
                             }, enabled = measurementName.isNotBlank() && measurementValue.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ثبت اندازه اختصاصی") }
                             val customerMeasurements = measurements.filter { it.customerId == c.id }
@@ -1001,10 +1018,11 @@ private fun CustomerScreen(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Column(Modifier.weight(1f)) {
                                         Text("${m.measurementName}: ${m.measurementValue} ${m.unit}")
+                                        if (m.notebookName.isNotBlank() || m.notebookPage.isNotBlank()) Text("محل ثبت: دفتر ${m.notebookName.ifBlank { "—" }}، صفحه ${m.notebookPage.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
                                         if (m.garmentType.isNotBlank()) Text("نوع لباس: ${m.garmentType}", style = MaterialTheme.typography.bodySmall)
                                         if (m.note.isNotBlank()) Text(m.note, style = MaterialTheme.typography.bodySmall)
                                     }
-                                    TextButton(onClick = { editingMeasurement = m; editMeasurementName = m.measurementName; editMeasurementValue = m.measurementValue; editMeasurementType = m.garmentType; editMeasurementUnit = m.unit; editMeasurementNote = m.note }) { Text("ویرایش") }
+                                    TextButton(onClick = { editingMeasurement = m; editMeasurementName = m.measurementName; editMeasurementValue = m.measurementValue; editMeasurementType = m.garmentType; editMeasurementUnit = m.unit; editMeasurementNote = m.note; editMeasurementNotebookName = m.notebookName; editMeasurementNotebookPage = m.notebookPage }) { Text("ویرایش") }
                                     TextButton(onClick = { onDeleteMeasurement(m) }) { Text("حذف") }
                                 }
                                 HorizontalDivider()
@@ -1091,6 +1109,8 @@ private fun CustomerScreen(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
+                    OutlinedTextField(value = fullScreenNotebookName, onValueChange = { fullScreenNotebookName = it }, label = { Text("دفتر اندازه‌گیری") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = fullScreenNotebookPage, onValueChange = { fullScreenNotebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه دفتر") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(
                         value = fullScreenNotes,
                         onValueChange = { fullScreenNotes = it },
@@ -1104,12 +1124,16 @@ private fun CustomerScreen(
                                 onUpdate(customer.copy(
                                     fullName = fullScreenName.trim(),
                                     phone = fullScreenPhone.trim(),
-                                    notes = fullScreenNotes.trim()
+                                    notes = fullScreenNotes.trim(),
+                                    notebookName = fullScreenNotebookName.trim(),
+                                    notebookPage = fullScreenNotebookPage.trim()
                                 ))
                                 fullScreenCustomer = customer.copy(
                                     fullName = fullScreenName.trim(),
                                     phone = fullScreenPhone.trim(),
-                                    notes = fullScreenNotes.trim()
+                                    notes = fullScreenNotes.trim(),
+                                    notebookName = fullScreenNotebookName.trim(),
+                                    notebookPage = fullScreenNotebookPage.trim()
                                 )
                             }
                         },
@@ -1136,6 +1160,7 @@ private fun CustomerScreen(
                                         if (measurement.garmentType.isNotBlank()) {
                                             Text("نوع لباس: ${measurement.garmentType}", style = MaterialTheme.typography.bodySmall)
                                         }
+                                        if (measurement.notebookName.isNotBlank() || measurement.notebookPage.isNotBlank()) Text("محل ثبت: دفتر ${measurement.notebookName.ifBlank { "—" }}، صفحه ${measurement.notebookPage.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
                                         if (measurement.note.isNotBlank()) {
                                             Text(measurement.note, style = MaterialTheme.typography.bodySmall)
                                         }
@@ -1147,6 +1172,8 @@ private fun CustomerScreen(
                                         editMeasurementType = measurement.garmentType
                                         editMeasurementUnit = measurement.unit
                                         editMeasurementNote = measurement.note
+                                        editMeasurementNotebookName = measurement.notebookName
+                                        editMeasurementNotebookPage = measurement.notebookPage
                                         fullScreenCustomer = null
                                     }) { Text("ویرایش") }
                                 }
@@ -1178,11 +1205,13 @@ private fun CustomerScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(editName, { editName = it }, label = { Text("نام و نام خانوادگی") })
                     OutlinedTextField(editPhone, { editPhone = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), label = { Text("شماره تماس") })
+                    OutlinedTextField(editNotebookName, { editNotebookName = it }, label = { Text("دفتر اندازه‌گیری") })
+                    OutlinedTextField(editNotebookPage, { editNotebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه") })
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (editName.isNotBlank()) onUpdate(customer.copy(fullName = editName.trim(), phone = editPhone.trim()))
+                    if (editName.isNotBlank()) onUpdate(customer.copy(fullName = editName.trim(), phone = editPhone.trim(), notebookName = editNotebookName.trim(), notebookPage = editNotebookPage.trim()))
                     editing = null
                 }) { Text("ذخیره تغییرات") }
             },
@@ -1200,10 +1229,12 @@ private fun CustomerScreen(
                     OutlinedTextField(editMeasurementValue, { editMeasurementValue = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مقدار") })
                     OutlinedTextField(editMeasurementUnit, { editMeasurementUnit = it }, label = { Text("واحد") })
                     OutlinedTextField(editMeasurementNote, { editMeasurementNote = it }, label = { Text("توضیح") })
+                    OutlinedTextField(editMeasurementNotebookName, { editMeasurementNotebookName = it }, label = { Text("دفتر اندازه‌گیری") })
+                    OutlinedTextField(editMeasurementNotebookPage, { editMeasurementNotebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه") })
                 }
             },
             confirmButton = { TextButton(enabled = editMeasurementName.isNotBlank() && editMeasurementValue.isNotBlank(), onClick = {
-                onUpdateMeasurement(target.copy(garmentType = editMeasurementType.trim(), measurementName = editMeasurementName.trim(), measurementValue = editMeasurementValue.trim(), unit = editMeasurementUnit.trim(), note = editMeasurementNote.trim()))
+                onUpdateMeasurement(target.copy(garmentType = editMeasurementType.trim(), measurementName = editMeasurementName.trim(), measurementValue = editMeasurementValue.trim(), unit = editMeasurementUnit.trim(), note = editMeasurementNote.trim(), notebookName = editMeasurementNotebookName.trim(), notebookPage = editMeasurementNotebookPage.trim()))
                 editingMeasurement = null
             }) { Text("ذخیره") } },
             dismissButton = { TextButton(onClick = { editingMeasurement = null }) { Text("انصراف") } }
@@ -1288,6 +1319,8 @@ private fun MeasurementScreen(
     var newValue by remember { mutableStateOf("") }
     var newUnit by remember { mutableStateOf("سانتی‌متر") }
     var newNote by remember { mutableStateOf("") }
+    var newNotebookName by remember { mutableStateOf("") }
+    var newNotebookPage by remember { mutableStateOf("") }
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
     val customerMeasurements = measurements.filter { it.customerId == selectedCustomerId }
     val matchingTemplates = templates.filter { it.garmentType.equals(garmentType.trim(), ignoreCase = true) }
@@ -1370,6 +1403,8 @@ private fun MeasurementScreen(
                                     measurementValue = value.trim(),
                                     unit = template.unit,
                                     note = previous?.note.orEmpty(),
+                                    notebookName = previous?.notebookName ?: selectedCustomer?.notebookName.orEmpty(),
+                                    notebookPage = previous?.notebookPage ?: selectedCustomer?.notebookPage.orEmpty(),
                                     createdAt = previous?.createdAt ?: System.currentTimeMillis()
                                 )
                                 if (previous == null) onAddMeasurement(item) else onUpdateMeasurement(item)
@@ -1385,6 +1420,8 @@ private fun MeasurementScreen(
                 OutlinedTextField(newUnit, { newUnit = it }, label = { Text("واحد") }, modifier = Modifier.weight(1f), singleLine = true)
             }
             OutlinedTextField(newNote, { newNote = it }, label = { Text("توضیحات (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(newNotebookName, { newNotebookName = it }, label = { Text("دفتر اندازه‌گیری") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(newNotebookPage, { newNotebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه دفتر") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(onClick = {
                 val customerId = selectedCustomerId ?: return@Button
                 if (garmentType.isNotBlank() && newName.isNotBlank() && newValue.isNotBlank()) {
@@ -1394,9 +1431,11 @@ private fun MeasurementScreen(
                         measurementName = newName.trim(),
                         measurementValue = newValue.trim(),
                         unit = newUnit.ifBlank { "سانتی‌متر" },
-                        note = newNote.trim()
+                        note = newNote.trim(),
+                        notebookName = newNotebookName.trim().ifBlank { selectedCustomer?.notebookName.orEmpty() },
+                        notebookPage = newNotebookPage.trim().ifBlank { selectedCustomer?.notebookPage.orEmpty() }
                     ))
-                    newName = ""; newValue = ""; newNote = ""
+                    newName = ""; newValue = ""; newNote = ""; newNotebookName = ""; newNotebookPage = ""
                 }
             }, enabled = selectedCustomerId != null && garmentType.isNotBlank() && newName.isNotBlank() && newValue.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                 Text("ثبت اندازه و افزودن این فیلد به الگوی مشترک")
@@ -1409,6 +1448,7 @@ private fun MeasurementScreen(
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("${item.garmentType.ifBlank { "عمومی" }} — ${item.measurementName}: ${item.measurementValue} ${item.unit}")
                         Text("تاریخ ثبت: ${JalaliDate.dateOf(item.createdAt)}", style = MaterialTheme.typography.bodySmall)
+                        if (item.notebookName.isNotBlank() || item.notebookPage.isNotBlank()) Text("محل ثبت: دفتر ${item.notebookName.ifBlank { "—" }}، صفحه ${item.notebookPage.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
                         if (item.note.isNotBlank()) Text(item.note, style = MaterialTheme.typography.bodySmall)
                         Text("برای ویرایش مقدار، نوع لباس را بالا انتخاب کن؛ فیلد مربوطه را تغییر بده و ذخیره را بزن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
