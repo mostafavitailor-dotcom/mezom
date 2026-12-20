@@ -299,8 +299,6 @@ class MainActivity : ComponentActivity() {
                             garments = garments,
                             corrections = garmentCorrections,
                             stageChecks = garmentStageChecks,
-                            staffMembers = staffMembers,
-                            staffPayments = staffPayments,
                             modifier = Modifier.padding(padding),
                             onAdd = { orderId, name, fabric, details, wage ->
                                 lifecycleScope.launch {
