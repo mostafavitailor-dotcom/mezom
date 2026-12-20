@@ -17,7 +17,9 @@ object CsvReport {
         corrections: List<GarmentCorrection> = emptyList(),
         paymentHistory: List<PaymentHistory> = emptyList(),
         repairPaymentHistory: List<RepairPaymentHistory> = emptyList(),
-        stageChecks: List<GarmentStageCheck> = emptyList()
+        stageChecks: List<GarmentStageCheck> = emptyList(),
+        staffMembers: List<StaffMember> = emptyList(),
+        staffPayments: List<StaffPayment> = emptyList()
     ): String = buildString {
         // UTF-8 BOM improves Persian text detection in desktop spreadsheet apps.
         append('\uFEFF')
@@ -83,6 +85,15 @@ object CsvReport {
         repairExpenses.forEach { expense ->
             appendLine(row("هزینه تعمیر", expense.id, expense.repairOrderId, expense.title, expense.expenseDateJalali,
                 expense.amountToman, "هزینه مستقیم", expense.note))
+        }
+        staffMembers.forEach { member ->
+            appendLine(row("نیروی مزون", member.id, "", member.fullName, JalaliDate.dateOf(member.createdAt), "",
+                if (member.isActive) "شاغل" else "غیرفعال", listOf(member.jobTitle, member.phone, member.note).filter { it.isNotBlank() }.joinToString(" | ")))
+        }
+        staffPayments.forEach { payment ->
+            val memberName = staffMembers.firstOrNull { it.id == payment.staffId }?.fullName.orEmpty()
+            appendLine(row("پرداخت حقوق", payment.id, payment.staffId, memberName, payment.paymentDateJalali,
+                payment.amountToman, payment.periodMonth, payment.note))
         }
     }
 
