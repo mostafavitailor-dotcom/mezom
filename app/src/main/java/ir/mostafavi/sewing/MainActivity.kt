@@ -3466,6 +3466,101 @@ private fun jalaliDaysUntil(date: String): Int? {
 }
 
 @Composable
+@Composable
+private fun ProductionSearchReport(
+    customers: List<Customer>,
+    orders: List<SewingOrder>,
+    garments: List<Garment>
+) {
+    var searchText by remember { mutableStateOf("") }
+    var fromDate by remember { mutableStateOf("") }
+    var toDate by remember { mutableStateOf("") }
+    val normalizedFrom = JalaliDate.normalize(fromDate).orEmpty()
+    val normalizedTo = JalaliDate.normalize(toDate).orEmpty()
+    val filtered = garments.filter { garment ->
+        val order = orders.firstOrNull { it.id == garment.orderId } ?: return@filter false
+        val customer = customers.firstOrNull { it.id == order.customerId }
+        val orderDate = JalaliDate.dateOf(order.createdAt)
+        val dateMatches = (normalizedFrom.isBlank() || orderDate >= normalizedFrom) &&
+            (normalizedTo.isBlank() || orderDate <= normalizedTo)
+        val searchable = listOf(
+            garment.garmentName, garment.fabric, garment.details, garment.stage,
+            order.title, order.description, customer?.fullName.orEmpty(), customer?.phone.orEmpty(),
+            garment.patternId?.toString().orEmpty()
+        ).joinToString(" ").lowercase()
+        dateMatches && (searchText.isBlank() || searchable.contains(searchText.trim().lowercase()))
+    }
+    val countsByGarment = filtered.groupingBy { it.garmentName.ifBlank { "بدون نام" } }
+        .eachCount().toList().sortedByDescending { it.second }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("جست‌وجو و آمار تولید لباس", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "بازه زمانی بر اساس تاریخ ثبت سفارش محاسبه می‌شود. جست‌وجو در نام لباس، پارچه، توضیحات و مدل ثبت‌شده، عنوان سفارش و مشخصات مشتری انجام می‌شود.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            OutlinedTextField(
+                value = searchText, onValueChange = { searchText = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("جست‌وجوی هر مشخصه یا نام مشتری") },
+                placeholder = { Text("مثلاً شلوار، کت یقه انگلیسی، مانتو کرب...") },
+                singleLine = true
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = fromDate, onValueChange = { fromDate = it },
+                    modifier = Modifier.weight(1f), label = { Text("از تاریخ شمسی") },
+                    placeholder = { Text("۱۴۰۵/۰۱/۰۱") }, singleLine = true
+                )
+                OutlinedTextField(
+                    value = toDate, onValueChange = { toDate = it },
+                    modifier = Modifier.weight(1f), label = { Text("تا تاریخ شمسی") },
+                    placeholder = { Text("۱۴۰۵/۱۲/۲۹") }, singleLine = true
+                )
+            }
+            if ((fromDate.isNotBlank() && normalizedFrom.isBlank()) ||
+                (toDate.isNotBlank() && normalizedTo.isBlank())) {
+                Text("تاریخ را به شکل سال/ماه/روز وارد کن؛ مثلاً ۱۴۰۵/۰۲/۱۵.", color = MaterialTheme.colorScheme.error)
+            }
+            if (normalizedFrom.isNotBlank() && normalizedTo.isNotBlank() && normalizedFrom > normalizedTo) {
+                Text("تاریخ شروع نباید بعد از تاریخ پایان باشد.", color = MaterialTheme.colorScheme.error)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReportMetric("تعداد لباس", filtered.size.toString(), Modifier.weight(1f))
+                    ReportMetric("تعداد نوع لباس", countsByGarment.size.toString(), Modifier.weight(1f))
+                }
+                if (countsByGarment.isEmpty()) {
+                    Text("لباسی با این مشخصات در این بازه پیدا نشد.")
+                } else {
+                    Text("تعداد به تفکیک نام لباس", style = MaterialTheme.typography.titleSmall)
+                    countsByGarment.forEach { (name, count) -> ReportLine(name, count.toLong()) }
+                    HorizontalDivider()
+                    Text("جزئیات لباس‌های پیدا شده", style = MaterialTheme.typography.titleSmall)
+                    filtered.take(100).forEach { garment ->
+                        val order = orders.firstOrNull { it.id == garment.orderId }
+                        val customer = customers.firstOrNull { it.id == order?.customerId }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(garment.garmentName, fontWeight = FontWeight.SemiBold)
+                                Text("مشتری: ${customer?.fullName ?: "نامشخص"}")
+                                Text("تاریخ ثبت: ${order?.let { JalaliDate.dateOf(it.createdAt) }.orEmpty()}")
+                                if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}")
+                                if (garment.details.isNotBlank()) Text("مشخصات و مدل: ${garment.details}")
+                                if (order?.title?.isNotBlank() == true) Text("عنوان سفارش: ${order.title}")
+                            }
+                        }
+                    }
+                    if (filtered.size > 100) Text("۱۰۰ مورد اول نمایش داده شده؛ شمارش بالا شامل همه موارد است.")
+                }
+            }
+            TextButton(onClick = { searchText = ""; fromDate = ""; toDate = "" }) {
+                Text("پاک کردن فیلترها")
+            }
+        }
+    }
+}
+
 private fun ReportsScreen(
     customers: List<Customer>,
     orders: List<SewingOrder>,
@@ -3574,6 +3669,7 @@ private fun ReportsScreen(
     ) {
         Text("گزارش مدیریتی مزون", style = MaterialTheme.typography.titleLarge)
         Text("تاریخ امروز: $today", style = MaterialTheme.typography.bodySmall)
+        ProductionSearchReport(customers = customers, orders = orders, garments = garments)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportMetric("مشتریان", customers.size.toString(), Modifier.weight(1f))
             ReportMetric("سفارش‌ها", orders.size.toString(), Modifier.weight(1f))
