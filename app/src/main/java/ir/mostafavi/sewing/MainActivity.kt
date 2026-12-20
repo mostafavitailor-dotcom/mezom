@@ -85,6 +85,8 @@ class MainActivity : ComponentActivity() {
                 var garmentStageChecks by remember { mutableStateOf(emptyList<GarmentStageCheck>()) }
                 var patternCovers by remember { mutableStateOf(emptyList<PatternCover>()) }
                 var sewingPatterns by remember { mutableStateOf(emptyList<SewingPattern>()) }
+                var staffMembers by remember { mutableStateOf(emptyList<StaffMember>()) }
+                var staffPayments by remember { mutableStateOf(emptyList<StaffPayment>()) }
                 LaunchedEffect(db) { db.customerDao().observeAll().collect { customers = it } }
                 LaunchedEffect(db) { db.orderDao().observeAll().collect { orders = it } }
                 LaunchedEffect(db) { db.garmentDao().observeAll().collect { garments = it } }
@@ -104,6 +106,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(db) { db.garmentStageCheckDao().observeAll().collect { garmentStageChecks = it } }
                 LaunchedEffect(db) { db.patternCoverDao().observeAll().collect { patternCovers = it } }
                 LaunchedEffect(db) { db.sewingPatternDao().observeAll().collect { sewingPatterns = it } }
+                LaunchedEffect(db) { db.staffMemberDao().observeAll().collect { staffMembers = it } }
+                LaunchedEffect(db) { db.staffPaymentDao().observeAll().collect { staffPayments = it } }
                 LaunchedEffect(orders, garments) {
                     DeliveryReminderScheduler.scheduleAll(this@MainActivity, orders, garments)
                 }
@@ -295,6 +299,8 @@ class MainActivity : ComponentActivity() {
                             garments = garments,
                             corrections = garmentCorrections,
                             stageChecks = garmentStageChecks,
+                            staffMembers = staffMembers,
+                            staffPayments = staffPayments,
                             modifier = Modifier.padding(padding),
                             onAdd = { orderId, name, fabric, details, wage ->
                                 lifecycleScope.launch {
@@ -529,6 +535,21 @@ class MainActivity : ComponentActivity() {
                             onDelete = { expense -> lifecycleScope.launch { db.expenseDao().deleteById(expense.id) } }
                         )
                         12 -> PatternArchiveScreen(db = db, modifier = Modifier.padding(padding))
+                        13 -> StaffScreen(
+                            staffMembers = staffMembers,
+                            staffPayments = staffPayments,
+                            modifier = Modifier.padding(padding),
+                            onAddMember = { member -> lifecycleScope.launch { db.staffMemberDao().insert(member) } },
+                            onUpdateMember = { member -> lifecycleScope.launch { db.staffMemberDao().update(member) } },
+                            onDeleteMember = { member -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    staffPayments.filter { it.staffId == member.id }.forEach { db.staffPaymentDao().deleteById(it.id) }
+                                    db.staffMemberDao().deleteById(member.id)
+                                }
+                            } },
+                            onAddPayment = { payment -> lifecycleScope.launch { db.staffPaymentDao().insert(payment) } },
+                            onDeletePayment = { payment -> lifecycleScope.launch { db.staffPaymentDao().deleteById(payment.id) } }
+                        )
                         else -> BackupScreen(
                             db = db,
                             modifier = Modifier.padding(padding),
@@ -555,7 +576,8 @@ private fun MainMenuDashboard(onSelect: (Int) -> Unit) {
         Triple("تعمیرات", "🪡", 8),
         Triple("تقویم", "🗓️", 9),
         Triple("اندازه‌گیری مشتری", "📏", 10),
-        Triple("آرشیو الگوها", "📐", 12)
+        Triple("آرشیو الگوها", "📐", 12),
+        Triple("کارکنان و حقوق", "👩‍💼", 13)
     )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -3566,6 +3588,175 @@ private fun ProductionSearchReport(
 }
 
 @Composable
+private fun StaffScreen(
+    staffMembers: List<StaffMember>,
+    staffPayments: List<StaffPayment>,
+    modifier: Modifier = Modifier,
+    onAddMember: (StaffMember) -> Unit,
+    onUpdateMember: (StaffMember) -> Unit,
+    onDeleteMember: (StaffMember) -> Unit,
+    onAddPayment: (StaffPayment) -> Unit,
+    onDeletePayment: (StaffPayment) -> Unit
+) {
+    var fullName by remember { mutableStateOf("") }
+    var jobTitle by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var memberNote by remember { mutableStateOf("") }
+    var selectedStaffId by remember { mutableStateOf<Long?>(null) }
+    var amountText by remember { mutableStateOf("") }
+    var paymentDate by remember { mutableStateOf(JalaliDate.today()) }
+    var periodMonth by remember { mutableStateOf(JalaliDate.today().take(7)) }
+    var paymentNote by remember { mutableStateOf("") }
+    var editTarget by remember { mutableStateOf<StaffMember?>(null) }
+    var deleteTarget by remember { mutableStateOf<StaffMember?>(null) }
+
+    val selectedStaff = staffMembers.firstOrNull { it.id == selectedStaffId }
+    val totalPayroll = staffPayments.sumOf { it.amountToman }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("مدیریت کارکنان مزون", style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric("افراد شاغل", staffMembers.count { it.isActive }.toString(), Modifier.weight(1f))
+            ReportMetric("کل پرداخت ثبت‌شده", "%,d".format(totalPayroll), Modifier.weight(1f))
+        }
+        Text("ثبت نیروی جدید", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(fullName, { fullName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("نام و نام خانوادگی") }, singleLine = true)
+        OutlinedTextField(jobTitle, { jobTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("سمت یا تخصص؛ مثلاً خیاط، برشکار، اتوکش") }, singleLine = true)
+        OutlinedTextField(phone, { phone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("شماره تماس (اختیاری)") }, singleLine = true)
+        OutlinedTextField(memberNote, { memberNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات (اختیاری)") })
+        Button(onClick = {
+            onAddMember(StaffMember(fullName = fullName.trim(), jobTitle = jobTitle.trim(), phone = phone.trim(), note = memberNote.trim()))
+            fullName = ""; jobTitle = ""; phone = ""; memberNote = ""
+        }, enabled = fullName.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ثبت نیروی مزون") }
+        HorizontalDivider()
+        Text("ثبت پرداخت حقوق یا دستمزد", style = MaterialTheme.typography.titleMedium)
+        if (staffMembers.isEmpty()) Text("ابتدا نیروی مزون را ثبت کن.")
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            staffMembers.filter { it.isActive }.forEach { member ->
+                FilterChip(selected = selectedStaffId == member.id, onClick = { selectedStaffId = member.id }, label = { Text(member.fullName) })
+            }
+        }
+        if (selectedStaff != null) {
+            Text("پرداخت برای: ${selectedStaff.fullName}", style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(amountText, { amountText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ پرداختی به تومان") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+            JalaliDatePickerField(value = paymentDate, onValueChange = { paymentDate = it }, label = "تاریخ پرداخت")
+            OutlinedTextField(periodMonth, { periodMonth = it }, modifier = Modifier.fillMaxWidth(), label = { Text("بابت ماه (مثلاً ۱۴۰۵/۰۹)") }, singleLine = true)
+            OutlinedTextField(paymentNote, { paymentNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات؛ مثلاً حقوق کامل یا مساعده") })
+            Button(onClick = {
+                val amount = MoneyInput.parseNonNegative(amountText) ?: return@Button
+                onAddPayment(StaffPayment(staffId = selectedStaff.id, amountToman = amount, paymentDateJalali = JalaliDate.normalize(paymentDate)!!, periodMonth = periodMonth.trim(), note = paymentNote.trim()))
+                amountText = ""; paymentNote = ""; paymentDate = JalaliDate.today()
+            }, enabled = (MoneyInput.parseNonNegative(amountText) ?: 0L) > 0L && JalaliDate.normalize(paymentDate) != null, modifier = Modifier.fillMaxWidth()) { Text("ثبت پرداخت حقوق") }
+        }
+        HorizontalDivider()
+        Text("فهرست کارکنان و سوابق حقوق", style = MaterialTheme.typography.titleMedium)
+        if (staffMembers.isEmpty()) Text("هنوز نیرویی ثبت نشده است.")
+        staffMembers.forEach { member ->
+            val rows = staffPayments.filter { it.staffId == member.id }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(member.fullName, style = MaterialTheme.typography.titleMedium)
+                    Text(listOf(member.jobTitle, member.phone).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "سمت ثبت نشده" })
+                    Text(if (member.isActive) "وضعیت: شاغل" else "وضعیت: غیرفعال")
+                    ReportLine("مجموع پرداخت ثبت‌شده", rows.sumOf { it.amountToman })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { selectedStaffId = member.id }) { Text("ثبت حقوق") }
+                        TextButton(onClick = { onUpdateMember(member.copy(isActive = !member.isActive)) }) { Text(if (member.isActive) "غیرفعال‌کردن" else "فعال‌کردن") }
+                        TextButton(onClick = { editTarget = member }) { Text("ویرایش") }
+                        TextButton(onClick = { deleteTarget = member }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                    }
+                    rows.forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${row.paymentDateJalali} • ${row.periodMonth.ifBlank { "ماه نامشخص" }}")
+                                Text("%,d تومان".format(row.amountToman))
+                                if (row.note.isNotBlank()) Text(row.note, style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { onDeletePayment(row) }) { Text("حذف پرداخت") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    editTarget?.let { target ->
+        var editName by remember(target.id) { mutableStateOf(target.fullName) }
+        var editJob by remember(target.id) { mutableStateOf(target.jobTitle) }
+        var editPhone by remember(target.id) { mutableStateOf(target.phone) }
+        var editNote by remember(target.id) { mutableStateOf(target.note) }
+        AlertDialog(onDismissRequest = { editTarget = null }, title = { Text("ویرایش مشخصات نیرو") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(editName, { editName = it }, label = { Text("نام") })
+                OutlinedTextField(editJob, { editJob = it }, label = { Text("سمت") })
+                OutlinedTextField(editPhone, { editPhone = it }, label = { Text("شماره تماس") })
+                OutlinedTextField(editNote, { editNote = it }, label = { Text("توضیحات") })
+            }
+        }, confirmButton = {
+            TextButton(enabled = editName.isNotBlank(), onClick = { onUpdateMember(target.copy(fullName = editName.trim(), jobTitle = editJob.trim(), phone = editPhone.trim(), note = editNote.trim())); editTarget = null }) { Text("ذخیره") }
+        }, dismissButton = { TextButton(onClick = { editTarget = null }) { Text("انصراف") } })
+    }
+    deleteTarget?.let { target ->
+        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("حذف نیروی مزون") }, text = { Text("با حذف این فرد، سوابق پرداخت حقوق او نیز حذف می‌شود. ادامه می‌دهی؟") }, confirmButton = {
+            TextButton(onClick = { onDeleteMember(target); if (selectedStaffId == target.id) selectedStaffId = null; deleteTarget = null }) { Text("حذف") }
+        }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("انصراف") } })
+    }
+}
+
+@Composable
+private fun FinancialPeriodReport(
+    payments: List<Payment>,
+    repairPayments: List<RepairPayment>,
+    expenses: List<Expense>,
+    staffPayments: List<StaffPayment>,
+    staffMembers: List<StaffMember>
+) {
+    var fromDate by remember { mutableStateOf(JalaliDate.today().take(7) + "/01") }
+    var toDate by remember { mutableStateOf(JalaliDate.today()) }
+    val from = JalaliDate.normalize(fromDate).orEmpty()
+    val to = JalaliDate.normalize(toDate).orEmpty()
+    val validRange = from.isNotBlank() && to.isNotBlank() && from <= to
+    val inRange: (String) -> Boolean = { raw -> JalaliDate.normalize(raw)?.let { validRange && it >= from && it <= to } == true }
+    val sewingIncome = payments.filter { inRange(it.paymentDateJalali) }.sumOf { it.amountToman }
+    val repairIncome = repairPayments.filter { inRange(it.paymentDateJalali) }.sumOf { it.amountToman }
+    val periodExpenses = expenses.filter { inRange(it.expenseDateJalali) }
+    val normalExpenses = periodExpenses.sumOf { it.amountToman }
+    val payroll = staffPayments.filter { inRange(it.paymentDateJalali) }
+    val payrollTotal = payroll.sumOf { it.amountToman }
+    val totalIncome = sewingIncome + repairIncome
+    val categoryTotals = periodExpenses.groupBy { it.category.ifBlank { "سایر" } }.mapValues { (_, rows) -> rows.sumOf { it.amountToman } }.toList().sortedByDescending { it.second }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("گزارش مالی بازه دلخواه", style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(fromDate, { fromDate = it }, modifier = Modifier.weight(1f), label = { Text("از تاریخ") }, singleLine = true)
+                OutlinedTextField(toDate, { toDate = it }, modifier = Modifier.weight(1f), label = { Text("تا تاریخ") }, singleLine = true)
+            }
+            Text("تاریخ‌ها شمسی و با قالب سال/ماه/روز باشند.", style = MaterialTheme.typography.bodySmall)
+            if (!validRange) {
+                Text("بازه تاریخ معتبر نیست؛ تاریخ شروع و پایان را بررسی کن.", color = MaterialTheme.colorScheme.error)
+            } else {
+                ReportLine("دریافتی سفارش‌های دوخت", sewingIncome)
+                ReportLine("دریافتی تعمیرات", repairIncome)
+                ReportLine("مجموع درآمد نقدی", totalIncome, emphasize = true)
+                HorizontalDivider()
+                Text("هزینه‌های ثبت‌شده به تفکیک دسته", style = MaterialTheme.typography.titleSmall)
+                if (categoryTotals.isEmpty()) Text("هزینه‌ای در این بازه ثبت نشده است.")
+                categoryTotals.forEach { (category, amount) -> ReportLine(category, amount) }
+                ReportLine("جمع هزینه‌های جاری", normalExpenses, emphasize = true)
+                Text("حقوق پرداختی به تفکیک کارکنان", style = MaterialTheme.typography.titleSmall)
+                if (payroll.isEmpty()) Text("پرداخت حقوقی در این بازه ثبت نشده است.")
+                staffMembers.forEach { member ->
+                    val amount = payroll.filter { it.staffId == member.id }.sumOf { it.amountToman }
+                    if (amount > 0L) ReportLine(member.fullName, amount)
+                }
+                ReportLine("جمع حقوق پرداختی", payrollTotal, emphasize = true)
+                ReportLine("کل هزینه‌ها با احتساب حقوق", normalExpenses + payrollTotal, emphasize = true)
+                ReportLine("خالص درآمد پس از هزینه و حقوق", totalIncome - normalExpenses - payrollTotal, emphasize = true)
+            }
+        }
+    }
+}
+
+@Composable
 private fun ReportsScreen(
     customers: List<Customer>,
     orders: List<SewingOrder>,
@@ -3583,6 +3774,8 @@ private fun ReportsScreen(
     paymentHistory: List<PaymentHistory>,
     repairPaymentHistory: List<RepairPaymentHistory>,
     stageChecks: List<GarmentStageCheck>,
+    staffMembers: List<StaffMember>,
+    staffPayments: List<StaffPayment>,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -3676,6 +3869,7 @@ private fun ReportsScreen(
         Text("گزارش مدیریتی مزون", style = MaterialTheme.typography.titleLarge)
         Text("تاریخ امروز: $today", style = MaterialTheme.typography.bodySmall)
         ProductionSearchReport(customers = customers, orders = orders, garments = garments, sewingPatterns = sewingPatterns)
+        FinancialPeriodReport(payments = payments, repairPayments = repairPayments, expenses = expenses, staffPayments = staffPayments, staffMembers = staffMembers)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportMetric("مشتریان", customers.size.toString(), Modifier.weight(1f))
             ReportMetric("سفارش‌ها", orders.size.toString(), Modifier.weight(1f))
