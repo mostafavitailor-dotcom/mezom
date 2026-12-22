@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Customer::class, SewingOrder::class, Garment::class, Payment::class, Expense::class, GarmentStageHistory::class, OrderChangeHistory::class, PaymentHistory::class, RepairOrder::class, RepairPayment::class, RepairPaymentHistory::class, RepairExpense::class, CustomerMeasurement::class, OrderMeasurementSnapshot::class, GarmentCorrection::class, MeasurementTemplate::class, GarmentStageCheck::class, PatternCover::class, SewingPattern::class, PatternUse::class, StaffMember::class, StaffPayment::class, RateSheet::class, SewingRate::class],
-    version = 27,
+    entities = [Customer::class, SewingOrder::class, Garment::class, Payment::class, Expense::class, GarmentStageHistory::class, OrderChangeHistory::class, PaymentHistory::class, RepairOrder::class, RepairPayment::class, RepairPaymentHistory::class, RepairExpense::class, CustomerMeasurement::class, OrderMeasurementSnapshot::class, GarmentCorrection::class, MeasurementTemplate::class, GarmentStageCheck::class, PatternCover::class, SewingPattern::class, PatternUse::class, StaffMember::class, StaffPayment::class, RateSheet::class, SewingRate::class, CommissionSettings::class, StaffCommission::class],
+    version = 28,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -37,6 +37,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun staffPaymentDao(): StaffPaymentDao
     abstract fun rateSheetDao(): RateSheetDao
     abstract fun sewingRateDao(): SewingRateDao
+    abstract fun commissionSettingsDao(): CommissionSettingsDao
+    abstract fun staffCommissionDao(): StaffCommissionDao
 
 
     companion object {
@@ -360,6 +362,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_27_28 = object : Migration(27, 28) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS commission_settings (id INTEGER NOT NULL PRIMARY KEY, firstFittingPercent REAL NOT NULL DEFAULT 0, secondFittingPercent REAL NOT NULL DEFAULT 0, thirdFittingPercent REAL NOT NULL DEFAULT 0, completionPercent REAL NOT NULL DEFAULT 0, repairPercent REAL NOT NULL DEFAULT 0)")
+                database.execSQL("INSERT OR IGNORE INTO commission_settings (id, firstFittingPercent, secondFittingPercent, thirdFittingPercent, completionPercent, repairPercent) VALUES (1, 0, 0, 0, 0, 0)")
+                database.execSQL("CREATE TABLE IF NOT EXISTS staff_commissions (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, staffId INTEGER NOT NULL, garmentId INTEGER, repairOrderId INTEGER, eventKey TEXT NOT NULL, description TEXT NOT NULL, baseAmountToman INTEGER NOT NULL, percent REAL NOT NULL, amountToman INTEGER NOT NULL, createdAtMillis INTEGER NOT NULL)")
+                database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_staff_commissions_eventKey ON staff_commissions(eventKey)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_staff_commissions_staffId ON staff_commissions(staffId)")
+            }
+        }
+
         @Volatile private var INSTANCE: AppDatabase? = null
         fun get(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
@@ -368,7 +380,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "mostafavi_sewing.db"
                 )
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28)
                 // No destructive fallback: if a future schema migration is missing,
                 // fail visibly rather than silently deleting customer/order data.
                 .build().also { INSTANCE = it }
