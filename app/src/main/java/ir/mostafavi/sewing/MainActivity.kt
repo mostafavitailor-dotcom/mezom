@@ -624,6 +624,9 @@ private fun MainMenuDashboard(
     }
     val received = payments.sumOf { it.amountToman } + repairPayments.sumOf { it.amountToman }
     val paidOut = expenses.sumOf { it.amountToman } + staffPayments.sumOf { it.amountToman }
+    val garmentWages = garments.sumOf { it.wageToman }
+    val directGarmentCosts = garments.sumOf { it.suppliesCostToman + it.laborCostToman + it.otherCostToman }
+    val estimatedDirectProfit = garmentWages - directGarmentCosts
     val moneyFormat = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
 
     val items = listOf(
@@ -665,6 +668,10 @@ private fun MainMenuDashboard(
                 Text("مانده نقدی ثبت‌شده: ${moneyFormat.format(received - paidOut)} تومان",
                     color = if (received - paidOut >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.Bold)
+                Divider()
+                Text("سود تقریبی سفارش‌ها بر اساس هزینه مستقیم ثبت‌شده: ${moneyFormat.format(estimatedDirectProfit)} تومان", fontWeight = FontWeight.Bold, color = if (estimatedDirectProfit >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                Text("اجرت ثبت‌شده: ${moneyFormat.format(garmentWages)} تومان • خرج‌کار، دستمزد همکار و سایر هزینه مستقیم: ${moneyFormat.format(directGarmentCosts)} تومان")
+                Text("پارچه‌ای که مشتری تهیه می‌کند از هزینه مزون کم نمی‌شود. اجاره، آب‌وبرق و سایر هزینه‌های عمومی در این سود لحاظ نشده‌اند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("این ارقام بر اساس پرداخت‌ها و هزینه‌های ثبت‌شده‌اند؛ معادل سود حسابداری قطعی نیستند.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
