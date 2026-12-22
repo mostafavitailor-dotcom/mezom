@@ -42,6 +42,9 @@ data class Garment(
     @ColumnInfo(defaultValue = "''") val firstFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val secondFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val thirdFittingDateJalali: String = "",
+    @ColumnInfo(defaultValue = "0") val suppliesCostToman: Long = 0,
+    @ColumnInfo(defaultValue = "0") val laborCostToman: Long = 0,
+    @ColumnInfo(defaultValue = "0") val otherCostToman: Long = 0,
     val photoUri: String? = null,
     val patternId: Long? = null
 )
@@ -175,6 +178,9 @@ data class GarmentDraft(
     val fabric: String = "",
     val details: String = "",
     val wageToman: String = "",
+    val suppliesCostToman: String = "",
+    val laborCostToman: String = "",
+    val otherCostToman: String = "",
     val photoUri: String? = null,
     val patternId: Long? = null,
     val garmentId: Long? = null
