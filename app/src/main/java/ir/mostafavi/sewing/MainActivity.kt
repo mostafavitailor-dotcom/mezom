@@ -1003,39 +1003,24 @@ private fun CustomerScreen(
                             Text("هر عنوان اندازه‌ای که لازم داری اضافه کن؛ می‌توانی آن را به نوع لباس هم مرتبط کنی.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             OutlinedTextField(measurementType, { measurementType = it }, label = { Text("نوع لباس (مثلاً شلوار، مانتو، شومیز)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             val matchingTemplates = measurementTemplates.filter { it.garmentType.equals(measurementType.trim(), ignoreCase = true) }
+                            var templateValues by remember(c.id, measurementType) { mutableStateOf(emptyMap<Long, String>()) }
                             if (matchingTemplates.isNotEmpty()) {
                                 Text("اندازه‌های آماده ${measurementType.trim()} برای این مشتری:", style = MaterialTheme.typography.titleSmall)
                                 matchingTemplates.forEach { template ->
                                     val previous = measurements.firstOrNull {
                                         it.customerId == c.id && it.garmentType.equals(template.garmentType, ignoreCase = true) && it.measurementName.equals(template.measurementName, ignoreCase = true)
                                     }
-                                    var templateValue by remember(c.id, template.id, previous?.id, previous?.measurementValue) {
-                                        mutableStateOf(previous?.measurementValue.orEmpty())
-                                    }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        OutlinedTextField(keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), 
+                                    val templateValue = templateValues[template.id] ?: previous?.measurementValue.orEmpty()
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        OutlinedTextField(
                                             value = templateValue,
-                                            onValueChange = { templateValue = it },
+                                            onValueChange = { templateValues = templateValues + (template.id to it) },
                                             label = { Text(template.measurementName) },
                                             suffix = { Text(template.unit) },
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                         )
-                                        TextButton(
-                                            enabled = templateValue.isNotBlank(),
-                                            onClick = {
-                                                val updated = CustomerMeasurement(
-                                                    id = previous?.id ?: 0,
-                                                    customerId = c.id,
-                                                    garmentType = template.garmentType,
-                                                    measurementName = template.measurementName,
-                                                    measurementValue = templateValue.trim(),
-                                                    unit = template.unit,
-                                                    note = previous?.note.orEmpty()
-                                                )
-                                                if (previous == null) onAddMeasurement(updated) else onUpdateMeasurement(updated)
-                                            }
-                                        ) { Text(if (previous == null) "ثبت" else "بروزرسانی") }
                                     }
                                 }
                             }
@@ -1048,11 +1033,19 @@ private fun CustomerScreen(
                             OutlinedTextField(measurementNotebookName, { measurementNotebookName = it }, label = { Text("دفتر اندازه‌گیری") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             OutlinedTextField(measurementNotebookPage, { measurementNotebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             Button(onClick = {
-                                if (measurementName.isNotBlank()) {
-                                    onAddMeasurement(CustomerMeasurement(customerId = c.id, garmentType = measurementType.trim(), measurementName = measurementName.trim(), measurementValue = measurementValue.trim(), unit = measurementUnit.trim().ifBlank { "" }, note = measurementNote.trim(), notebookName = measurementNotebookName.trim(), notebookPage = measurementNotebookPage.trim()))
-                                    measurementType = ""; measurementName = ""; measurementValue = ""; measurementUnit = "سانتی‌متر"; measurementNote = ""; measurementNotebookName = ""; measurementNotebookPage = ""
+                                matchingTemplates.forEach { template ->
+                                    val previous = measurements.firstOrNull {
+                                        it.customerId == c.id && it.garmentType.equals(template.garmentType, ignoreCase = true) && it.measurementName.equals(template.measurementName, ignoreCase = true)
+                                    }
+                                    val value = templateValues[template.id] ?: previous?.measurementValue.orEmpty()
+                                    if (previous != null || value.isNotBlank()) {
+                                        val updated = CustomerMeasurement(id = previous?.id ?: 0, customerId = c.id, garmentType = template.garmentType, measurementName = template.measurementName, measurementValue = value.trim(), unit = template.unit, note = previous?.note.orEmpty(), notebookName = previous?.notebookName ?: measurementNotebookName.trim(), notebookPage = previous?.notebookPage ?: measurementNotebookPage.trim(), createdAt = previous?.createdAt ?: System.currentTimeMillis())
+                                        if (previous == null) onAddMeasurement(updated) else onUpdateMeasurement(updated)
+                                    }
                                 }
-                            }, enabled = measurementName.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ثبت اندازه اختصاصی") }
+                                if (measurementName.isNotBlank()) onAddMeasurement(CustomerMeasurement(customerId = c.id, garmentType = measurementType.trim(), measurementName = measurementName.trim(), measurementValue = measurementValue.trim(), unit = measurementUnit.trim(), note = measurementNote.trim(), notebookName = measurementNotebookName.trim(), notebookPage = measurementNotebookPage.trim()))
+                                measurementType = ""; measurementName = ""; measurementValue = ""; measurementUnit = "سانتی‌متر"; measurementNote = ""; measurementNotebookName = ""; measurementNotebookPage = ""; templateValues = emptyMap()
+                            }, enabled = matchingTemplates.isNotEmpty() || measurementName.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ذخیره همه اندازه‌ها و تغییرات") }
                             val customerMeasurements = measurements.filter { it.customerId == c.id }
                             if (customerMeasurements.isEmpty()) Text("هنوز اندازه اختصاصی ثبت نشده است.", style = MaterialTheme.typography.bodySmall)
                             customerMeasurements.forEach { m ->
@@ -1363,6 +1356,7 @@ private fun MeasurementScreen(
     var newNote by remember { mutableStateOf("") }
     var newNotebookName by remember { mutableStateOf("") }
     var newNotebookPage by remember { mutableStateOf("") }
+    var templateValues by remember(selectedCustomerId, garmentType) { mutableStateOf(emptyMap<Long, String>()) }
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
     val customerMeasurements = measurements.filter { it.customerId == selectedCustomerId }
     val matchingTemplates = templates.filter { it.garmentType.equals(garmentType.trim(), ignoreCase = true) }
@@ -1430,27 +1424,10 @@ private fun MeasurementScreen(
                     val previous = customerMeasurements.firstOrNull {
                         it.garmentType.equals(template.garmentType, true) && it.measurementName.equals(template.measurementName, true)
                     }
-                    var value by remember(selectedCustomerId, template.id, previous?.id, previous?.measurementValue) {
-                        mutableStateOf(previous?.measurementValue.orEmpty())
-                    }
+                    val value = templateValues[template.id] ?: previous?.measurementValue.orEmpty()
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            OutlinedTextField(value, { value = it }, label = { Text(template.measurementName) }, suffix = { Text(template.unit) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            TextButton(enabled = value.isNotBlank(), onClick = {
-                                val item = CustomerMeasurement(
-                                    id = previous?.id ?: 0,
-                                    customerId = selectedCustomerId ?: return@TextButton,
-                                    garmentType = template.garmentType,
-                                    measurementName = template.measurementName,
-                                    measurementValue = value.trim(),
-                                    unit = template.unit,
-                                    note = previous?.note.orEmpty(),
-                                    notebookName = previous?.notebookName ?: selectedCustomer?.notebookName.orEmpty(),
-                                    notebookPage = previous?.notebookPage ?: selectedCustomer?.notebookPage.orEmpty(),
-                                    createdAt = previous?.createdAt ?: System.currentTimeMillis()
-                                )
-                                if (previous == null) onAddMeasurement(item) else onUpdateMeasurement(item)
-                            }) { Text(if (previous == null) "ثبت اندازه" else "ذخیره تغییر") }
+                            OutlinedTextField(value, { templateValues = templateValues + (template.id to it) }, label = { Text(template.measurementName) }, suffix = { Text(template.unit) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         }
                     }
                 }
@@ -1466,21 +1443,18 @@ private fun MeasurementScreen(
             OutlinedTextField(newNotebookPage, { newNotebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه دفتر") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(onClick = {
                 val customerId = selectedCustomerId ?: return@Button
-                if (garmentType.isNotBlank() && newName.isNotBlank() && newValue.isNotBlank()) {
-                    onAddMeasurement(CustomerMeasurement(
-                        customerId = customerId,
-                        garmentType = garmentType.trim(),
-                        measurementName = newName.trim(),
-                        measurementValue = newValue.trim(),
-                        unit = newUnit.ifBlank { "سانتی‌متر" },
-                        note = newNote.trim(),
-                        notebookName = newNotebookName.trim().ifBlank { selectedCustomer?.notebookName.orEmpty() },
-                        notebookPage = newNotebookPage.trim().ifBlank { selectedCustomer?.notebookPage.orEmpty() }
-                    ))
-                    newName = ""; newValue = ""; newNote = ""; newNotebookName = ""; newNotebookPage = ""
+                matchingTemplates.forEach { template ->
+                    val previous = customerMeasurements.firstOrNull { it.garmentType.equals(template.garmentType, true) && it.measurementName.equals(template.measurementName, true) }
+                    val value = templateValues[template.id] ?: previous?.measurementValue.orEmpty()
+                    if (previous != null || value.isNotBlank()) {
+                        val item = CustomerMeasurement(id = previous?.id ?: 0, customerId = customerId, garmentType = template.garmentType, measurementName = template.measurementName, measurementValue = value.trim(), unit = template.unit, note = previous?.note.orEmpty(), notebookName = previous?.notebookName ?: selectedCustomer?.notebookName.orEmpty(), notebookPage = previous?.notebookPage ?: selectedCustomer?.notebookPage.orEmpty(), createdAt = previous?.createdAt ?: System.currentTimeMillis())
+                        if (previous == null) onAddMeasurement(item) else onUpdateMeasurement(item)
+                    }
                 }
-            }, enabled = selectedCustomerId != null && garmentType.isNotBlank() && newName.isNotBlank() && newValue.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                Text("ثبت اندازه و افزودن این فیلد به الگوی مشترک")
+                if (newName.isNotBlank()) onAddMeasurement(CustomerMeasurement(customerId = customerId, garmentType = garmentType.trim(), measurementName = newName.trim(), measurementValue = newValue.trim(), unit = newUnit.ifBlank { "سانتی‌متر" }, note = newNote.trim(), notebookName = newNotebookName.trim().ifBlank { selectedCustomer?.notebookName.orEmpty() }, notebookPage = newNotebookPage.trim().ifBlank { selectedCustomer?.notebookPage.orEmpty() }))
+                templateValues = emptyMap(); newName = ""; newValue = ""; newNote = ""; newNotebookName = ""; newNotebookPage = ""
+            }, enabled = selectedCustomerId != null && garmentType.isNotBlank() && (matchingTemplates.isNotEmpty() || newName.isNotBlank()), modifier = Modifier.fillMaxWidth()) {
+                Text("ذخیره همه اندازه‌ها و تغییرات")
             }
             HorizontalDivider()
             Text("سوابق اندازه‌گیری ${selectedCustomer?.fullName ?: "مشتری"}", style = MaterialTheme.typography.titleMedium)
