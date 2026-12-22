@@ -2275,7 +2275,7 @@ private fun OrderScreen(
                                     }
                                 } else {
                                     garmentDrafts = garmentDrafts.toMutableList().also { list ->
-                                        list[ratePickerIndex] = list[ratePickerIndex].copy(name = rate.model, wageToman = rate.basePriceToman.toString())
+                                        list[ratePickerIndex] = list[ratePickerIndex].copy(name = rate.model, wageToman = rate.basePriceToman.toString(), rateBaseWageToman = rate.basePriceToman.toString(), extraWageToman = "")
                                     }
                                 }
                                 ratePickerIndex = -1
