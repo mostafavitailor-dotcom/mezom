@@ -1955,6 +1955,30 @@ private fun OrderScreen(
                                 web.loadDataWithBaseURL(null, "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><style>body{font-family:sans-serif;direction:rtl;text-align:right;line-height:1.9;margin:24px}h1{text-align:center}p{border-bottom:1px dotted #aaa;padding:4px}</style><body>$receiptHtml</body></html>", "text/html", "UTF-8", null)
                             }) { Text("چاپ رسید") }
                             TextButton(onClick = {
+                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val balance = (order.wageToman - paid).coerceAtLeast(0)
+                                val invoiceHtml = buildString {
+                                    append("<h1>فاکتور اجرت دوخت</h1><h2>مزون مصطفوی</h2>")
+                                    append("<p><b>شماره فاکتور:</b> ${order.id}</p>")
+                                    append("<p><b>تاریخ:</b> ${htmlEscape(JalaliDate.today())}</p>")
+                                    append("<p><b>مشتری:</b> ${htmlEscape(customer)}</p>")
+                                    append("<h3>شرح خدمات</h3><table><tr><th>ردیف</th><th>شرح لباس</th><th>اجرت (تومان)</th></tr>")
+                                    orderItems.forEachIndexed { index, item -> append("<tr><td>${index + 1}</td><td>${htmlEscape(item.garmentName)}</td><td>${item.wageToman}</td></tr>") }
+                                    append("</table><h3>خلاصه مالی</h3><p>جمع اجرت: ${order.wageToman} تومان</p>")
+                                    append("<p>مبلغ پرداخت‌شده: $paid تومان</p><h2>مانده قابل پرداخت: $balance تومان</h2>")
+                                    append("<p>این فاکتور بابت خدمات و اجرت دوخت است؛ پارچه توسط مشتری تهیه شده است.</p><p>با سپاس — مزون مصطفوی</p>")
+                                }
+                                val web = WebView(context)
+                                web.settings.defaultTextEncodingName = "UTF-8"
+                                web.webViewClient = object : WebViewClient() {
+                                    override fun onPageFinished(view: WebView, url: String?) {
+                                        val pm = context.getSystemService(android.content.Context.PRINT_SERVICE) as PrintManager
+                                        pm.print("فاکتور سفارش ${order.id}", view.createPrintDocumentAdapter("Invoice-${order.id}"), PrintAttributes.Builder().build())
+                                    }
+                                }
+                                web.loadDataWithBaseURL(null, "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><style>body{font-family:sans-serif;direction:rtl;text-align:right;line-height:1.9;margin:28px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #777;padding:8px;text-align:right}</style><body>$invoiceHtml</body></html>", "text/html", "UTF-8", null)
+                            }) { Text("صدور فاکتور") }
+                            TextButton(onClick = {
                                 editTarget = order; editTitle = order.title; editDescription = order.description
                                 editDue = order.dueDateJalali
                                 editGarmentDrafts = garments.filter { it.orderId == order.id }.map { item -> GarmentDraft(name = item.garmentName, fabric = item.fabric, details = item.details, wageToman = item.wageToman.toString(), photoUri = item.photoUri, patternId = item.patternId, garmentId = item.id) }
