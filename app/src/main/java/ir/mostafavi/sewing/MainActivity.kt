@@ -1607,7 +1607,7 @@ private fun OrderScreen(
                 Text("وضعیت: $initialStage")
             }
             DropdownMenu(expanded = stageMenuExpanded, onDismissRequest = { stageMenuExpanded = false }) {
-                GarmentWorkflowStages.ALL.forEach { stage ->
+                GarmentWorkflowStages.ordered.forEach { stage ->
                     DropdownMenuItem(text = { Text(stage) }, onClick = { initialStage = stage; stageMenuExpanded = false })
                 }
             }
