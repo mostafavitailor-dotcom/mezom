@@ -443,6 +443,7 @@ class MainActivity : ComponentActivity() {
                             garments = garments,
                             corrections = garmentCorrections,
                             stageChecks = garmentStageChecks,
+                            staffMembers = staffMembers,
                             modifier = Modifier.padding(padding),
                             onAdd = { orderId, name, fabric, details, wage ->
                                 lifecycleScope.launch {
@@ -3186,6 +3187,7 @@ private fun GarmentWorkflowScreen(
     garments: List<Garment>,
     corrections: List<GarmentCorrection>,
     stageChecks: List<GarmentStageCheck>,
+    staffMembers: List<StaffMember>,
     modifier: Modifier = Modifier,
     onAdd: (Long, String, String, String, Long) -> Unit,
     onStageChange: (Garment, String) -> Unit,
@@ -3203,6 +3205,7 @@ private fun GarmentWorkflowScreen(
     var dateTo by remember { mutableStateOf("") }
     var selectedStage by remember { mutableStateOf<String?>(null) }
     var selectedGarmentId by remember { mutableStateOf<Long?>(null) }
+    var sewingAssignmentTarget by remember { mutableStateOf<Garment?>(null) }
     var stageMenus by remember { mutableStateOf(setOf<Long>()) }
     var deleteGarmentTarget by remember { mutableStateOf<Garment?>(null) }
     var editGarmentTarget by remember { mutableStateOf<Garment?>(null) }
@@ -3440,6 +3443,22 @@ private fun GarmentWorkflowScreen(
                             Text(milestone, modifier = Modifier.weight(1f))
                         }
                     }
+                    val cuttingCompleted = stageChecks.any { it.garmentId == garment.id && it.stage == "برش پارچه" && it.isCompleted }
+                    val assignedStaff = staffMembers.firstOrNull { it.id == garment.sewingAssignedStaffId }
+                    HorizontalDivider()
+                    Text("مسئول دوخت", style = MaterialTheme.typography.titleMedium)
+                    Text(when {
+                        garment.sewingAssignedToSelf -> "مسئول دوخت: خودم"
+                        assignedStaff != null -> "مسئول دوخت: ${assignedStaff.fullName}"
+                        else -> "هنوز مسئول دوخت مشخص نشده است."
+                    })
+                    if (cuttingCompleted) {
+                        OutlinedButton(onClick = { sewingAssignmentTarget = garment }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (garment.sewingAssignedToSelf || assignedStaff != null) "تغییر مسئول دوخت" else "تعیین مسئول دوخت")
+                        }
+                    } else {
+                        Text("پس از علامت‌زدن مرحله «برش پارچه»، مسئول دوخت این لباس را انتخاب کن.", style = MaterialTheme.typography.bodySmall)
+                    }
                     HorizontalDivider()
                     Text("توضیحات و اصلاحات (${garmentNotes.size})", style = MaterialTheme.typography.titleMedium)
                     garmentNotes.forEach { note ->
@@ -3567,6 +3586,30 @@ private fun GarmentWorkflowScreen(
     }
     correctionDeleteTarget?.let { target ->
         AlertDialog(onDismissRequest = { correctionDeleteTarget = null }, title = { Text("حذف اصلاح؟") }, text = { Text("«${target.title}» از سوابق اصلاحات این لباس حذف شود؟") }, confirmButton = { TextButton(onClick = { onDeleteCorrection(target); correctionDeleteTarget = null }) { Text("حذف") } }, dismissButton = { TextButton(onClick = { correctionDeleteTarget = null }) { Text("انصراف") } })
+    }
+
+    sewingAssignmentTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { sewingAssignmentTarget = null },
+            title = { Text("تعیین مسئول دوخت") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("لباس: \${target.garmentName}")
+                    TextButton(onClick = {
+                        onUpdateGarment(target.copy(sewingAssignedToSelf = true, sewingAssignedStaffId = null))
+                        sewingAssignmentTarget = null
+                    }, modifier = Modifier.fillMaxWidth()) { Text("خودم می‌دوزم") }
+                    staffMembers.filter { it.isActive }.forEach { member ->
+                        TextButton(onClick = {
+                            onUpdateGarment(target.copy(sewingAssignedToSelf = false, sewingAssignedStaffId = member.id))
+                            sewingAssignmentTarget = null
+                        }, modifier = Modifier.fillMaxWidth()) { Text(member.fullName) }
+                    }
+                    if (staffMembers.none { it.isActive }) Text("برای انتخاب چرخکار، ابتدا او را در بخش کارکنان ثبت کن.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { sewingAssignmentTarget = null }) { Text("بستن") } }
+        )
     }
 
     editGarmentTarget?.let { target ->
