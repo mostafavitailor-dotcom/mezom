@@ -11,8 +11,8 @@ android {
         applicationId = "ir.mostafavi.sewing"
         minSdk = 26
         targetSdk = 35
-        versionCode = 81
-        versionName = "0.81.0"
+        versionCode = 82
+        versionName = "0.82.0"
     }
     buildFeatures { compose = true }
 
