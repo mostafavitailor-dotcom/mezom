@@ -2109,10 +2109,10 @@ private fun OrderScreen(
                         val orderDirectCosts = allOrderGarments.sumOf { it.suppliesCostToman + it.laborCostToman + it.otherCostToman }
                         val orderCommissions = staffCommissions.filter { commission -> commission.garmentId != null && allOrderGarments.any { it.id == commission.garmentId } }.sumOf { it.amountToman }
                         val orderProfit = orderWages - orderDirectCosts - orderCommissions
-                        Text("اجرت کل سفارش: ${,d(orderWages)) تومان")
-                        Text("هزینه‌های مستقیم: ${,d(orderDirectCosts)) تومان")
-                        Text("درصد چرخکارها: ${,d(orderCommissions)) تومان")
-                        Text("سود تقریبی این سفارش: ${,d(orderProfit)) تومان", fontWeight = FontWeight.Bold, color = if (orderProfit >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                        Text("اجرت کل سفارش: ${"%,d".format(orderWages)} تومان")
+                        Text("هزینه‌های مستقیم: ${"%,d".format(orderDirectCosts)} تومان")
+                        Text("درصد چرخکارها: ${"%,d".format(orderCommissions)} تومان")
+                        Text("سود تقریبی این سفارش: ${"%,d".format(orderProfit)} تومان", fontWeight = FontWeight.Bold, color = if (orderProfit >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                         if (orderItems.isNotEmpty()) {
                             Text("تعداد لباس: ${orderItems.size}", style = MaterialTheme.typography.bodySmall)
                             orderItems.forEach { garment ->
