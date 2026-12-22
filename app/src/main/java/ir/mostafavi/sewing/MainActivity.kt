@@ -647,6 +647,7 @@ class MainActivity : ComponentActivity() {
                             customers = customers,
                             repairs = repairs,
                             staffMembers = staffMembers,
+                            staffCommissions = staffCommissions,
                             repairPayments = repairPayments,
                             repairPaymentHistory = repairPaymentHistory,
                             repairExpenses = repairExpenses,
@@ -2932,6 +2933,7 @@ private fun RepairScreen(
     customers: List<Customer>,
     repairs: List<RepairOrder>,
     staffMembers: List<StaffMember>,
+    staffCommissions: List<StaffCommission>,
     repairPayments: List<RepairPayment>,
     repairPaymentHistory: List<RepairPaymentHistory>,
     repairExpenses: List<RepairExpense>,
@@ -3056,7 +3058,8 @@ private fun RepairScreen(
                         Text("موعد: ${repair.dueDateJalali.ifBlank { "ثبت نشده" }} | اجرت: ${"%,d".format(repair.priceToman)} تومان")
                         Text("دریافتی: ${"%,d".format(paid)} تومان | مانده: ${"%,d".format(balance)} تومان" + if (credit > 0L) " | اضافه‌دریافتی: ${"%,d".format(credit)} تومان" else "")
                         val directCosts = repairExpenses.filter { it.repairOrderId == repair.id }.fold(0L) { total, e -> if (Long.MAX_VALUE - total < e.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + e.amountToman.coerceAtLeast(0L) }
-                        Text("هزینه مستقیم: ${"%,d".format(directCosts)} تومان | سود برآوردی: ${"%,d".format(repair.priceToman - directCosts)} تومان", style = MaterialTheme.typography.bodySmall)
+                        val workerCommission = staffCommissions.filter { it.repairOrderId == repair.id }.sumOf { it.amountToman }
+                        Text("هزینه مستقیم: ${"%,d".format(directCosts)} تومان • سهم چرخکار: ${"%,d".format(workerCommission)} تومان | سود برآوردی: ${"%,d".format(repair.priceToman - directCosts - workerCommission)} تومان", style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("وضعیت: ${repair.status}", modifier = Modifier.weight(1f))
                             TextButton(onClick = {
