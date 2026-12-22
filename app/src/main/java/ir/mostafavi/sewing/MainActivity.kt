@@ -4687,11 +4687,40 @@ private fun RateManagementScreen(
     var newVersion by remember { mutableStateOf(false) }
     var effectiveDate by remember { mutableStateOf("1405/09/01") }
     val money = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
+    val context = LocalContext.current
+    val shareRateSheet = {
+        val content = buildString {
+            appendLine("✂️ مزون مصطفوی")
+            appendLine("تعرفه اجرت دوخت")
+            appendLine("نسخه: ${activeSheet?.title ?: "نرخ‌نامه"}")
+            appendLine("شروع اعتبار: ${activeSheet?.effectiveFromJalali ?: "—"}")
+            appendLine("قیمت‌ها به تومان هستند و اجرت شروع دوخت را نشان می‌دهند.")
+            appendLine("پارچه توسط مشتری تهیه می‌شود.")
+            appendLine()
+            rates.groupBy { it.category }.forEach { (category, entries) ->
+                appendLine("【$category】")
+                entries.forEach { appendLine("• ${it.model}: از ${money.format(it.basePriceToman)} تومان") }
+                appendLine()
+            }
+            appendLine("قیمت نهایی پس از بررسی مدل، جنس پارچه، جزئیات دوخت و خرج‌کار تعیین می‌شود.")
+            appendLine("برای سفارش فوری ۲۰ تا ۵۰ درصد به اجرت اضافه می‌شود.")
+            appendLine("مزون مصطفوی")
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "نرخ‌نامه اجرت دوخت مزون مصطفوی")
+            putExtra(Intent.EXTRA_TEXT, content)
+        }
+        runCatching { context.startActivity(Intent.createChooser(intent, "ارسال نرخ‌نامه برای مشتری")) }
+    }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("مدیریت نرخ‌نامه مزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("نرخ‌نامه فعال: ${activeSheet?.title ?: "ثبت نشده"} • اعتبار از ${activeSheet?.effectiveFromJalali ?: "—"}")
         Text("قیمت‌ها اجرت شروع دوخت هستند؛ هزینه پارچه مشتری در این مبالغ کسر نمی‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = { effectiveDate = JalaliDate.today(); newVersion = true }, modifier = Modifier.fillMaxWidth()) { Text("ایجاد نسخه جدید از نرخ‌نامه فعلی") }
+        OutlinedButton(onClick = { shareRateSheet() }, modifier = Modifier.fillMaxWidth(), enabled = activeSheet != null && rates.isNotEmpty()) {
+            Text("ارسال نرخ‌نامه برای مشتری")
+        }
         Text("آرشیو نسخه‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         sheets.forEach { sheet ->
             Card(Modifier.fillMaxWidth()) {
