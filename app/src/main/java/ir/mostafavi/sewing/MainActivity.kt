@@ -4433,6 +4433,7 @@ private fun FinancialPeriodReport(
     payments: List<Payment>,
     repairPayments: List<RepairPayment>,
     expenses: List<Expense>,
+    repairExpenses: List<RepairExpense>,
     staffPayments: List<StaffPayment>,
     staffMembers: List<StaffMember>
 ) {
@@ -4446,10 +4447,13 @@ private fun FinancialPeriodReport(
     val repairIncome = repairPayments.filter { inRange(it.paymentDateJalali) }.sumOf { it.amountToman }
     val periodExpenses = expenses.filter { inRange(it.expenseDateJalali) }
     val normalExpenses = periodExpenses.sumOf { it.amountToman }
+    val periodRepairExpenses = repairExpenses.filter { inRange(it.expenseDateJalali) }
+    val repairExpenseTotal = periodRepairExpenses.sumOf { it.amountToman }
+    val allOperatingExpenses = normalExpenses + repairExpenseTotal
     val payroll = staffPayments.filter { inRange(it.paymentDateJalali) }
     val payrollTotal = payroll.sumOf { it.amountToman }
     val totalIncome = sewingIncome + repairIncome
-    val categoryTotals = periodExpenses.groupBy { it.category.ifBlank { "سایر" } }.mapValues { (_, rows) -> rows.sumOf { it.amountToman } }.toList().sortedByDescending { it.second }
+    val categoryTotals = (periodExpenses.groupBy { it.category.ifBlank { "سایر" } }.mapValues { (_, rows) -> rows.sumOf { it.amountToman } } + mapOf("هزینه تعمیرات" to repairExpenseTotal)).toList().sortedByDescending { it.second }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("گزارش مالی بازه دلخواه", style = MaterialTheme.typography.titleMedium)
@@ -4470,7 +4474,8 @@ private fun FinancialPeriodReport(
                 categoryTotals.forEach { (category, amount) -> ReportLine(category, amount) }
                 ReportLine("هزینه‌های ثابت", periodExpenses.filter { ExpenseCalculator.normalizeType(it.expenseType) == ExpenseCalculator.FIXED }.sumOf { it.amountToman })
                 ReportLine("هزینه‌های متغیر", periodExpenses.filter { ExpenseCalculator.normalizeType(it.expenseType) != ExpenseCalculator.FIXED }.sumOf { it.amountToman })
-                ReportLine("جمع هزینه‌های جاری", normalExpenses, emphasize = true)
+                ReportLine("هزینه‌های مستقیم تعمیرات", repairExpenseTotal)
+                ReportLine("جمع هزینه‌های جاری و تعمیرات", allOperatingExpenses, emphasize = true)
                 Text("حقوق پرداختی به تفکیک کارکنان", style = MaterialTheme.typography.titleSmall)
                 if (payroll.isEmpty()) Text("پرداخت حقوقی در این بازه ثبت نشده است.")
                 staffMembers.forEach { member ->
@@ -4478,8 +4483,8 @@ private fun FinancialPeriodReport(
                     if (amount > 0L) ReportLine(member.fullName, amount)
                 }
                 ReportLine("جمع حقوق پرداختی", payrollTotal, emphasize = true)
-                ReportLine("کل هزینه‌ها با احتساب حقوق", normalExpenses + payrollTotal, emphasize = true)
-                ReportLine("خالص درآمد پس از هزینه و حقوق", totalIncome - normalExpenses - payrollTotal, emphasize = true)
+                ReportLine("کل هزینه‌ها با احتساب تعمیرات و حقوق", allOperatingExpenses + payrollTotal, emphasize = true)
+                ReportLine("خالص درآمد پس از هزینه و حقوق", totalIncome - allOperatingExpenses - payrollTotal, emphasize = true)
             }
         }
     }
@@ -4598,7 +4603,7 @@ private fun ReportsScreen(
         Text("گزارش مدیریتی مزون", style = MaterialTheme.typography.titleLarge)
         Text("تاریخ امروز: $today", style = MaterialTheme.typography.bodySmall)
         ProductionSearchReport(customers = customers, orders = orders, garments = garments, sewingPatterns = sewingPatterns)
-        FinancialPeriodReport(payments = payments, repairPayments = repairPayments, expenses = expenses, staffPayments = staffPayments, staffMembers = staffMembers)
+        FinancialPeriodReport(payments = payments, repairPayments = repairPayments, expenses = expenses, repairExpenses = repairExpenses, staffPayments = staffPayments, staffMembers = staffMembers)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportMetric("مشتریان", customers.size.toString(), Modifier.weight(1f))
             ReportMetric("سفارش‌ها", orders.size.toString(), Modifier.weight(1f))
