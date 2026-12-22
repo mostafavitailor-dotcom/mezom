@@ -855,15 +855,6 @@ private fun WorkCalendarScreen(
         buildList {
             orders.forEach { order ->
                 val related = garments.filter { it.orderId == order.id }
-            val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
-            val remaining = (order.wageToman - paid).coerceAtLeast(0L)
-            if (remaining > 0L) {
-                add(FittingDeliveryReminderRow(
-                    today, "پیگیری مانده حساب",
-                    "${customer?.fullName.orEmpty()} • ${order.title} • مانده: ${"%,d".format(remaining)} تومان",
-                    false, customer?.phone.orEmpty(), remaining
-                ))
-            }
                 val allDelivered = related.isNotEmpty() && related.all { GarmentWorkflowStages.isDelivered(it.stage) }
                 if (!allDelivered) JalaliDate.normalize(order.dueDateJalali)?.let { date ->
                     add(Triple(date, "تحویل", "${order.title} • سفارش #${order.id}"))
@@ -4792,6 +4783,15 @@ private fun FittingDeliveryReminderScreen(
         orders.forEach { order ->
             val customer = customers.firstOrNull { it.id == order.customerId }
             val related = garments.filter { it.orderId == order.id }
+            val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+            val remaining = (order.wageToman - paid).coerceAtLeast(0L)
+            if (remaining > 0L) {
+                add(FittingDeliveryReminderRow(
+                    today, "پیگیری مانده حساب",
+                    "${customer?.fullName.orEmpty()} • ${order.title} • مانده: ${"%,d".format(remaining)} تومان",
+                    false, customer?.phone.orEmpty(), remaining
+                ))
+            }
             val active = related.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }
             val due = JalaliDate.normalize(order.dueDateJalali)
             if (due != null && (related.isEmpty() || active.isNotEmpty())) {
