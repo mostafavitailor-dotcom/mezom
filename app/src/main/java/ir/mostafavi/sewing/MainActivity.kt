@@ -677,18 +677,8 @@ class MainActivity : ComponentActivity() {
                             } },
                             onUpdate = { repair -> lifecycleScope.launch {
                                 db.withTransaction {
-                                    val eventKey = "repair:${repair.id}:completed"
-                                    db.staffCommissionDao().deleteByEventKey(eventKey)
-                                    if (repair.status == "تکمیل‌شده" && repair.sewingStaffId != null) {
-                                        val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
-                                        val percent = policy.repairPercent.coerceIn(0.0, 100.0)
-                                        db.staffCommissionDao().insertIfAbsent(StaffCommission(
-                                            staffId = repair.sewingStaffId, repairOrderId = repair.id, eventKey = eventKey,
-                                            description = "تعمیر ${repair.garmentName} • تکمیل",
-                                            baseAmountToman = repair.priceToman, percent = percent,
-                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong()
-                                        ))
-                                    }
+                                    // Keep the commission snapshot created when the repair was first marked complete.
+                                    // Editing the repair later must not silently rewrite historical worker earnings.
                                     db.repairOrderDao().update(repair)
                                 }
                             } },
