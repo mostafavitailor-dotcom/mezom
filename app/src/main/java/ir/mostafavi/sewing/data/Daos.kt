@@ -303,3 +303,22 @@ interface StaffPaymentDao {
     @Query("SELECT * FROM staff_payments WHERE staffId = :staffId ORDER BY paymentDateJalali DESC, id DESC")
     fun observeForStaff(staffId: Long): Flow<List<StaffPayment>>
 }
+
+
+@Dao
+interface RateSheetDao {
+ @Insert suspend fun insert(sheet: RateSheet): Long
+ @Update suspend fun update(sheet: RateSheet)
+ @Query("SELECT * FROM rate_sheets ORDER BY effectiveFromJalali DESC, id DESC") fun observeAll(): Flow<List<RateSheet>>
+ @Query("SELECT * FROM rate_sheets WHERE isActive = 1 ORDER BY id DESC LIMIT 1") fun observeActive(): Flow<RateSheet?>
+ @Query("UPDATE rate_sheets SET isActive = 0") suspend fun deactivateAll()
+}
+
+@Dao
+interface SewingRateDao {
+ @Insert suspend fun insert(rate: SewingRate): Long
+ @Insert suspend fun insertAll(rates: List<SewingRate>)
+ @Update suspend fun update(rate: SewingRate)
+ @Query("SELECT * FROM sewing_rates WHERE rateSheetId = :sheetId ORDER BY category, id") fun observeForSheet(sheetId: Long): Flow<List<SewingRate>>
+ @Query("SELECT * FROM sewing_rates WHERE rateSheetId = :sheetId ORDER BY category, id") suspend fun getForSheet(sheetId: Long): List<SewingRate>
+}
