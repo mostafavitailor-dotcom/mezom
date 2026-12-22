@@ -321,6 +321,8 @@ interface StaffCommissionDao {
     suspend fun insertIfAbsent(item: StaffCommission): Long
     @Query("DELETE FROM staff_commissions WHERE eventKey = :eventKey")
     suspend fun deleteByEventKey(eventKey: String)
+    @Query("DELETE FROM staff_commissions WHERE staffId = :staffId")
+    suspend fun deleteForStaff(staffId: Long)
     @Query("SELECT * FROM staff_commissions ORDER BY createdAtMillis DESC, id DESC")
     fun observeAll(): Flow<List<StaffCommission>>
 }
