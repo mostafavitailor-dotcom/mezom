@@ -483,10 +483,10 @@ class MainActivity : ComponentActivity() {
                                         val workerId = garment.sewingAssignedStaffId.takeIf { !garment.sewingAssignedToSelf }
                                         val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
                                         val percent = when {
-                                            stage.contains("پرو اول") -> policy.firstFittingPercent
-                                            stage.contains("پرو دوم") -> policy.secondFittingPercent
-                                            stage.contains("پرو سوم") -> policy.thirdFittingPercent
-                                            stage == "تحویل شد" || stage.contains("تکمیل") -> policy.completionPercent
+                                            stage == GarmentWorkflowStages.FIRST_FITTING -> policy.firstFittingPercent
+                                            stage == GarmentWorkflowStages.SECOND_FITTING -> policy.secondFittingPercent
+                                            stage == GarmentWorkflowStages.THIRD_FITTING -> policy.thirdFittingPercent
+                                            stage == GarmentWorkflowStages.READY_FOR_DELIVERY || stage == GarmentWorkflowStages.DELIVERED -> policy.completionPercent
                                             else -> 0.0
                                         }.coerceIn(0.0, 100.0)
                                         val eventKey = "garment:${garment.id}:$stage"
@@ -672,12 +672,29 @@ class MainActivity : ComponentActivity() {
                                     db.repairOrderDao().update(repair.copy(status = status))
                                 }
                             } },
-                            onUpdate = { repair -> lifecycleScope.launch { db.repairOrderDao().update(repair) } },
+                            onUpdate = { repair -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    val eventKey = "repair:${repair.id}:completed"
+                                    db.staffCommissionDao().deleteByEventKey(eventKey)
+                                    if (repair.status == "تکمیل‌شده" && repair.sewingStaffId != null) {
+                                        val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
+                                        val percent = policy.repairPercent.coerceIn(0.0, 100.0)
+                                        db.staffCommissionDao().insertIfAbsent(StaffCommission(
+                                            staffId = repair.sewingStaffId, repairOrderId = repair.id, eventKey = eventKey,
+                                            description = "تعمیر ${repair.garmentName} • تکمیل",
+                                            baseAmountToman = repair.priceToman, percent = percent,
+                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong()
+                                        ))
+                                    }
+                                    db.repairOrderDao().update(repair)
+                                }
+                            } },
                             onDelete = { repair -> lifecycleScope.launch {
                                 db.withTransaction {
                                     db.repairPaymentHistoryDao().deleteForRepair(repair.id)
                                     db.repairPaymentDao().deleteForRepair(repair.id)
                                     db.repairExpenseDao().deleteForRepair(repair.id)
+                                    db.staffCommissionDao().deleteByEventKey("repair:${repair.id}:completed")
                                     db.repairOrderDao().deleteById(repair.id)
                                 }
                             } },
