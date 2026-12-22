@@ -562,7 +562,19 @@ class MainActivity : ComponentActivity() {
                             onDelete = { expense -> lifecycleScope.launch { db.expenseDao().deleteById(expense.id) } }
                         )
                         12 -> PatternArchiveScreen(db = db, modifier = Modifier.padding(padding))
-                        14 -> RateManagementScreen(\n                            sheets = rateSheets, activeSheet = activeRateSheet, rates = activeRates, modifier = Modifier.padding(padding),\n                            onUpdateRate = { rate -> lifecycleScope.launch { db.sewingRateDao().update(rate) } },\n                            onCreateVersion = { date -> lifecycleScope.launch { db.withTransaction {\n                                val current = activeRateSheet ?: return@withTransaction\n                                val copied = db.sewingRateDao().getForSheet(current.id)\n                                db.rateSheetDao().deactivateAll()\n                                val newId = db.rateSheetDao().insert(RateSheet(title = "نرخ‌نامه ${rateSheets.size + 1}", effectiveFromJalali = date, isActive = true))\n                                db.sewingRateDao().insertAll(copied.map { it.copy(id = 0, rateSheetId = newId) })\n                            } } },\n                            onActivate = { sheet -> lifecycleScope.launch { db.withTransaction { db.rateSheetDao().deactivateAll(); db.rateSheetDao().update(sheet.copy(isActive = true)) } } }\n                        )\n                        13 -> StaffScreen(
+                        14 -> RateManagementScreen(
+                            sheets = rateSheets, activeSheet = activeRateSheet, rates = activeRates, modifier = Modifier.padding(padding),
+                            onUpdateRate = { rate -> lifecycleScope.launch { db.sewingRateDao().update(rate) } },
+                            onCreateVersion = { date -> lifecycleScope.launch { db.withTransaction {
+                                val current = activeRateSheet ?: return@withTransaction
+                                val copied = db.sewingRateDao().getForSheet(current.id)
+                                db.rateSheetDao().deactivateAll()
+                                val newId = db.rateSheetDao().insert(RateSheet(title = "نرخ‌نامه ${rateSheets.size + 1}", effectiveFromJalali = date, isActive = true))
+                                db.sewingRateDao().insertAll(copied.map { it.copy(id = 0, rateSheetId = newId) })
+                            } } },
+                            onActivate = { sheet -> lifecycleScope.launch { db.withTransaction { db.rateSheetDao().deactivateAll(); db.rateSheetDao().update(sheet.copy(isActive = true)) } } }
+                        )
+                        13 -> StaffScreen(
                             staffMembers = staffMembers,
                             staffPayments = staffPayments,
                             modifier = Modifier.padding(padding),
@@ -624,7 +636,8 @@ private fun MainMenuDashboard(
         Triple("تقویم", "🗓️", 9),
         Triple("اندازه‌گیری مشتری", "📏", 10),
         Triple("آرشیو الگوها", "📐", 12),
-        Triple("کارکنان و حقوق", "👩‍💼", 13),\n        Triple("نرخ‌نامه و اجرت", "💵", 14)
+        Triple("کارکنان و حقوق", "👩‍💼", 13),
+        Triple("نرخ‌نامه و اجرت", "💵", 14)
     )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
