@@ -99,6 +99,9 @@ class MainActivity : ComponentActivity() {
                 var sewingPatterns by remember { mutableStateOf(emptyList<SewingPattern>()) }
                 var staffMembers by remember { mutableStateOf(emptyList<StaffMember>()) }
                 var staffPayments by remember { mutableStateOf(emptyList<StaffPayment>()) }
+                var rateSheets by remember { mutableStateOf(emptyList<RateSheet>()) }
+                var activeRates by remember { mutableStateOf(emptyList<SewingRate>()) }
+                val activeRateSheet = rateSheets.firstOrNull { it.isActive }
                 LaunchedEffect(db) { db.customerDao().observeAll().collect { customers = it } }
                 LaunchedEffect(db) { db.orderDao().observeAll().collect { orders = it } }
                 LaunchedEffect(db) { db.garmentDao().observeAll().collect { garments = it } }
@@ -120,6 +123,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(db) { db.sewingPatternDao().observeAll().collect { sewingPatterns = it } }
                 LaunchedEffect(db) { db.staffMemberDao().observeAll().collect { staffMembers = it } }
                 LaunchedEffect(db) { db.staffPaymentDao().observeAll().collect { staffPayments = it } }
+                LaunchedEffect(db) { db.rateSheetDao().observeAll().collect { rateSheets = it } }
+                LaunchedEffect(db, activeRateSheet?.id) { val id = activeRateSheet?.id; if (id != null) db.sewingRateDao().observeForSheet(id).collect { activeRates = it } else activeRates = emptyList() }
                 LaunchedEffect(orders, garments) {
                     DeliveryReminderScheduler.scheduleAll(this@MainActivity, orders, garments)
                 }
@@ -557,7 +562,7 @@ class MainActivity : ComponentActivity() {
                             onDelete = { expense -> lifecycleScope.launch { db.expenseDao().deleteById(expense.id) } }
                         )
                         12 -> PatternArchiveScreen(db = db, modifier = Modifier.padding(padding))
-                        13 -> StaffScreen(
+                        14 -> RateManagementScreen(\n                            sheets = rateSheets, activeSheet = activeRateSheet, rates = activeRates, modifier = Modifier.padding(padding),\n                            onUpdateRate = { rate -> lifecycleScope.launch { db.sewingRateDao().update(rate) } },\n                            onCreateVersion = { date -> lifecycleScope.launch { db.withTransaction {\n                                val current = activeRateSheet ?: return@withTransaction\n                                val copied = db.sewingRateDao().getForSheet(current.id)\n                                db.rateSheetDao().deactivateAll()\n                                val newId = db.rateSheetDao().insert(RateSheet(title = "نرخ‌نامه ${rateSheets.size + 1}", effectiveFromJalali = date, isActive = true))\n                                db.sewingRateDao().insertAll(copied.map { it.copy(id = 0, rateSheetId = newId) })\n                            } } },\n                            onActivate = { sheet -> lifecycleScope.launch { db.withTransaction { db.rateSheetDao().deactivateAll(); db.rateSheetDao().update(sheet.copy(isActive = true)) } } }\n                        )\n                        13 -> StaffScreen(
                             staffMembers = staffMembers,
                             staffPayments = staffPayments,
                             modifier = Modifier.padding(padding),
@@ -619,7 +624,7 @@ private fun MainMenuDashboard(
         Triple("تقویم", "🗓️", 9),
         Triple("اندازه‌گیری مشتری", "📏", 10),
         Triple("آرشیو الگوها", "📐", 12),
-        Triple("کارکنان و حقوق", "👩‍💼", 13)
+        Triple("کارکنان و حقوق", "👩‍💼", 13),\n        Triple("نرخ‌نامه و اجرت", "💵", 14)
     )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -4650,5 +4655,71 @@ private fun FittingDeliveryReminderScreen(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun RateManagementScreen(
+    sheets: List<RateSheet>,
+    activeSheet: RateSheet?,
+    rates: List<SewingRate>,
+    modifier: Modifier = Modifier,
+    onUpdateRate: (SewingRate) -> Unit,
+    onCreateVersion: (String) -> Unit,
+    onActivate: (RateSheet) -> Unit
+) {
+    var editing by remember { mutableStateOf<SewingRate?>(null) }
+    var amountText by remember(editing?.id) { mutableStateOf(editing?.basePriceToman?.toString() ?: "") }
+    var newVersion by remember { mutableStateOf(false) }
+    var effectiveDate by remember { mutableStateOf("1405/09/01") }
+    val money = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("مدیریت نرخ‌نامه مزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("نرخ‌نامه فعال: ${activeSheet?.title ?: "ثبت نشده"} • اعتبار از ${activeSheet?.effectiveFromJalali ?: "—"}")
+        Text("قیمت‌ها اجرت شروع دوخت هستند؛ هزینه پارچه مشتری در این مبالغ کسر نمی‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = { effectiveDate = JalaliDate.today(); newVersion = true }, modifier = Modifier.fillMaxWidth()) { Text("ایجاد نسخه جدید از نرخ‌نامه فعلی") }
+        Text("آرشیو نسخه‌ها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        sheets.forEach { sheet ->
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(sheet.title, fontWeight = FontWeight.SemiBold)
+                        Text("شروع اعتبار: ${sheet.effectiveFromJalali}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (sheet.isActive) Text("فعال", color = MaterialTheme.colorScheme.primary)
+                    else TextButton(onClick = { onActivate(sheet) }) { Text("فعال‌سازی") }
+                }
+            }
+        }
+        Text("نرخ‌های نسخه فعال", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        rates.groupBy { it.category }.forEach { (category, entries) ->
+            Text(category, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            entries.forEach { rate ->
+                Card(Modifier.fillMaxWidth().clickable { editing = rate }) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(rate.model, Modifier.weight(1f))
+                        Text("${money.format(rate.basePriceToman)} تومان", fontWeight = FontWeight.SemiBold)
+                        IconButton(onClick = { editing = rate }) { Icon(Icons.Default.Edit, contentDescription = "ویرایش نرخ") }
+                    }
+                }
+            }
+        }
+        Text("برای ویرایش هر نرخ، ردیف آن را لمس کن. نسخه‌های قبلی جداگانه حفظ می‌شوند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (editing != null) {
+        AlertDialog(onDismissRequest = { editing = null }, title = { Text("ویرایش اجرت شروع") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(editing?.model.orEmpty())
+                OutlinedTextField(value = amountText, onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' } }, label = { Text("مبلغ به تومان") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            } },
+            confirmButton = { TextButton(onClick = { val amount = amountText.replace(",", "").replace("٬", "").toLongOrNull(); if (amount != null && amount >= 0) { editing?.let { onUpdateRate(it.copy(basePriceToman = amount)) }; editing = null } }) { Text("ذخیره") } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text("انصراف") } })
+    }
+    if (newVersion) {
+        AlertDialog(onDismissRequest = { newVersion = false }, title = { Text("نسخه جدید نرخ‌نامه") },
+            text = { OutlinedTextField(value = effectiveDate, onValueChange = { effectiveDate = it }, label = { Text("تاریخ شروع اعتبار (شمسی)") }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { if (effectiveDate.matches(Regex("\\d{4}/\\d{2}/\\d{2}"))) { onCreateVersion(effectiveDate); newVersion = false } }) { Text("ساخت نسخه") } },
+            dismissButton = { TextButton(onClick = { newVersion = false }) { Text("انصراف") } })
     }
 }
