@@ -306,6 +306,26 @@ interface StaffPaymentDao {
 
 
 @Dao
+interface CommissionSettingsDao {
+    @Query("SELECT * FROM commission_settings WHERE id = 1 LIMIT 1")
+    fun observe(): Flow<CommissionSettings?>
+    @Query("SELECT * FROM commission_settings WHERE id = 1 LIMIT 1")
+    suspend fun get(): CommissionSettings?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(settings: CommissionSettings)
+}
+
+@Dao
+interface StaffCommissionDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(item: StaffCommission): Long
+    @Query("DELETE FROM staff_commissions WHERE eventKey = :eventKey")
+    suspend fun deleteByEventKey(eventKey: String)
+    @Query("SELECT * FROM staff_commissions ORDER BY createdAtMillis DESC, id DESC")
+    fun observeAll(): Flow<List<StaffCommission>>
+}
+
+@Dao
 interface RateSheetDao {
  @Insert suspend fun insert(sheet: RateSheet): Long
  @Update suspend fun update(sheet: RateSheet)
