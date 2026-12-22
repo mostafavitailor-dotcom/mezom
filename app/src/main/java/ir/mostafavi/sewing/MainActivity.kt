@@ -4866,12 +4866,12 @@ private fun RateManagementScreen(
         val content = buildString {
             appendLine("✂️ مزون مصطفوی")
             appendLine("نرخ اجرت دوخت • $category")
-            appendLine("نسخه: \${activeSheet?.title ?: "نرخ‌نامه"}")
-            appendLine("شروع اعتبار: \${activeSheet?.effectiveFromJalali ?: "—"}")
+            appendLine("نسخه: ${activeSheet?.title ?: "نرخ‌نامه"}")
+            appendLine("شروع اعتبار: ${activeSheet?.effectiveFromJalali ?: "—"}")
             appendLine("قیمت‌ها به تومان هستند و اجرت شروع دوخت را نشان می‌دهند.")
             appendLine("پارچه توسط مشتری تهیه می‌شود.")
             appendLine()
-            entries.forEach { appendLine("• \${it.model}: از \${money.format(it.basePriceToman)} تومان") }
+            entries.forEach { appendLine("• ${it.model}: از ${money.format(it.basePriceToman)} تومان") }
             appendLine()
             appendLine("قیمت نهایی پس از بررسی مدل، جنس پارچه و جزئیات دوخت تعیین می‌شود.")
             appendLine("مزون مصطفوی")
@@ -4885,7 +4885,7 @@ private fun RateManagementScreen(
     }
     val shareCategoryImage: (String, List<SewingRate>) -> Unit = { category, entries ->
         runCatching {
-            val lines = entries.map { "\${it.model} — \${money.format(it.basePriceToman)} تومان" }
+            val lines = entries.map { "${it.model} — ${money.format(it.basePriceToman)} تومان" }
             val uri = createRateCategoryImage(context, category, lines, activeSheet?.effectiveFromJalali ?: "—")
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
@@ -4923,7 +4923,7 @@ private fun RateManagementScreen(
                     entries.forEach { rate ->
                         Row(Modifier.fillMaxWidth().clickable { editing = rate }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(rate.model, Modifier.weight(1f))
-                            Text("\${money.format(rate.basePriceToman)} تومان", fontWeight = FontWeight.SemiBold)
+                            Text("${money.format(rate.basePriceToman)} تومان", fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = { editing = rate }) { Text("ویرایش") }
                         }
                     }
