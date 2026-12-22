@@ -139,7 +139,11 @@ class MainActivity : ComponentActivity() {
                     ) },
                 ) { padding ->
                     when (tab) {
-                        11 -> MainMenuDashboard(onSelect = { tab = it })
+                        11 -> MainMenuDashboard(
+                            orders = orders, garments = garments, payments = payments,
+                            repairPayments = repairPayments, expenses = expenses, staffPayments = staffPayments,
+                            onSelect = { tab = it }
+                        )
                         0 -> CustomerScreen(customers, orders, customerMeasurements, measurementTemplates, garments, garmentCorrections, orderMeasurementSnapshots, Modifier.padding(padding),
                             onSave = { n, p, book, page -> lifecycleScope.launch { db.customerDao().insert(Customer(fullName = n, phone = p, notebookName = book, notebookPage = page)) } },
                             onUpdate = { customer -> lifecycleScope.launch { db.customerDao().update(customer) } },
@@ -581,7 +585,27 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MainMenuDashboard(onSelect: (Int) -> Unit) {
+private fun MainMenuDashboard(
+    orders: List<SewingOrder>,
+    garments: List<Garment>,
+    payments: List<Payment>,
+    repairPayments: List<RepairPayment>,
+    expenses: List<Expense>,
+    staffPayments: List<StaffPayment>,
+    onSelect: (Int) -> Unit
+) {
+    val today = JalaliDate.today()
+    val deliveredCount = garments.count { GarmentWorkflowStages.isDelivered(it.stage) }
+    val activeCount = garments.size - deliveredCount
+    val overdueCount = orders.count { order ->
+        val due = JalaliDate.normalize(order.dueDateJalali)
+        val related = garments.filter { it.orderId == order.id }
+        due != null && due < today && (related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) })
+    }
+    val received = payments.sumOf { it.amountToman } + repairPayments.sumOf { it.amountToman }
+    val paidOut = expenses.sumOf { it.amountToman } + staffPayments.sumOf { it.amountToman }
+    val moneyFormat = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
+
     val items = listOf(
         Triple("مشتریان", "👥", 0),
         Triple("سفارش‌ها", "✂️", 1),
@@ -601,7 +625,30 @@ private fun MainMenuDashboard(onSelect: (Int) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("منوی اصلی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("داشبورد مدیریتی مزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("خلاصه وضعیت امروز • $today", style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric("کل سفارش‌ها", orders.size.toString(), Modifier.weight(1f))
+            ReportMetric("در حال انجام", activeCount.toString(), Modifier.weight(1f))
+            ReportMetric("تحویل‌شده", deliveredCount.toString(), Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReportMetric("تحویل عقب‌افتاده", overdueCount.toString(), Modifier.weight(1f))
+            ReportMetric("مشتریان", orders.map { it.customerId }.distinct().size.toString(), Modifier.weight(1f))
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("خلاصه مالی ثبت‌شده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("دریافتی دوخت و تعمیرات: ${moneyFormat.format(received)} تومان")
+                Text("هزینه‌ها و حقوق پرداختی: ${moneyFormat.format(paidOut)} تومان")
+                Text("مانده نقدی ثبت‌شده: ${moneyFormat.format(received - paidOut)} تومان",
+                    color = if (received - paidOut >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.Bold)
+                Text("این ارقام بر اساس پرداخت‌ها و هزینه‌های ثبت‌شده‌اند؛ معادل سود حسابداری قطعی نیستند.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("منوی اصلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text("برای ورود به هر بخش، مربع مربوط به آن را انتخاب کنید.", style = MaterialTheme.typography.bodyMedium)
         items.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
