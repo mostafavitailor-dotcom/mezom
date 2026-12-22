@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
                         )
                         1 -> OrderScreen(
                             customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, Modifier.padding(padding),
-                            onSave = { customerId, garmentDrafts, description, due, advance ->
+                            onSave = { customerId, garmentDrafts, description, due, advance, initialStage ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
                                         val cleanDrafts = garmentDrafts.filter { it.name.isNotBlank() }
@@ -1486,7 +1486,7 @@ private fun OrderScreen(
     patternCovers: List<PatternCover>,
     sewingPatterns: List<SewingPattern>,
     modifier: Modifier = Modifier,
-    onSave: (Long, List<GarmentDraft>, String, String, Long) -> Unit,
+    onSave: (Long, List<GarmentDraft>, String, String, Long, String) -> Unit,
     onUpdate: (SewingOrder, List<GarmentDraft>, Long) -> Unit,
     onDelete: (Long) -> Unit
 ) {
@@ -1496,6 +1496,8 @@ private fun OrderScreen(
     var description by remember { mutableStateOf("") }
     var due by remember { mutableStateOf("") }
     var advanceAmount by remember { mutableStateOf("") }
+    var initialStage by remember { mutableStateOf(GarmentWorkflowStages.MEASUREMENT_AND_FABRIC) }
+    var stageMenuExpanded by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<SewingOrder?>(null) }
     var editTarget by remember { mutableStateOf<SewingOrder?>(null) }
     var editTitle by remember { mutableStateOf("") }
@@ -1599,6 +1601,18 @@ private fun OrderScreen(
         if (selectedId != null) {
             Text("مشتری سفارش: $customerName", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
+        Text("وضعیت فعلی سفارش", style = MaterialTheme.typography.titleMedium)
+        Box {
+            OutlinedButton(onClick = { stageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("وضعیت: $initialStage")
+            }
+            DropdownMenu(expanded = stageMenuExpanded, onDismissRequest = { stageMenuExpanded = false }) {
+                GarmentWorkflowStages.ALL.forEach { stage ->
+                    DropdownMenuItem(text = { Text(stage) }, onClick = { initialStage = stage; stageMenuExpanded = false })
+                }
+            }
+        }
+        Text("این گزینه برای ثبت سفارش‌های قدیمی هم کاربرد دارد؛ وضعیت فعلی هر لباس از همین‌جا تعیین می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("لباس‌های این مراجعه", style = MaterialTheme.typography.titleMedium)
         Text("می‌توانی چند مدل لباس را زیر یک سفارش و یک مراجعه ثبت کنی. هر لباس مرحله دوخت مستقل دارد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         garmentDrafts.forEachIndexed { index, draft ->
@@ -1678,8 +1692,8 @@ private fun OrderScreen(
                 val validWages = garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null }
                 if (!validWages) return@Button
                 val advance = MoneyInput.parseNonNegative(advanceAmount) ?: 0L
-                onSave(id, garmentDrafts.filter { it.name.isNotBlank() }, description.trim(), normalizedDue, advance)
-                garmentDrafts = listOf(GarmentDraft()); description = ""; due = ""; advanceAmount = ""
+                onSave(id, garmentDrafts.filter { it.name.isNotBlank() }, description.trim(), normalizedDue, advance, initialStage)
+                garmentDrafts = listOf(GarmentDraft()); description = ""; due = ""; advanceAmount = ""; initialStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC
             }
         }, enabled = selectedId != null && garmentDrafts.any { it.name.isNotBlank() } && garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null } && (due.isBlank() || JalaliDate.normalize(due) != null) && (advanceAmount.isBlank() || MoneyInput.parseNonNegative(advanceAmount) != null), modifier = Modifier.fillMaxWidth()) {
             Text("ثبت یک سفارش با ${garmentDrafts.count { it.name.isNotBlank() }} لباس")
