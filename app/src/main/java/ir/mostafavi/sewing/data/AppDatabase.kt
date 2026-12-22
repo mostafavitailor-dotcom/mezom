@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Customer::class, SewingOrder::class, Garment::class, Payment::class, Expense::class, GarmentStageHistory::class, OrderChangeHistory::class, PaymentHistory::class, RepairOrder::class, RepairPayment::class, RepairPaymentHistory::class, RepairExpense::class, CustomerMeasurement::class, OrderMeasurementSnapshot::class, GarmentCorrection::class, MeasurementTemplate::class, GarmentStageCheck::class, PatternCover::class, SewingPattern::class, PatternUse::class, StaffMember::class, StaffPayment::class],
-    version = 24,
+    entities = [Customer::class, SewingOrder::class, Garment::class, Payment::class, Expense::class, GarmentStageHistory::class, OrderChangeHistory::class, PaymentHistory::class, RepairOrder::class, RepairPayment::class, RepairPaymentHistory::class, RepairExpense::class, CustomerMeasurement::class, OrderMeasurementSnapshot::class, GarmentCorrection::class, MeasurementTemplate::class, GarmentStageCheck::class, PatternCover::class, SewingPattern::class, PatternUse::class, StaffMember::class, StaffPayment::class, RateSheet::class, SewingRate::class],
+    version = 25,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -35,6 +35,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun patternUseDao(): PatternUseDao
     abstract fun staffMemberDao(): StaffMemberDao
     abstract fun staffPaymentDao(): StaffPaymentDao
+    abstract fun rateSheetDao(): RateSheetDao
+    abstract fun sewingRateDao(): SewingRateDao
 
 
     companion object {
@@ -297,6 +299,53 @@ abstract class AppDatabase : RoomDatabase() {
                 database.execSQL("CREATE INDEX IF NOT EXISTS index_staff_payments_paymentDateJalali ON staff_payments(paymentDateJalali)")
             }
         }
+
+        val MIGRATION_24_25 = object : Migration(24, 25) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("CREATE TABLE IF NOT EXISTS rate_sheets (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, effectiveFromJalali TEXT NOT NULL, isActive INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+                database.execSQL("CREATE TABLE IF NOT EXISTS sewing_rates (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, rateSheetId INTEGER NOT NULL, category TEXT NOT NULL, model TEXT NOT NULL, basePriceToman INTEGER NOT NULL, note TEXT NOT NULL)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_sewing_rates_rateSheetId ON sewing_rates(rateSheetId)")
+                database.execSQL("INSERT INTO rate_sheets (id, title, effectiveFromJalali, isActive, createdAt) VALUES (1, 'نرخ‌نامه اول', '1405/09/01', 1, CAST(strftime('%s','now') AS INTEGER) * 1000)")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'کت و کت‌وشلوار', 'کت ساده بدون آستر', 2500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'کت و کت‌وشلوار', 'کت با آستر جلو', 3000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'کت و کت‌وشلوار', 'کت با آستر کامل', 4500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'کت و کت‌وشلوار', 'کت‌وشلوار ساده بدون آستر', 3500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'کت و کت‌وشلوار', 'کت‌وشلوار با آستر جلو', 4000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'کت و کت‌وشلوار', 'کت‌وشلوار با آستر کامل', 5500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'شلوار زنانه', 'شلوار کمرکش ساده', 700000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'شلوار زنانه', 'شلوار کمردار ساده', 1000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'شلوار زنانه', 'شلوار پیله‌دار', 1200000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'شلوار زنانه', 'شلوار با جیب جلو', 1300000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'شلوار زنانه', 'شلوار پیله‌دار با جیب جلو', 1500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'شلوار زنانه', 'شلوار با جیب جلو و پشت', 1500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'پیراهن مجلسی', 'پارچه ساده، بدون آستر', 4000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'پیراهن مجلسی', 'پارچه ساده، با آستر', 5000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'پیراهن مجلسی', 'پارچه کارشده، بدون آستر', 7000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'پیراهن مجلسی', 'پارچه کارشده، با آستر', 10000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'پیراهن مجلسی', 'پارچه ساده، با زیرسارافن', 10000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'پیراهن مجلسی', 'پارچه کارشده، با زیرسارافن', 15000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس روزمره', 'مانتو', 1500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس روزمره', 'شومیز', 1000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس روزمره', 'سارافن', 1000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس روزمره', 'تاپ', 700000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس روزمره', 'جلیقه', 1000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس روزمره', 'دامن کم‌چین', 700000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس روزمره', 'دامن کمردار', 1000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس روزمره', 'اورال یا سرهمی', 2500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'پالتو، بارانی و ترنچ ساده بدون آستر', 3000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'پالتو، بارانی و ترنچ با آستر کامل', 5000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'پافر', 3500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'کاپشن', 3500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'هودی', 1500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'سویشرت', 1500000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'شنل', 2000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'پانچو', 2000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'جلیقه پشمی', 1000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'جلیقه پفی', 2000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'مانتوی زمستانی با پارچه ضخیم', 2000000, '')")
+                database.execSQL("INSERT INTO sewing_rates (rateSheetId, category, model, basePriceToman, note) VALUES (1, 'لباس زمستانی', 'شلوار ضخیم', 1500000, '')")
+            }
+        }
         @Volatile private var INSTANCE: AppDatabase? = null
         fun get(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
@@ -305,7 +354,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "mostafavi_sewing.db"
                 )
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25)
                 // No destructive fallback: if a future schema migration is missing,
                 // fail visibly rather than silently deleting customer/order data.
                 .build().also { INSTANCE = it }
