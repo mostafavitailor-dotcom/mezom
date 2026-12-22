@@ -4735,6 +4735,7 @@ private fun FittingDeliveryReminderScreen(
     modifier: Modifier = Modifier
 ) {
     val today = JalaliDate.today()
+    val context = LocalContext.current
     val rows = buildList {
         orders.forEach { order ->
             val customer = customers.firstOrNull { it.id == order.customerId }
