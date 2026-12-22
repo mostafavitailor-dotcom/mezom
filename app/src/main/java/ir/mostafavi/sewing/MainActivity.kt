@@ -1250,7 +1250,7 @@ private fun CustomerScreen(
                     ) { Text("ذخیره تغییرات مشتری") }
 
                     HorizontalDivider()
-                    val fullCustomerOrders = orders.filter { it.customerId == customer.id }
+                    val fullCustomerOrders = orders.filter { it.customerId == customer.id }.sortedByDescending { it.createdAt }
                     val fullOrderIds = fullCustomerOrders.map { it.id }.toSet()
                     val fullCustomerRepairs = repairs.filter { it.customerId == customer.id }
                     val fullRepairIds = fullCustomerRepairs.map { it.id }.toSet()
@@ -1304,7 +1304,7 @@ private fun CustomerScreen(
                     }
                     HorizontalDivider()
                     Text("سفارش‌های مشتری", style = MaterialTheme.typography.titleLarge)
-                    val fullCustomerOrders = orders.filter { it.customerId == customer.id }.sortedByDescending { it.createdAt }
+                    
                     if (fullCustomerOrders.isEmpty()) Text("هنوز سفارشی برای این مشتری ثبت نشده است.")
                     else fullCustomerOrders.forEach { order ->
                         Card(Modifier.fillMaxWidth()) {
