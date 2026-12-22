@@ -4700,7 +4700,7 @@ private fun RateManagementScreen(
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(rate.model, Modifier.weight(1f))
                         Text("${money.format(rate.basePriceToman)} تومان", fontWeight = FontWeight.SemiBold)
-                        IconButton(onClick = { editing = rate }) { Icon(Icons.Default.Edit, contentDescription = "ویرایش نرخ") }
+                        TextButton(onClick = { editing = rate }) { Text("ویرایش") }
                     }
                 }
             }
