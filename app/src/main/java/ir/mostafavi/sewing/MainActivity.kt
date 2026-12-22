@@ -1968,8 +1968,21 @@ private fun OrderScreen(
                     OutlinedTextField(keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), 
                         value = draft.wageToman,
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } },
-                        label = { Text("اجرت همین لباس به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                        label = { Text("اجرت نهایی همین لباس به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true
                     )
+                    OutlinedTextField(
+                        value = draft.extraWageToman,
+                        onValueChange = { value ->
+                            val extra = MoneyInput.parseNonNegative(value) ?: 0L
+                            val base = MoneyInput.parseNonNegative(draft.rateBaseWageToman) ?: 0L
+                            val total = if (Long.MAX_VALUE - base < extra) Long.MAX_VALUE else base + extra
+                            garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(extraWageToman = value, wageToman = if (draft.rateBaseWageToman.isBlank()) value else total.toString()) }
+                        },
+                        label = { Text("مبلغ اضافه بابت جزئیات دوخت (تومان)") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    if (draft.rateBaseWageToman.isNotBlank()) Text("نرخ پایه: ${draft.rateBaseWageToman} تومان + مبلغ اضافه = اجرت نهایی", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value = draft.suppliesCostToman, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("هزینه خرج‌کار و لوازم این لباس (تومان)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(value = draft.laborCostToman, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(laborCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("دستمزد خیاط یا همکار (تومان)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(value = draft.otherCostToman, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("سایر هزینه مستقیم لباس (تومان)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -2258,7 +2271,7 @@ private fun OrderScreen(
                             TextButton(onClick = {
                                 if (ratePickerEditing) {
                                     editGarmentDrafts = editGarmentDrafts.toMutableList().also { list ->
-                                        list[ratePickerIndex] = list[ratePickerIndex].copy(name = rate.model, wageToman = rate.basePriceToman.toString())
+                                        list[ratePickerIndex] = list[ratePickerIndex].copy(name = rate.model, wageToman = rate.basePriceToman.toString(), rateBaseWageToman = rate.basePriceToman.toString(), extraWageToman = "")
                                     }
                                 } else {
                                     garmentDrafts = garmentDrafts.toMutableList().also { list ->
@@ -2361,6 +2374,20 @@ private fun OrderScreen(
                                 OutlinedButton(onClick = { ratePickerEditing = true; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) { Text("برآورد اجرت از نرخ‌نامه فعال") }
                     Text("نرخ‌نامه: ${activeRateSheet?.title ?: "ثبت نشده"} • اعتبار از ${activeRateSheet?.effectiveFromJalali ?: "—"}", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(draft.wageToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("اجرت نهایی دوخت (تومان)") }, singleLine = true)
+OutlinedTextField(
+                                    draft.extraWageToman,
+                                    { value ->
+                                        val extra = MoneyInput.parseNonNegative(value) ?: 0L
+                                        val base = MoneyInput.parseNonNegative(draft.rateBaseWageToman) ?: 0L
+                                        val total = if (Long.MAX_VALUE - base < extra) Long.MAX_VALUE else base + extra
+                                        editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(extraWageToman = value, wageToman = if (draft.rateBaseWageToman.isBlank()) value else total.toString()) }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("مبلغ اضافه بابت جزئیات دوخت (تومان)") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                )
+                                if (draft.rateBaseWageToman.isNotBlank()) Text("نرخ پایه: ${draft.rateBaseWageToman} تومان + مبلغ اضافه = اجرت نهایی", style = MaterialTheme.typography.bodySmall)
+
                                 OutlinedTextField(draft.suppliesCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("هزینه خرج‌کار و لوازم (تومان)") })
                                 OutlinedTextField(draft.laborCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(laborCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("دستمزد خیاط یا همکار (تومان)") })
                                 OutlinedTextField(draft.otherCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("سایر هزینه مستقیم (تومان)") })
