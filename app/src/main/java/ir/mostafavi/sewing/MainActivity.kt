@@ -383,6 +383,7 @@ class MainActivity : ComponentActivity() {
                                         db.orderChangeHistoryDao().deleteForOrder(orderId)
                                         db.garmentCorrectionDao().deleteForOrder(orderId)
                                         db.garmentStageCheckDao().deleteForOrder(orderId)
+                                        db.staffCommissionDao().deleteForOrder(orderId)
                                         db.orderMeasurementSnapshotDao().deleteForOrder(orderId)
                                         db.paymentHistoryDao().deleteForOrder(orderId)
                                         db.paymentDao().deleteForOrder(orderId)
