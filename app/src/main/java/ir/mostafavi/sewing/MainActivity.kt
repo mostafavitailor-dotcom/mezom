@@ -582,6 +582,7 @@ class MainActivity : ComponentActivity() {
                                     db.garmentCorrectionDao().deleteForGarment(garment.id)
                                     db.garmentStageHistoryDao().deleteForGarment(garment.id)
                                     db.garmentStageCheckDao().deleteForGarment(garment.id)
+                                    db.staffCommissionDao().deleteForGarment(garment.id)
                                     db.orderMeasurementSnapshotDao().deleteForGarment(garment.id)
                                     db.garmentDao().deleteById(garment.id)
                                     val total = db.garmentDao().getForOrderOnce(garment.orderId).sumOf { it.wageToman }
