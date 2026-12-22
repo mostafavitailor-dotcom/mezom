@@ -1048,11 +1048,11 @@ private fun CustomerScreen(
                             OutlinedTextField(measurementNotebookName, { measurementNotebookName = it }, label = { Text("دفتر اندازه‌گیری") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             OutlinedTextField(measurementNotebookPage, { measurementNotebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                             Button(onClick = {
-                                if (measurementName.isNotBlank() && measurementValue.isNotBlank()) {
+                                if (measurementName.isNotBlank()) {
                                     onAddMeasurement(CustomerMeasurement(customerId = c.id, garmentType = measurementType.trim(), measurementName = measurementName.trim(), measurementValue = measurementValue.trim(), unit = measurementUnit.trim().ifBlank { "" }, note = measurementNote.trim(), notebookName = measurementNotebookName.trim(), notebookPage = measurementNotebookPage.trim()))
                                     measurementType = ""; measurementName = ""; measurementValue = ""; measurementUnit = "سانتی‌متر"; measurementNote = ""; measurementNotebookName = ""; measurementNotebookPage = ""
                                 }
-                            }, enabled = measurementName.isNotBlank() && measurementValue.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ثبت اندازه اختصاصی") }
+                            }, enabled = measurementName.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("ثبت اندازه اختصاصی") }
                             val customerMeasurements = measurements.filter { it.customerId == c.id }
                             if (customerMeasurements.isEmpty()) Text("هنوز اندازه اختصاصی ثبت نشده است.", style = MaterialTheme.typography.bodySmall)
                             customerMeasurements.forEach { m ->
