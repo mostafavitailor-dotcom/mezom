@@ -544,7 +544,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(padding)
                         )
                         5 -> FittingDeliveryReminderScreen(
-                            orders = orders, garments = garments, customers = customers,
+                            orders = orders, garments = garments, customers = customers, payments = payments,
                             modifier = Modifier.padding(padding)
                         )
                         9 -> WorkCalendarScreen(orders, garments, customers, Modifier.padding(padding))
@@ -803,6 +803,15 @@ private fun WorkCalendarScreen(
         buildList {
             orders.forEach { order ->
                 val related = garments.filter { it.orderId == order.id }
+            val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+            val remaining = (order.wageToman - paid).coerceAtLeast(0L)
+            if (remaining > 0L) {
+                add(FittingDeliveryReminderRow(
+                    today, "پیگیری مانده حساب",
+                    "${customer?.fullName.orEmpty()} • ${order.title} • مانده: ${"%,d".format(remaining)} تومان",
+                    false, customer?.phone.orEmpty(), remaining
+                ))
+            }
                 val allDelivered = related.isNotEmpty() && related.all { GarmentWorkflowStages.isDelivered(it.stage) }
                 if (!allDelivered) JalaliDate.normalize(order.dueDateJalali)?.let { date ->
                     add(Triple(date, "تحویل", "${order.title} • سفارش #${order.id}"))
@@ -4712,7 +4721,9 @@ private data class FittingDeliveryReminderRow(
     val date: String,
     val title: String,
     val detail: String,
-    val overdue: Boolean
+    val overdue: Boolean,
+    val phone: String = "",
+    val debtAmountToman: Long = 0L
 )
 
 @Composable
@@ -4720,6 +4731,7 @@ private fun FittingDeliveryReminderScreen(
     orders: List<SewingOrder>,
     garments: List<Garment>,
     customers: List<Customer>,
+    payments: List<Payment>,
     modifier: Modifier = Modifier
 ) {
     val today = JalaliDate.today()
@@ -4765,6 +4777,13 @@ private fun FittingDeliveryReminderScreen(
                             }
                             Text(item.detail)
                             Text("تاریخ: ${item.date}", color = if (item.overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                            if (item.title == "پیگیری مانده حساب" && item.phone.isNotBlank()) {
+                                OutlinedButton(onClick = {
+                                    val smsText = "سلام، یادآوری مانده حساب سفارش شما از مزون مصطفوی به مبلغ ${"%,d".format(item.debtAmountToman)} تومان. با سپاس"
+                                    val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${item.phone}")).apply { putExtra("sms_body", smsText) }
+                                    runCatching { context.startActivity(sms) }
+                                }) { Text("ارسال پیامک یادآوری بدهی") }
+                            }
                         }
                     }
                 }
