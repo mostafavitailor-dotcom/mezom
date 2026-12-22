@@ -181,6 +181,8 @@ data class GarmentDraft(
     val fabric: String = "",
     val details: String = "",
     val wageToman: String = "",
+    val rateBaseWageToman: String = "",
+    val extraWageToman: String = "",
     val suppliesCostToman: String = "",
     val laborCostToman: String = "",
     val otherCostToman: String = "",
