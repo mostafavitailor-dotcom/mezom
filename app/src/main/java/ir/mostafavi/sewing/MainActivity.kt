@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
                         )
                         1 -> OrderScreen(
                             customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, Modifier.padding(padding),
-                            onSave = { customerId, garmentDrafts, description, due, advance, initialStage ->
+                            onSave = { customerId, garmentDrafts, description, due, advance, initialStage, orderDate, advanceDate, deliveredDate ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
                                         val cleanDrafts = garmentDrafts.filter { it.name.isNotBlank() }
@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
                                             val today = JalaliDate.today()
                                             val paymentId = db.paymentDao().insert(Payment(
                                                 orderId = orderId, amountToman = advance,
-                                                paymentDateJalali = today, note = "بیعانه هنگام ثبت سفارش"
+                                                paymentDateJalali = advanceDate, note = "بیعانه هنگام ثبت سفارش"
                                             ))
                                             db.paymentHistoryDao().insert(PaymentHistory(
                                                 paymentId = paymentId, orderId = orderId, action = "ثبت اولیه",
@@ -1486,7 +1486,7 @@ private fun OrderScreen(
     patternCovers: List<PatternCover>,
     sewingPatterns: List<SewingPattern>,
     modifier: Modifier = Modifier,
-    onSave: (Long, List<GarmentDraft>, String, String, Long, String) -> Unit,
+    onSave: (Long, List<GarmentDraft>, String, String, Long, String, String, String, String) -> Unit,
     onUpdate: (SewingOrder, List<GarmentDraft>, Long) -> Unit,
     onDelete: (Long) -> Unit
 ) {
@@ -1497,6 +1497,9 @@ private fun OrderScreen(
     var due by remember { mutableStateOf("") }
     var advanceAmount by remember { mutableStateOf("") }
     var initialStage by remember { mutableStateOf(GarmentWorkflowStages.MEASUREMENT_AND_FABRIC) }
+    var orderDate by remember { mutableStateOf(JalaliDate.today()) }
+    var advanceDate by remember { mutableStateOf(JalaliDate.today()) }
+    var deliveredDate by remember { mutableStateOf(JalaliDate.today()) }
     var stageMenuExpanded by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<SewingOrder?>(null) }
     var editTarget by remember { mutableStateOf<SewingOrder?>(null) }
@@ -1601,6 +1604,8 @@ private fun OrderScreen(
         if (selectedId != null) {
             Text("مشتری سفارش: $customerName", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
+        JalaliDatePickerField(value = orderDate, onValueChange = { orderDate = it }, label = "تاریخ واقعی ثبت سفارش")
+        Text("برای سفارش‌های قدیمی، تاریخ نوشته‌شده در دفتر را وارد کن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("وضعیت فعلی سفارش", style = MaterialTheme.typography.titleMedium)
         Box {
             OutlinedButton(onClick = { stageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -1613,6 +1618,9 @@ private fun OrderScreen(
             }
         }
         Text("این گزینه برای ثبت سفارش‌های قدیمی هم کاربرد دارد؛ وضعیت فعلی هر لباس از همین‌جا تعیین می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (initialStage == GarmentWorkflowStages.DELIVERED) {
+            JalaliDatePickerField(value = deliveredDate, onValueChange = { deliveredDate = it }, label = "تاریخ واقعی تحویل سفارش")
+        }
         Text("لباس‌های این مراجعه", style = MaterialTheme.typography.titleMedium)
         Text("می‌توانی چند مدل لباس را زیر یک سفارش و یک مراجعه ثبت کنی. هر لباس مرحله دوخت مستقل دارد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         garmentDrafts.forEachIndexed { index, draft ->
@@ -1679,6 +1687,7 @@ private fun OrderScreen(
         }
         OutlinedTextField(description, { description = it }, label = { Text("توضیحات مشترک کل سفارش (اختیاری)") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
         JalaliDatePickerField(value = due, onValueChange = { due = it }, label = "موعد تحویل کل سفارش (اختیاری)")
+        if (advanceAmount.isNotBlank()) JalaliDatePickerField(value = advanceDate, onValueChange = { advanceDate = it }, label = "تاریخ دریافت بیعانه")
         OutlinedTextField(advanceAmount, { advanceAmount = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             label = { Text("دریافت بیعانه هنگام ثبت سفارش (تومان، اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         if (advanceAmount.isNotBlank() && MoneyInput.parseNonNegative(advanceAmount) == null) Text("مبلغ بیعانه معتبر نیست.", color = MaterialTheme.colorScheme.error)
@@ -1692,10 +1701,13 @@ private fun OrderScreen(
                 val validWages = garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null }
                 if (!validWages) return@Button
                 val advance = MoneyInput.parseNonNegative(advanceAmount) ?: 0L
-                onSave(id, garmentDrafts.filter { it.name.isNotBlank() }, description.trim(), normalizedDue, advance, initialStage)
-                garmentDrafts = listOf(GarmentDraft()); description = ""; due = ""; advanceAmount = ""; initialStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC
+                val normalizedOrderDate = JalaliDate.normalize(orderDate) ?: return@Button
+                val normalizedAdvanceDate = JalaliDate.normalize(advanceDate) ?: return@Button
+                val normalizedDeliveredDate = if (initialStage == GarmentWorkflowStages.DELIVERED) JalaliDate.normalize(deliveredDate) ?: return@Button else normalizedOrderDate
+                onSave(id, garmentDrafts.filter { it.name.isNotBlank() }, description.trim(), normalizedDue, advance, initialStage, normalizedOrderDate, normalizedAdvanceDate, normalizedDeliveredDate)
+                garmentDrafts = listOf(GarmentDraft()); description = ""; due = ""; advanceAmount = ""; initialStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC; orderDate = JalaliDate.today(); advanceDate = JalaliDate.today(); deliveredDate = JalaliDate.today()
             }
-        }, enabled = selectedId != null && garmentDrafts.any { it.name.isNotBlank() } && garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null } && (due.isBlank() || JalaliDate.normalize(due) != null) && (advanceAmount.isBlank() || MoneyInput.parseNonNegative(advanceAmount) != null), modifier = Modifier.fillMaxWidth()) {
+        }, enabled = selectedId != null && garmentDrafts.any { it.name.isNotBlank() } && garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null } && (due.isBlank() || JalaliDate.normalize(due) != null) && JalaliDate.normalize(orderDate) != null && (advanceAmount.isBlank() || (MoneyInput.parseNonNegative(advanceAmount) != null && JalaliDate.normalize(advanceDate) != null)) && (initialStage != GarmentWorkflowStages.DELIVERED || JalaliDate.normalize(deliveredDate) != null), modifier = Modifier.fillMaxWidth()) {
             Text("ثبت یک سفارش با ${garmentDrafts.count { it.name.isNotBlank() }} لباس")
         }
         Divider()
