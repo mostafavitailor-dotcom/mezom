@@ -266,6 +266,7 @@ class MainActivity : ComponentActivity() {
                         11 -> MainMenuDashboard(
                             orders = orders, garments = garments, payments = payments,
                             repairPayments = repairPayments, expenses = expenses, staffPayments = staffPayments,
+                            staffCommissions = staffCommissions,
                             onSelect = { tab = it }
                         )
                         0 -> CustomerScreen(customers, orders, customerMeasurements, measurementTemplates, garments, garmentCorrections, orderMeasurementSnapshots, repairs, payments, repairPayments, Modifier.padding(padding),
@@ -486,7 +487,7 @@ class MainActivity : ComponentActivity() {
                                             stage == GarmentWorkflowStages.FIRST_FITTING -> policy.firstFittingPercent
                                             stage == GarmentWorkflowStages.SECOND_FITTING -> policy.secondFittingPercent
                                             stage == GarmentWorkflowStages.THIRD_FITTING -> policy.thirdFittingPercent
-                                            stage == GarmentWorkflowStages.READY_FOR_DELIVERY || stage == GarmentWorkflowStages.DELIVERED -> policy.completionPercent
+                                            stage == GarmentWorkflowStages.READY_FOR_DELIVERY -> policy.completionPercent
                                             else -> 0.0
                                         }.coerceIn(0.0, 100.0)
                                         val eventKey = "garment:${garment.id}:$stage"
@@ -792,6 +793,7 @@ private fun MainMenuDashboard(
     repairPayments: List<RepairPayment>,
     expenses: List<Expense>,
     staffPayments: List<StaffPayment>,
+    staffCommissions: List<StaffCommission>,
     onSelect: (Int) -> Unit
 ) {
     val today = JalaliDate.today()
@@ -806,7 +808,8 @@ private fun MainMenuDashboard(
     val paidOut = expenses.sumOf { it.amountToman } + staffPayments.sumOf { it.amountToman }
     val garmentWages = garments.sumOf { it.wageToman }
     val directGarmentCosts = garments.sumOf { it.suppliesCostToman + it.laborCostToman + it.otherCostToman }
-    val estimatedDirectProfit = garmentWages - directGarmentCosts
+    val garmentWorkerCommissions = staffCommissions.filter { it.garmentId != null }.sumOf { it.amountToman }
+    val estimatedDirectProfit = garmentWages - directGarmentCosts - garmentWorkerCommissions
     val moneyFormat = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
 
     val items = listOf(
@@ -850,7 +853,7 @@ private fun MainMenuDashboard(
                     fontWeight = FontWeight.Bold)
                 Divider()
                 Text("سود تقریبی سفارش‌ها بر اساس هزینه مستقیم ثبت‌شده: ${moneyFormat.format(estimatedDirectProfit)} تومان", fontWeight = FontWeight.Bold, color = if (estimatedDirectProfit >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                Text("اجرت ثبت‌شده: ${moneyFormat.format(garmentWages)} تومان • خرج‌کار، دستمزد همکار و سایر هزینه مستقیم: ${moneyFormat.format(directGarmentCosts)} تومان")
+                Text("اجرت ثبت‌شده: ${moneyFormat.format(garmentWages)} تومان • هزینه‌های مستقیم: ${moneyFormat.format(directGarmentCosts)} تومان • درصد چرخکار: ${moneyFormat.format(garmentWorkerCommissions)} تومان")
                 Text("پارچه‌ای که مشتری تهیه می‌کند از هزینه مزون کم نمی‌شود. اجاره، آب‌وبرق و سایر هزینه‌های عمومی در این سود لحاظ نشده‌اند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("این ارقام بر اساس پرداخت‌ها و هزینه‌های ثبت‌شده‌اند؛ معادل سود حسابداری قطعی نیستند.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
