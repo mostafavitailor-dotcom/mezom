@@ -325,6 +325,8 @@ interface StaffCommissionDao {
     suspend fun deleteForStaff(staffId: Long)
     @Query("DELETE FROM staff_commissions WHERE garmentId = :garmentId")
     suspend fun deleteForGarment(garmentId: Long)
+    @Query("DELETE FROM staff_commissions WHERE garmentId IN (SELECT id FROM garments WHERE orderId = :orderId)")
+    suspend fun deleteForOrder(orderId: Long)
     @Query("SELECT * FROM staff_commissions ORDER BY createdAtMillis DESC, id DESC")
     fun observeAll(): Flow<List<StaffCommission>>
 }
