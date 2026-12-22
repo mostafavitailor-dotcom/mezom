@@ -327,6 +327,31 @@ data class StaffPayment(
 )
 
 
+@Entity(tableName = "commission_settings")
+data class CommissionSettings(
+    @PrimaryKey val id: Int = 1,
+    val firstFittingPercent: Double = 0.0,
+    val secondFittingPercent: Double = 0.0,
+    val thirdFittingPercent: Double = 0.0,
+    val completionPercent: Double = 0.0,
+    val repairPercent: Double = 0.0
+)
+
+/** Snapshotted worker earning; eventKey prevents duplicate commission for one milestone. */
+@Entity(tableName = "staff_commissions", indices = [Index(value = ["eventKey"], unique = true), Index(value = ["staffId"])])
+data class StaffCommission(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val staffId: Long,
+    val garmentId: Long? = null,
+    val repairOrderId: Long? = null,
+    val eventKey: String,
+    val description: String,
+    val baseAmountToman: Long,
+    val percent: Double,
+    val amountToman: Long,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
 @Entity(tableName = "rate_sheets")
 data class RateSheet(@PrimaryKey(autoGenerate = true) val id: Long = 0, val title: String, val effectiveFromJalali: String, val isActive: Boolean = false, val createdAt: Long = System.currentTimeMillis())
 
