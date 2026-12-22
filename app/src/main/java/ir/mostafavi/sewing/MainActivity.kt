@@ -283,7 +283,7 @@ class MainActivity : ComponentActivity() {
                             onOpenMeasurements = { tab = 10 }
                         )
                         1 -> OrderScreen(
-                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, Modifier.padding(padding),
+                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, staffCommissions, Modifier.padding(padding),
                             onSave = { customerId, garmentDrafts, description, due, advance, initialStage, orderDate, advanceDate, deliveredDate ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
@@ -1785,6 +1785,7 @@ private fun OrderScreen(
     orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
     patternCovers: List<PatternCover>,
     sewingPatterns: List<SewingPattern>,
+    staffCommissions: List<StaffCommission>,
     modifier: Modifier = Modifier,
     onSave: (Long, List<GarmentDraft>, String, String, Long, String, String, String, String) -> Unit,
     onUpdate: (SewingOrder, List<GarmentDraft>, Long) -> Unit,
@@ -2103,6 +2104,15 @@ private fun OrderScreen(
                         Text("مشتری: $customer")
                         Text("تاریخ ثبت: ${java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa")).format(java.util.Date(order.createdAt))}", style = MaterialTheme.typography.bodySmall)
                         val orderItems = matchingOrderGarments.filter { it.first.id == order.id }.map { it.second }
+                        val allOrderGarments = garments.filter { it.orderId == order.id }
+                        val orderWages = allOrderGarments.sumOf { it.wageToman }
+                        val orderDirectCosts = allOrderGarments.sumOf { it.suppliesCostToman + it.laborCostToman + it.otherCostToman }
+                        val orderCommissions = staffCommissions.filter { commission -> commission.garmentId != null && allOrderGarments.any { it.id == commission.garmentId } }.sumOf { it.amountToman }
+                        val orderProfit = orderWages - orderDirectCosts - orderCommissions
+                        Text("اجرت کل سفارش: ${,d(orderWages)) تومان")
+                        Text("هزینه‌های مستقیم: ${,d(orderDirectCosts)) تومان")
+                        Text("درصد چرخکارها: ${,d(orderCommissions)) تومان")
+                        Text("سود تقریبی این سفارش: ${,d(orderProfit)) تومان", fontWeight = FontWeight.Bold, color = if (orderProfit >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                         if (orderItems.isNotEmpty()) {
                             Text("تعداد لباس: ${orderItems.size}", style = MaterialTheme.typography.bodySmall)
                             orderItems.forEach { garment ->
