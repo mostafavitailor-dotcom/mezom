@@ -756,11 +756,8 @@ class MainActivity : ComponentActivity() {
                             onAddMember = { member -> lifecycleScope.launch { db.staffMemberDao().insert(member) } },
                             onUpdateMember = { member -> lifecycleScope.launch { db.staffMemberDao().update(member) } },
                             onDeleteMember = { member -> lifecycleScope.launch {
-                                db.withTransaction {
-                                    staffPayments.filter { it.staffId == member.id }.forEach { db.staffPaymentDao().deleteById(it.id) }
-                                    db.staffCommissionDao().deleteForStaff(member.id)
-                                    db.staffMemberDao().deleteById(member.id)
-                                }
+                                // Archive instead of deleting: keep payroll and earned-commission history intact.
+                                db.staffMemberDao().update(member.copy(isActive = false))
                             } },
                             onAddPayment = { payment -> lifecycleScope.launch { db.staffPaymentDao().insert(payment) } },
                             onDeletePayment = { payment -> lifecycleScope.launch { db.staffPaymentDao().deleteById(payment.id) } },
@@ -4425,8 +4422,8 @@ private fun StaffScreen(
         }, dismissButton = { TextButton(onClick = { editTarget = null }) { Text("انصراف") } })
     }
     deleteTarget?.let { target ->
-        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("حذف نیروی مزون") }, text = { Text("با حذف این فرد، سوابق پرداخت حقوق او نیز حذف می‌شود. ادامه می‌دهی؟") }, confirmButton = {
-            TextButton(onClick = { onDeleteMember(target); if (selectedStaffId == target.id) selectedStaffId = null; deleteTarget = null }) { Text("حذف") }
+        AlertDialog(onDismissRequest = { deleteTarget = null }, title = { Text("غیرفعال‌کردن نیروی مزون") }, text = { Text("این نیرو از فهرست افراد قابل واگذاری خارج می‌شود، اما سوابق پورسانت و پرداخت‌های قبلی او برای گزارش‌ها حفظ خواهد شد.") }, confirmButton = {
+            TextButton(onClick = { onDeleteMember(target); if (selectedStaffId == target.id) selectedStaffId = null; deleteTarget = null }) { Text("غیرفعال‌کردن") }
         }, dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("انصراف") } })
     }
 }
