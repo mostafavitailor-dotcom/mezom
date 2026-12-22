@@ -310,6 +310,7 @@ interface RateSheetDao {
  @Insert suspend fun insert(sheet: RateSheet): Long
  @Update suspend fun update(sheet: RateSheet)
  @Query("SELECT * FROM rate_sheets ORDER BY effectiveFromJalali DESC, id DESC") fun observeAll(): Flow<List<RateSheet>>
+ @Query("SELECT * FROM rate_sheets ORDER BY effectiveFromJalali DESC, id DESC") suspend fun getAll(): List<RateSheet>
  @Query("SELECT * FROM rate_sheets WHERE isActive = 1 ORDER BY id DESC LIMIT 1") fun observeActive(): Flow<RateSheet?>
  @Query("UPDATE rate_sheets SET isActive = 0") suspend fun deactivateAll()
 }
