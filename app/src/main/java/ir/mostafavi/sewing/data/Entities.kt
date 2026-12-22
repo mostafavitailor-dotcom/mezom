@@ -45,6 +45,8 @@ data class Garment(
     @ColumnInfo(defaultValue = "0") val suppliesCostToman: Long = 0,
     @ColumnInfo(defaultValue = "0") val laborCostToman: Long = 0,
     @ColumnInfo(defaultValue = "0") val otherCostToman: Long = 0,
+    @ColumnInfo(defaultValue = "0") val sewingAssignedToSelf: Boolean = false,
+    val sewingAssignedStaffId: Long? = null,
     val photoUri: String? = null,
     val patternId: Long? = null
 )
