@@ -3594,7 +3594,7 @@ private fun GarmentWorkflowScreen(
             title = { Text("تعیین مسئول دوخت") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("لباس: \${target.garmentName}")
+                    Text("لباس: ${target.garmentName}")
                     TextButton(onClick = {
                         onUpdateGarment(target.copy(sewingAssignedToSelf = true, sewingAssignedStaffId = null))
                         sewingAssignmentTarget = null
