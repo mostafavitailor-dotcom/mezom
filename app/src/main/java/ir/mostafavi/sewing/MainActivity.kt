@@ -123,6 +123,68 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(db) { db.sewingPatternDao().observeAll().collect { sewingPatterns = it } }
                 LaunchedEffect(db) { db.staffMemberDao().observeAll().collect { staffMembers = it } }
                 LaunchedEffect(db) { db.staffPaymentDao().observeAll().collect { staffPayments = it } }
+                LaunchedEffect(db) {
+                    db.withTransaction {
+                        var sheets = db.rateSheetDao().getAll()
+                        if (sheets.isEmpty()) {
+                            val id = db.rateSheetDao().insert(RateSheet(title = "نرخ‌نامه اول", effectiveFromJalali = "1405/09/01", isActive = true))
+                            val initial = listOf(
+                                Triple("کت و کت‌وشلوار", "کت ساده بدون آستر", 2500000L),
+                                Triple("کت و کت‌وشلوار", "کت با آستر جلو", 3000000L),
+                                Triple("کت و کت‌وشلوار", "کت با آستر کامل", 4500000L),
+                                Triple("کت و کت‌وشلوار", "کت‌وشلوار ساده بدون آستر", 3500000L),
+                                Triple("کت و کت‌وشلوار", "کت‌وشلوار با آستر جلو", 4000000L),
+                                Triple("کت و کت‌وشلوار", "کت‌وشلوار با آستر کامل", 5500000L),
+                                Triple("شلوار زنانه", "شلوار کمرکش ساده", 700000L),
+                                Triple("شلوار زنانه", "شلوار کمردار ساده", 1000000L),
+                                Triple("شلوار زنانه", "شلوار پیله‌دار", 1200000L),
+                                Triple("شلوار زنانه", "شلوار با جیب جلو", 1300000L),
+                                Triple("شلوار زنانه", "شلوار پیله‌دار با جیب جلو", 1500000L),
+                                Triple("شلوار زنانه", "شلوار با جیب جلو و پشت", 1500000L),
+                                Triple("پیراهن مجلسی", "پارچه ساده، بدون آستر", 4000000L),
+                                Triple("پیراهن مجلسی", "پارچه ساده، با آستر", 5000000L),
+                                Triple("پیراهن مجلسی", "پارچه کارشده، بدون آستر", 7000000L),
+                                Triple("پیراهن مجلسی", "پارچه کارشده، با آستر", 10000000L),
+                                Triple("پیراهن مجلسی", "پارچه ساده، با زیرسارافن", 10000000L),
+                                Triple("پیراهن مجلسی", "پارچه کارشده، با زیرسارافن", 15000000L),
+                                Triple("لباس روزمره", "مانتو", 1500000L),
+                                Triple("لباس روزمره", "شومیز", 1000000L),
+                                Triple("لباس روزمره", "سارافن", 1000000L),
+                                Triple("لباس روزمره", "تاپ", 700000L),
+                                Triple("لباس روزمره", "جلیقه", 1000000L),
+                                Triple("لباس روزمره", "دامن کم‌چین", 700000L),
+                                Triple("لباس روزمره", "دامن کمردار", 1000000L),
+                                Triple("لباس روزمره", "اورال یا سرهمی", 2500000L),
+                                Triple("لباس زمستانی", "پالتو، بارانی و ترنچ ساده بدون آستر", 3000000L),
+                                Triple("لباس زمستانی", "پالتو، بارانی و ترنچ با آستر کامل", 5000000L),
+                                Triple("لباس زمستانی", "پافر", 3500000L),
+                                Triple("لباس زمستانی", "کاپشن", 3500000L),
+                                Triple("لباس زمستانی", "هودی", 1500000L),
+                                Triple("لباس زمستانی", "سویشرت", 1500000L),
+                                Triple("لباس زمستانی", "شنل", 2000000L),
+                                Triple("لباس زمستانی", "پانچو", 2000000L),
+                                Triple("لباس زمستانی", "جلیقه پشمی", 1000000L),
+                                Triple("لباس زمستانی", "جلیقه پفی", 2000000L),
+                                Triple("لباس زمستانی", "مانتوی زمستانی با پارچه ضخیم", 2000000L),
+                                Triple("لباس زمستانی", "شلوار ضخیم", 1500000L)
+                            )
+                            db.sewingRateDao().insertAll(initial.map { (category, model, price) -> SewingRate(rateSheetId = id, category = category, model = model, basePriceToman = price) })
+                        } else {
+                            val active = sheets.firstOrNull { it.isActive } ?: sheets.maxBy { it.id }
+                            if (db.sewingRateDao().getForSheet(active.id).isEmpty()) {
+                                val initial = listOf(
+                                    Triple("کت و کت‌وشلوار", "کت ساده بدون آستر", 2500000L), Triple("کت و کت‌وشلوار", "کت با آستر جلو", 3000000L), Triple("کت و کت‌وشلوار", "کت با آستر کامل", 4500000L),
+                                    Triple("کت و کت‌وشلوار", "کت‌وشلوار ساده بدون آستر", 3500000L), Triple("کت و کت‌وشلوار", "کت‌وشلوار با آستر جلو", 4000000L), Triple("کت و کت‌وشلوار", "کت‌وشلوار با آستر کامل", 5500000L),
+                                    Triple("شلوار زنانه", "شلوار کمرکش ساده", 700000L), Triple("شلوار زنانه", "شلوار کمردار ساده", 1000000L), Triple("شلوار زنانه", "شلوار پیله‌دار", 1200000L), Triple("شلوار زنانه", "شلوار با جیب جلو", 1300000L), Triple("شلوار زنانه", "شلوار پیله‌دار با جیب جلو", 1500000L), Triple("شلوار زنانه", "شلوار با جیب جلو و پشت", 1500000L),
+                                    Triple("پیراهن مجلسی", "پارچه ساده، بدون آستر", 4000000L), Triple("پیراهن مجلسی", "پارچه ساده، با آستر", 5000000L), Triple("پیراهن مجلسی", "پارچه کارشده، بدون آستر", 7000000L), Triple("پیراهن مجلسی", "پارچه کارشده، با آستر", 10000000L), Triple("پیراهن مجلسی", "پارچه ساده، با زیرسارافن", 10000000L), Triple("پیراهن مجلسی", "پارچه کارشده، با زیرسارافن", 15000000L),
+                                    Triple("لباس روزمره", "مانتو", 1500000L), Triple("لباس روزمره", "شومیز", 1000000L), Triple("لباس روزمره", "سارافن", 1000000L), Triple("لباس روزمره", "تاپ", 700000L), Triple("لباس روزمره", "جلیقه", 1000000L), Triple("لباس روزمره", "دامن کم‌چین", 700000L), Triple("لباس روزمره", "دامن کمردار", 1000000L), Triple("لباس روزمره", "اورال یا سرهمی", 2500000L),
+                                    Triple("لباس زمستانی", "پالتو، بارانی و ترنچ ساده بدون آستر", 3000000L), Triple("لباس زمستانی", "پالتو، بارانی و ترنچ با آستر کامل", 5000000L), Triple("لباس زمستانی", "پافر", 3500000L), Triple("لباس زمستانی", "کاپشن", 3500000L), Triple("لباس زمستانی", "هودی", 1500000L), Triple("لباس زمستانی", "سویشرت", 1500000L), Triple("لباس زمستانی", "شنل", 2000000L), Triple("لباس زمستانی", "پانچو", 2000000L), Triple("لباس زمستانی", "جلیقه پشمی", 1000000L), Triple("لباس زمستانی", "جلیقه پفی", 2000000L), Triple("لباس زمستانی", "مانتوی زمستانی با پارچه ضخیم", 2000000L), Triple("لباس زمستانی", "شلوار ضخیم", 1500000L)
+                                )
+                                db.sewingRateDao().insertAll(initial.map { (category, model, price) -> SewingRate(rateSheetId = active.id, category = category, model = model, basePriceToman = price) })
+                            }
+                        }
+                    }
+                }
                 LaunchedEffect(db) { db.rateSheetDao().observeAll().collect { rateSheets = it } }
                 LaunchedEffect(db, activeRateSheet?.id) { val id = activeRateSheet?.id; if (id != null) db.sewingRateDao().observeForSheet(id).collect { activeRates = it } else activeRates = emptyList() }
                 LaunchedEffect(orders, garments) {
