@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity() {
                             repairPayments = repairPayments, expenses = expenses, staffPayments = staffPayments,
                             onSelect = { tab = it }
                         )
-                        0 -> CustomerScreen(customers, orders, customerMeasurements, measurementTemplates, garments, garmentCorrections, orderMeasurementSnapshots, Modifier.padding(padding),
+                        0 -> CustomerScreen(customers, orders, customerMeasurements, measurementTemplates, garments, garmentCorrections, orderMeasurementSnapshots, repairs, payments, repairPayments, Modifier.padding(padding),
                             onSave = { n, p, book, page -> lifecycleScope.launch { db.customerDao().insert(Customer(fullName = n, phone = p, notebookName = book, notebookPage = page)) } },
                             onUpdate = { customer -> lifecycleScope.launch { db.customerDao().update(customer) } },
                             onAddMeasurement = { measurement -> lifecycleScope.launch {
@@ -820,6 +820,9 @@ private fun CustomerScreen(
     garments: List<Garment>,
     corrections: List<GarmentCorrection>,
     orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
+    repairs: List<RepairOrder>,
+    payments: List<Payment>,
+    repairPayments: List<RepairPayment>,
     modifier: Modifier = Modifier,
     onSave: (String, String, String, String) -> Unit,
     onUpdate: (Customer) -> Unit,
@@ -1111,7 +1114,31 @@ private fun CustomerScreen(
                             HorizontalDivider()
                             val history = orders.filter { it.customerId == c.id }
                             val customerOrderIds = history.map { it.id }.toSet()
+                            val customerRepairs = repairs.filter { it.customerId == c.id }
+                            val customerRepairIds = customerRepairs.map { it.id }.toSet()
+                            val customerReceived = payments.filter { it.orderId in customerOrderIds }.sumOf { it.amountToman } +
+                                repairPayments.filter { it.repairOrderId in customerRepairIds }.sumOf { it.amountToman }
                             val customerGarments = garments.filter { it.orderId in customerOrderIds }
+                            val totalOrderWage = history.sumOf { it.wageToman } + customerRepairs.sumOf { it.priceToman }
+                            val remainingCustomerBalance = (totalOrderWage - customerReceived).coerceAtLeast(0L)
+                            val moneyFmt = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
+                            Text("خلاصه مالی مشتری", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("مجموع اجرت سفارش‌ها و تعمیرات: ${moneyFmt.format(totalOrderWage)} تومان")
+                                    Text("مجموع دریافتی ثبت‌شده: ${moneyFmt.format(customerReceived)} تومان")
+                                    Text("مانده تقریبی: ${moneyFmt.format(remainingCustomerBalance)} تومان",
+                                        color = if (remainingCustomerBalance > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold)
+                                    Text("مانده بر اساس اجرت کل سفارش و پرداخت‌های ثبت‌شده محاسبه شده؛ تخفیف یا هزینه‌های خارج از ثبت ممکن است در آن لحاظ نشده باشد.",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Text("سفارش‌های تعمیرات: ${customerRepairs.size}", style = MaterialTheme.typography.bodyMedium)
+                            customerRepairs.forEach { repair ->
+                                val paid = repairPayments.filter { it.repairOrderId == repair.id }.sumOf { it.amountToman }
+                                Text("• ${repair.garmentName} | مبلغ: ${moneyFmt.format(repair.priceToman)} | دریافتی: ${moneyFmt.format(paid)} تومان")
+                            }
                             val garmentById = customerGarments.associateBy { it.id }
                             val customerCorrections = corrections.filter { it.garmentId in garmentById.keys }
                             val galleryPhotos = buildList {
@@ -1223,6 +1250,20 @@ private fun CustomerScreen(
                     ) { Text("ذخیره تغییرات مشتری") }
 
                     HorizontalDivider()
+                    val fullCustomerOrders = orders.filter { it.customerId == customer.id }
+                    val fullOrderIds = fullCustomerOrders.map { it.id }.toSet()
+                    val fullCustomerRepairs = repairs.filter { it.customerId == customer.id }
+                    val fullRepairIds = fullCustomerRepairs.map { it.id }.toSet()
+                    val fullReceived = payments.filter { it.orderId in fullOrderIds }.sumOf { it.amountToman } +
+                        repairPayments.filter { it.repairOrderId in fullRepairIds }.sumOf { it.amountToman }
+                    val fullTotal = fullCustomerOrders.sumOf { it.wageToman } + fullCustomerRepairs.sumOf { it.priceToman }
+                    val fullMoneyFmt = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
+                    Text("خلاصه مالی و سفارش‌ها", style = MaterialTheme.typography.titleLarge)
+                    Text("تعداد سفارش دوخت: ${fullCustomerOrders.size} | تعمیرات: ${fullCustomerRepairs.size}")
+                    Text("مجموع اجرت: ${fullMoneyFmt.format(fullTotal)} تومان")
+                    Text("مجموع دریافتی: ${fullMoneyFmt.format(fullReceived)} تومان")
+                    Text("مانده تقریبی: ${fullMoneyFmt.format((fullTotal - fullReceived).coerceAtLeast(0L))} تومان",
+                        color = if (fullTotal > fullReceived) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                     Text("اندازه‌های ثبت‌شده", style = MaterialTheme.typography.titleLarge)
                     val customerMeasurementsFull = measurements.filter { it.customerId == customer.id }
                     if (customerMeasurementsFull.isEmpty()) {
