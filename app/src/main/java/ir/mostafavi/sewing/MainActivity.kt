@@ -6,6 +6,15 @@ import android.content.Intent
 import android.provider.ContactsContract
 import android.widget.ImageView
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import java.io.FileOutputStream
 import android.content.Context
 import androidx.core.content.FileProvider
 import java.io.File
@@ -46,6 +55,49 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+
+
+private fun createRateCategoryImage(context: Context, category: String, lines: List<String>, validity: String): Uri {
+    val body = buildString {
+        append("مزون مصطفوی\n")
+        append("نرخ اجرت دوخت • $category\n")
+        append("اعتبار از $validity\n\n")
+        lines.forEach { append(it).append("\n") }
+        append("\nقیمت‌ها اجرت شروع دوخت هستند. پارچه توسط مشتری تهیه می‌شود.\n")
+        append("قیمت نهایی با توجه به مدل و جزئیات دوخت تعیین می‌شود.")
+    }
+    val width = 960
+    val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(45, 35, 50)
+        textSize = 39f
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+    val layout = StaticLayout.Builder.obtain(body, 0, body.length, textPaint, width - 100)
+        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+        .setTextDirection(android.text.TextDirectionHeuristics.RTL)
+        .setIncludePad(true)
+        .setLineSpacing(12f, 1.15f)
+        .build()
+    val height = layout.height + 160
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(Color.rgb(255, 250, 253))
+    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(105, 75, 160)
+        style = Paint.Style.STROKE
+        strokeWidth = 8f
+    }
+    canvas.drawRoundRect(22f, 22f, width - 22f, height - 22f, 34f, 34f, border)
+    canvas.save()
+    canvas.translate(50f, 70f)
+    layout.draw(canvas)
+    canvas.restore()
+    val directory = File(context.cacheDir, "shared_receipts").apply { mkdirs() }
+    val file = File(directory, "rate_" + System.currentTimeMillis() + ".png")
+    FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    bitmap.recycle()
+    return FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+}
 
 private fun createPhotoCaptureUri(context: Context, prefix: String): Uri {
     val directory = File(context.filesDir, "captured_images").apply { mkdirs() }
