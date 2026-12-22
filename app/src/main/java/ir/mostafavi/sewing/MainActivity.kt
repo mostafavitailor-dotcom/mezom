@@ -283,7 +283,7 @@ class MainActivity : ComponentActivity() {
                             onOpenMeasurements = { tab = 10 }
                         )
                         1 -> OrderScreen(
-                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, staffCommissions, Modifier.padding(padding),
+                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, staffCommissions, activeRates, activeRateSheet, Modifier.padding(padding),
                             onSave = { customerId, garmentDrafts, description, due, advance, initialStage, orderDate, advanceDate, deliveredDate ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
@@ -1786,6 +1786,8 @@ private fun OrderScreen(
     patternCovers: List<PatternCover>,
     sewingPatterns: List<SewingPattern>,
     staffCommissions: List<StaffCommission>,
+    activeRates: List<SewingRate>,
+    activeRateSheet: RateSheet?,
     modifier: Modifier = Modifier,
     onSave: (Long, List<GarmentDraft>, String, String, Long, String, String, String, String) -> Unit,
     onUpdate: (SewingOrder, List<GarmentDraft>, Long) -> Unit,
@@ -1815,6 +1817,8 @@ private fun OrderScreen(
     var orderHistoryLastMonthOnly by remember { mutableStateOf(false) }
     var patternPickerIndex by remember { mutableIntStateOf(-1) }
     var patternPickerSearch by remember { mutableStateOf("") }
+    var ratePickerIndex by remember { mutableIntStateOf(-1) }
+    var ratePickerEditing by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var photoTargetIndex by remember { mutableIntStateOf(-1) }
     var editPhotoTargetIndex by remember { mutableIntStateOf(-1) }
@@ -1938,6 +1942,11 @@ private fun OrderScreen(
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(name = value) } },
                         label = { Text("نوع لباس؛ مثلاً مانتو، شلوار، شومیز") }, modifier = Modifier.fillMaxWidth(), singleLine = true
                     )
+                    OutlinedButton(onClick = { ratePickerEditing = false; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
+                        Text("برآورد اجرت از نرخ‌نامه فعال")
+                    }
+                    Text("نرخ‌نامه: ${activeRateSheet?.title ?: "ثبت نشده"} • اعتبار از ${activeRateSheet?.effectiveFromJalali ?: "—"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
                     val selectedPattern = sewingPatterns.firstOrNull { it.id == draft.patternId }
                     val selectedCover = patternCovers.firstOrNull { it.id == selectedPattern?.coverId }
                     OutlinedButton(onClick = { patternPickerEditing = false; patternPickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
@@ -2234,6 +2243,42 @@ private fun OrderScreen(
             confirmButton = { TextButton(onClick = { historyTarget = null }) { Text("بستن") } }
         )
     }
+    if (ratePickerIndex >= 0 && (if (ratePickerEditing) ratePickerIndex in editGarmentDrafts.indices else ratePickerIndex in garmentDrafts.indices)) {
+        AlertDialog(
+            onDismissRequest = { ratePickerIndex = -1 },
+            title = { Text("برآورد اجرت از نرخ‌نامه") },
+            text = {
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("نسخه فعال: ${activeRateSheet?.title ?: "بدون نرخ‌نامه"} • اعتبار از ${activeRateSheet?.effectiveFromJalali ?: "—"}")
+                    Text("نرخ‌های زیر مبلغ پایه هستند. پس از انتخاب، با توجه به جنس پارچه، یقه، آستر، جیب، برش و میزان کار، مبلغ نهایی را در فیلد اجرت اصلاح کن.")
+                    if (activeRates.isEmpty()) Text("برای نرخ‌نامه فعال قیمتی ثبت نشده است.", color = MaterialTheme.colorScheme.error)
+                    activeRates.groupBy { it.category }.forEach { (category, entries) ->
+                        Text(category, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        entries.forEach { rate ->
+                            TextButton(onClick = {
+                                if (ratePickerEditing) {
+                                    editGarmentDrafts = editGarmentDrafts.toMutableList().also { list ->
+                                        list[ratePickerIndex] = list[ratePickerIndex].copy(name = rate.model, wageToman = rate.basePriceToman.toString())
+                                    }
+                                } else {
+                                    garmentDrafts = garmentDrafts.toMutableList().also { list ->
+                                        list[ratePickerIndex] = list[ratePickerIndex].copy(name = rate.model, wageToman = rate.basePriceToman.toString())
+                                    }
+                                }
+                                ratePickerIndex = -1
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(rate.model, Modifier.weight(1f))
+                                    Text("${java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")).format(rate.basePriceToman)} تومان")
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { ratePickerIndex = -1 }) { Text("بستن") } }
+        )
+    }
     if (patternPickerIndex >= 0 && (if (patternPickerEditing) patternPickerIndex in editGarmentDrafts.indices else patternPickerIndex in garmentDrafts.indices)) {
         val patternQuery = patternPickerSearch.trim()
         val matchingPatterns = sewingPatterns.filter { pattern ->
@@ -2313,7 +2358,9 @@ private fun OrderScreen(
                                 }
                                 OutlinedTextField(draft.fabric, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(fabric = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("نوع پارچه") })
                                 OutlinedTextField(draft.details, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(details = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("مدل") }, minLines = 2)
-                                OutlinedTextField(draft.wageToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("اجرت دوخت (تومان)") }, singleLine = true)
+                                OutlinedButton(onClick = { ratePickerEditing = true; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) { Text("برآورد اجرت از نرخ‌نامه فعال") }
+                    Text("نرخ‌نامه: ${activeRateSheet?.title ?: "ثبت نشده"} • اعتبار از ${activeRateSheet?.effectiveFromJalali ?: "—"}", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(draft.wageToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("اجرت نهایی دوخت (تومان)") }, singleLine = true)
                                 OutlinedTextField(draft.suppliesCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("هزینه خرج‌کار و لوازم (تومان)") })
                                 OutlinedTextField(draft.laborCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(laborCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("دستمزد خیاط یا همکار (تومان)") })
                                 OutlinedTextField(draft.otherCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("سایر هزینه مستقیم (تومان)") })
