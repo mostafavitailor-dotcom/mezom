@@ -643,10 +643,12 @@ class MainActivity : ComponentActivity() {
                                     )) {
                                         val eventKey = "garment:${garment.id}:assigned"
                                         db.staffCommissionDao().deleteByEventKey(eventKey)
-                                        if (garment.sewingAssignedStaffId != null && garment.sewingWorkerPercent != null) {
+                                        db.staffCommissionDao().deleteStageCommissionsForGarment(garment.id, eventKey)
+                                        val workerId = garment.sewingAssignedStaffId.takeIf { !garment.sewingAssignedToSelf }
+                                        if (workerId != null && garment.sewingWorkerPercent != null) {
                                             val percent = garment.sewingWorkerPercent.coerceIn(0.0, 100.0)
                                             db.staffCommissionDao().insertIfAbsent(StaffCommission(
-                                                staffId = garment.sewingAssignedStaffId,
+                                                staffId = workerId,
                                                 garmentId = garment.id,
                                                 eventKey = eventKey,
                                                 description = "${garment.garmentName} • سهم خیاط",
@@ -654,6 +656,27 @@ class MainActivity : ComponentActivity() {
                                                 percent = percent,
                                                 amountToman = kotlin.math.round(garment.wageToman * percent / 100.0).toLong()
                                             ))
+                                        } else if (workerId != null) {
+                                            val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
+                                            db.garmentStageCheckDao().getCompletedForGarment(garment.id).forEach { check ->
+                                                val percent = when (check.stage) {
+                                                    GarmentWorkflowStages.FIRST_FITTING -> policy.firstFittingPercent
+                                                    GarmentWorkflowStages.SECOND_FITTING -> policy.secondFittingPercent
+                                                    GarmentWorkflowStages.THIRD_FITTING -> policy.thirdFittingPercent
+                                                    GarmentWorkflowStages.READY_FOR_DELIVERY -> policy.completionPercent
+                                                    else -> 0.0
+                                                }.coerceIn(0.0, 100.0)
+                                                if (percent > 0.0) db.staffCommissionDao().insertIfAbsent(StaffCommission(
+                                                    staffId = workerId,
+                                                    garmentId = garment.id,
+                                                    eventKey = "garment:${garment.id}:${check.stage}",
+                                                    description = "${garment.garmentName} • ${check.stage}",
+                                                    baseAmountToman = garment.wageToman,
+                                                    percent = percent,
+                                                    amountToman = kotlin.math.round(garment.wageToman * percent / 100.0).toLong(),
+                                                    createdAtMillis = check.completedAtMillis ?: System.currentTimeMillis()
+                                                ))
+                                            }
                                         }
                                     }
                                     val total = db.garmentDao().getForOrderOnce(garment.orderId).sumOf { it.wageToman }
@@ -781,14 +804,28 @@ class MainActivity : ComponentActivity() {
                             } },
                             onUpdate = { repair -> lifecycleScope.launch {
                                 db.withTransaction {
-                                    db.staffCommissionDao().deleteByEventKey("repair:${repair.id}:assigned")
+                                    val assignedKey = "repair:${repair.id}:assigned"
+                                    val completedKey = "repair:${repair.id}:completed"
+                                    db.staffCommissionDao().deleteByEventKey(assignedKey)
+                                    db.staffCommissionDao().deleteByEventKey(completedKey)
                                     if (repair.sewingStaffId != null && repair.repairWorkerPercent != null) {
+                                        val percent = repair.repairWorkerPercent.coerceIn(0.0, 100.0)
                                         db.staffCommissionDao().insertIfAbsent(StaffCommission(
                                             staffId = repair.sewingStaffId, repairOrderId = repair.id,
-                                            eventKey = "repair:${repair.id}:assigned",
+                                            eventKey = assignedKey,
                                             description = "سهم تعمیر ${repair.garmentName}",
-                                            baseAmountToman = repair.priceToman, percent = repair.repairWorkerPercent,
-                                            amountToman = kotlin.math.round(repair.priceToman * repair.repairWorkerPercent / 100.0).toLong()
+                                            baseAmountToman = repair.priceToman, percent = percent,
+                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong()
+                                        ))
+                                    } else if (repair.status == "تکمیل‌شده" && repair.sewingStaffId != null) {
+                                        val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
+                                        val percent = policy.repairPercent.coerceIn(0.0, 100.0)
+                                        db.staffCommissionDao().insertIfAbsent(StaffCommission(
+                                            staffId = repair.sewingStaffId, repairOrderId = repair.id,
+                                            eventKey = completedKey,
+                                            description = "تعمیر ${repair.garmentName} • تکمیل",
+                                            baseAmountToman = repair.priceToman, percent = percent,
+                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong()
                                         ))
                                     }
                                     db.repairOrderDao().update(repair)
