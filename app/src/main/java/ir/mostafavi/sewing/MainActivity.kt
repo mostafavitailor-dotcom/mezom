@@ -5333,6 +5333,8 @@ private fun StaffScreen(
 
 @Composable
 private fun FinancialPeriodReport(
+    orders: List<SewingOrder>,
+    garments: List<Garment>,
     payments: List<Payment>,
     repairPayments: List<RepairPayment>,
     expenses: List<Expense>,
@@ -5348,6 +5350,9 @@ private fun FinancialPeriodReport(
     val inRange: (String) -> Boolean = { raw -> JalaliDate.normalize(raw)?.let { validRange && it >= from && it <= to } == true }
     val sewingIncome = safeTomanTotal(payments.filter { inRange(it.paymentDateJalali) }.map { it.amountToman })
     val repairIncome = safeTomanTotal(repairPayments.filter { inRange(it.paymentDateJalali) }.map { it.amountToman })
+    // خرج‌کار ثبت‌شده برای مشتریان، جدا از دریافتی نقدی گزارش می‌شود تا با پرداخت‌ها دوباره‌شماری نشود.
+    val periodOrderIds = orders.filter { inRange(JalaliDate.dateOf(it.createdAt)) }.map { it.id }.toSet()
+    val customerSuppliesCharges = safeTomanTotal(garments.filter { it.orderId in periodOrderIds }.map { it.suppliesCostToman })
     val periodExpenses = expenses.filter { inRange(it.expenseDateJalali) }
     val normalExpenses = safeTomanTotal(periodExpenses.map { it.amountToman })
     val periodRepairExpenses = repairExpenses.filter { inRange(it.expenseDateJalali) }
@@ -5369,6 +5374,8 @@ private fun FinancialPeriodReport(
                 Text("بازه تاریخ معتبر نیست؛ تاریخ شروع و پایان را بررسی کن.", color = MaterialTheme.colorScheme.error)
             } else {
                 ReportLine("دریافتی سفارش‌های دوخت", sewingIncome)
+                ReportLine("خرج‌کار ثبت‌شده برای دریافت از مشتری", customerSuppliesCharges)
+                Text("مبلغ خرج‌کار جدا از دریافتی نقدی نمایش داده شده و در جمع درآمد نقدی دوباره محاسبه نمی‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ReportLine("دریافتی تعمیرات", repairIncome)
                 ReportLine("مجموع درآمد نقدی", totalIncome, emphasize = true)
                 HorizontalDivider()
@@ -5506,7 +5513,7 @@ private fun ReportsScreen(
         Text("گزارش مدیریتی مزون", style = MaterialTheme.typography.titleLarge)
         Text("تاریخ امروز: $today", style = MaterialTheme.typography.bodySmall)
         ProductionSearchReport(customers = customers, orders = orders, garments = garments, sewingPatterns = sewingPatterns)
-        FinancialPeriodReport(payments = payments, repairPayments = repairPayments, expenses = expenses, repairExpenses = repairExpenses, staffPayments = staffPayments, staffMembers = staffMembers)
+        FinancialPeriodReport(orders = orders, garments = garments, payments = payments, repairPayments = repairPayments, expenses = expenses, repairExpenses = repairExpenses, staffPayments = staffPayments, staffMembers = staffMembers)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportMetric("مشتریان", customers.size.toString(), Modifier.weight(1f))
             ReportMetric("سفارش‌ها", orders.size.toString(), Modifier.weight(1f))
