@@ -22,7 +22,7 @@ object CustomerPerformanceCalculator {
         else -> left + right
     }
 
-    private fun safeSubtract(left: Long, right: Long): Long = when {
+    internal fun safeSubtract(left: Long, right: Long): Long = when {
         right < 0L && left > Long.MAX_VALUE + right -> Long.MAX_VALUE
         right > 0L && left < Long.MIN_VALUE + right -> Long.MIN_VALUE
         else -> left - right
