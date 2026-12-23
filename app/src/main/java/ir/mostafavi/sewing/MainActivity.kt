@@ -2395,6 +2395,14 @@ private fun OrderScreen(
                     OutlinedButton(onClick = { ratePickerEditing = false; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
                         Text("برآورد اجرت از نرخ‌نامه فعال")
                     }
+                    OutlinedTextField(
+                        value = draft.rateBaseWageToman.toLongOrNull()?.let { "%,d".format(it) } ?: draft.rateBaseWageToman,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("قیمت پایه نرخنامه برای این مدل") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
                     Text("نرخ‌نامه: ${activeRateSheet?.title ?: "ثبت نشده"} • اعتبار از ${activeRateSheet?.effectiveFromJalali ?: "—"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                     val selectedPattern = sewingPatterns.firstOrNull { it.id == draft.patternId }
@@ -3009,6 +3017,14 @@ private fun OrderScreen(
                                 OutlinedTextField(draft.fabric, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(fabric = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("نوع پارچه") })
                                 OutlinedTextField(draft.details, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(details = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("مدل") }, minLines = 2)
                                 OutlinedButton(onClick = { ratePickerEditing = true; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) { Text("برآورد اجرت از نرخ‌نامه فعال") }
+                                OutlinedTextField(
+                                    value = draft.rateBaseWageToman.toLongOrNull()?.let { "%,d".format(it) } ?: draft.rateBaseWageToman,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("قیمت پایه نرخنامه برای این مدل") },
+                                    singleLine = true
+                                )
                     Text("نرخ‌نامه: ${activeRateSheet?.title ?: "ثبت نشده"} • اعتبار از ${activeRateSheet?.effectiveFromJalali ?: "—"}", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(draft.wageToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("اجرت نهایی دوخت (تومان)") }, singleLine = true)
 OutlinedTextField(
