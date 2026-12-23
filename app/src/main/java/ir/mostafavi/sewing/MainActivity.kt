@@ -310,6 +310,8 @@ class MainActivity : ComponentActivity() {
                                             val garmentId = db.garmentDao().insert(Garment(
                                                 orderId = orderId, garmentName = draft.name.trim(),
                                                 fabric = draft.fabric.trim(), details = draft.details.trim(),
+                                                stage = initialStage,
+                                                deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(initialStage)) System.currentTimeMillis() else null,
                                                 wageToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
                                                 suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L,
                                                 laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L,
@@ -318,7 +320,7 @@ class MainActivity : ComponentActivity() {
                                             ))
                                             db.garmentStageHistoryDao().insert(GarmentStageHistory(
                                                 garmentId = garmentId, fromStage = "—",
-                                                toStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC
+                                                toStage = initialStage
                                             ))
                                             draft.patternId?.let { patternId ->
                                                 db.patternUseDao().insert(PatternUse(
@@ -2174,6 +2176,26 @@ private fun OrderScreen(
                             }) { Text("چاپ رسید") }
                             TextButton(onClick = {
                                 val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val balance = (order.wageToman - paid).coerceAtLeast(0L)
+                                val receiptText = buildString {
+                                    appendLine("رسید سفارش — مزون مصطفوی")
+                                    appendLine("شماره سفارش: ${order.id}")
+                                    appendLine("مشتری: $customer")
+                                    appendLine("عنوان سفارش: ${order.title}")
+                                    appendLine("تاریخ صدور: ${JalaliDate.today()}")
+                                    appendLine("موعد تحویل: ${order.dueDateJalali.ifBlank { "تعیین نشده" }}")
+                                    appendLine("شرح لباس‌ها:")
+                                    orderItems.forEach { item -> appendLine("• ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان") }
+                                    appendLine("جمع اجرت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("پرداخت‌شده: ${"%,d".format(paid)} تومان")
+                                    appendLine("مانده: ${"%,d".format(balance)} تومان")
+                                    appendLine("پارچه توسط مشتری تهیه می‌شود.")
+                                    appendLine("با سپاس — مزون مصطفوی")
+                                }
+                                shareReceiptPdf(context, "رسید سفارش ${order.id} - مزون مصطفوی", receiptText)
+                            }) { Text("ارسال رسید") }
+                            TextButton(onClick = {
+                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
                                 val balance = (order.wageToman - paid).coerceAtLeast(0)
                                 val invoiceHtml = buildString {
                                     append("<h1>فاکتور اجرت دوخت</h1><h2>مزون مصطفوی</h2>")
@@ -2196,6 +2218,26 @@ private fun OrderScreen(
                                 }
                                 web.loadDataWithBaseURL(null, "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><style>body{font-family:sans-serif;direction:rtl;text-align:right;line-height:1.9;margin:28px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #777;padding:8px;text-align:right}</style><body>$invoiceHtml</body></html>", "text/html", "UTF-8", null)
                             }) { Text("صدور فاکتور") }
+                            TextButton(onClick = {
+                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val balance = (order.wageToman - paid).coerceAtLeast(0L)
+                                val invoiceText = buildString {
+                                    appendLine("فاکتور اجرت دوخت — مزون مصطفوی")
+                                    appendLine("شماره فاکتور: ${order.id}")
+                                    appendLine("تاریخ: ${JalaliDate.today()}")
+                                    appendLine("مشتری: $customer")
+                                    appendLine("شرح خدمات:")
+                                    orderItems.forEachIndexed { index, item ->
+                                        appendLine("${index + 1}. ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان")
+                                    }
+                                    appendLine("جمع اجرت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("مبلغ پرداخت‌شده: ${"%,d".format(paid)} تومان")
+                                    appendLine("مانده قابل پرداخت: ${"%,d".format(balance)} تومان")
+                                    appendLine("این فاکتور بابت خدمات و اجرت دوخت است؛ پارچه توسط مشتری تهیه شده است.")
+                                    appendLine("با سپاس — مزون مصطفوی")
+                                }
+                                shareReceiptPdf(context, "فاکتور سفارش ${order.id} - مزون مصطفوی", invoiceText)
+                            }) { Text("ارسال فاکتور") }
                             TextButton(onClick = {
                                 editTarget = order; editTitle = order.title; editDescription = order.description
                                 editDue = order.dueDateJalali
@@ -2582,7 +2624,13 @@ private fun PaymentScreen(
         if (id != null) paymentDao.totalPaid(id).collect { paid = it }
         else paid = 0L
     }
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Text("ثبت و پیگیری پرداخت", style = MaterialTheme.typography.titleLarge)
 
         val today = JalaliDate.today()
