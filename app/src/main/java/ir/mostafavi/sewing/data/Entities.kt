@@ -406,6 +406,8 @@ data class SewingEstimate(
     val otherDetails: String = "",
     val difficultyLevel: String = "معمولی",
     val difficultyExtraToman: Long = 0,
+    @ColumnInfo(defaultValue = "0") val urgentPercent: Int = 0,
+    @ColumnInfo(defaultValue = "0") val urgentExtraToman: Long = 0,
     val basePriceToman: Long,
     val collarExtraToman: Long = 0,
     val sleeveExtraToman: Long = 0,
