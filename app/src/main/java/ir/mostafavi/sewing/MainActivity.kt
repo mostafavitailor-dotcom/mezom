@@ -60,6 +60,14 @@ import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 
+private fun safeTomanTotal(values: Iterable<Long>): Long = values.fold(0L) { total, value ->
+    when {
+        value > 0L && total > Long.MAX_VALUE - value -> Long.MAX_VALUE
+        value < 0L && total < Long.MIN_VALUE - value -> Long.MIN_VALUE
+        else -> total + value
+    }
+}
+
 private fun createRateCategoryImage(context: Context, category: String, lines: List<String>, validity: String): Uri {
     val body = buildString {
         append("مزون مصطفوی\n")
@@ -996,7 +1004,7 @@ private fun MainMenuDashboard(
         val related = garments.filter { it.orderId == order.id }
         due != null && due < today && (related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) })
     }
-    val received = payments.sumOf { it.amountToman } + repairPayments.sumOf { it.amountToman }
+    val received = safeTomanTotal(payments.map { it.amountToman }) + repairPayments.sumOf { it.amountToman }
     val paidOut = expenses.sumOf { it.amountToman } + staffPayments.sumOf { it.amountToman }
     val garmentWages = garments.sumOf { it.wageToman }
     val directGarmentCosts = garments.sumOf { it.suppliesCostToman + it.laborCostToman + it.otherCostToman }
@@ -3642,13 +3650,13 @@ private fun RepairScreen(
             val d = JalaliDate.normalize(expense.expenseDateJalali).orEmpty()
             expense.repairOrderId in existingRepairIds && repairReportValid && d >= repairFrom && d <= repairTo
         }
-        val repairWagesInPeriod = periodRepairs.sumOf { it.priceToman }
-        val repairReceivedInPeriod = periodRepairPayments.sumOf { it.amountToman }
-        val repairCostsInPeriod = periodRepairExpenses.sumOf { it.amountToman }
-        val repairOutstanding = repairs.sumOf { repair ->
-            val received = repairPayments.filter { it.repairOrderId == repair.id }.sumOf { it.amountToman }
+        val repairWagesInPeriod = safeTomanTotal(periodRepairs.map { it.priceToman })
+        val repairReceivedInPeriod = safeTomanTotal(periodRepairPayments.map { it.amountToman })
+        val repairCostsInPeriod = safeTomanTotal(periodRepairExpenses.map { it.amountToman })
+        val repairOutstanding = safeTomanTotal(repairs.map { repair ->
+            val received = safeTomanTotal(repairPayments.filter { it.repairOrderId == repair.id }.map { it.amountToman })
             (repair.priceToman - received).coerceAtLeast(0L)
-        }
+        })
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("گزارش تعمیرات", style = MaterialTheme.typography.titleMedium)
@@ -3674,7 +3682,7 @@ private fun RepairScreen(
                             append("تعداد تعمیرات ثبت‌شده در بازه: ${periodRepairs.size}\n")
                             append("وضعیت فعلی تکمیل‌شده: ${periodRepairs.count { it.status == "تکمیل‌شده" }}\n")
                             append("وضعیت فعلی در انتظار: ${periodRepairs.count { it.status != "تکمیل‌شده" }}\n")
-       append("مجموع اجرت تعمیرات ثبت‌شده در بازه: ${"%,d".format(periodRepairs.sumOf { it.priceToman })} تومان\n")
+       append("مجموع اجرت تعمیرات ثبت‌شده در بازه: ${"%,d".format(safeTomanTotal(periodRepairs.map { it.priceToman }))} تومان\n")
                             append("دریافتی بازه: ${"%,d".format(repairReceivedInPeriod)} تومان\n")
                             append("هزینه بازه: ${"%,d".format(repairCostsInPeriod)} تومان\n")
                             append("خالص بازه: ${"%,d".format(repairReceivedInPeriod - repairCostsInPeriod)} تومان\n")
@@ -4983,8 +4991,8 @@ private fun StaffScreen(
             validReportRange && earnedDate >= normalizedFrom && earnedDate <= normalizedTo &&
                 (reportStaffId == null || commission.staffId == reportStaffId)
         }
-        val reportEarned = reportCommissions.sumOf { it.amountToman }
-        val reportPaid = reportPayments.sumOf { it.amountToman }
+        val reportEarned = safeTomanTotal(reportCommissions.map { it.amountToman })
+        val reportPaid = safeTomanTotal(reportPayments.map { it.amountToman })
         val reportBalance = reportEarned - reportPaid
         Text("گزارش حقوق و دستمزد", style = MaterialTheme.typography.titleMedium)
         Text("بازه گزارش را به تاریخ شمسی مشخص کن؛ می‌توانی گزارش یک کارمند یا همه کارکنان را تهیه کنی.", style = MaterialTheme.typography.bodySmall)
@@ -5010,12 +5018,12 @@ private fun StaffScreen(
                     append("گزارش حقوق و دستمزد مزون مصطفوی\\n")
                     append("از $normalizedFrom تا $normalizedTo\\n\\n")
                     rows.forEach { member ->
-                        val periodEarned = reportCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
+                        val periodEarned = safeTomanTotal(reportCommissions.filter { it.staffId == member.id }.map { it.amountToman })
                         val periodRows = reportPayments.filter { it.staffId == member.id }
-                        val periodPaid = periodRows.sumOf { it.amountToman }
+                        val periodPaid = safeTomanTotal(periodRows.map { it.amountToman })
                         val periodBalance = periodEarned - periodPaid
-                        val allEarned = staffCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
-                        val allPaid = staffPayments.filter { it.staffId == member.id }.sumOf { it.amountToman }
+                        val allEarned = safeTomanTotal(staffCommissions.filter { it.staffId == member.id }.map { it.amountToman })
+                        val allPaid = safeTomanTotal(staffPayments.filter { it.staffId == member.id }.map { it.amountToman })
                         append("کارمند: ${member.fullName}\\n")
                         append("سمت: ${member.jobTitle.ifBlank { "ثبت نشده" }}\\n")
                         append("دستمزد محاسبه‌شده در بازه: ${"%,d".format(periodEarned)} تومان\\n")
@@ -5065,7 +5073,7 @@ private fun StaffScreen(
                     Text(member.fullName, style = MaterialTheme.typography.titleMedium)
                     Text(listOf(member.jobTitle, member.phone).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "سمت ثبت نشده" })
                     Text(if (member.isActive) "وضعیت: شاغل" else "وضعیت: غیرفعال")
-                    ReportLine("مجموع پرداخت ثبت‌شده", rows.sumOf { it.amountToman })
+                    ReportLine("مجموع پرداخت ثبت‌شده", safeTomanTotal(rows.map { it.amountToman }))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { selectedStaffId = member.id }) { Text("ثبت حقوق") }
                         TextButton(onClick = { onUpdateMember(member.copy(isActive = !member.isActive)) }) { Text(if (member.isActive) "غیرفعال‌کردن" else "فعال‌کردن") }
@@ -5124,17 +5132,17 @@ private fun FinancialPeriodReport(
     val to = JalaliDate.normalize(toDate).orEmpty()
     val validRange = from.isNotBlank() && to.isNotBlank() && from <= to
     val inRange: (String) -> Boolean = { raw -> JalaliDate.normalize(raw)?.let { validRange && it >= from && it <= to } == true }
-    val sewingIncome = payments.filter { inRange(it.paymentDateJalali) }.sumOf { it.amountToman }
-    val repairIncome = repairPayments.filter { inRange(it.paymentDateJalali) }.sumOf { it.amountToman }
+    val sewingIncome = safeTomanTotal(payments.filter { inRange(it.paymentDateJalali) }.map { it.amountToman })
+    val repairIncome = safeTomanTotal(repairPayments.filter { inRange(it.paymentDateJalali) }.map { it.amountToman })
     val periodExpenses = expenses.filter { inRange(it.expenseDateJalali) }
-    val normalExpenses = periodExpenses.sumOf { it.amountToman }
+    val normalExpenses = safeTomanTotal(periodExpenses.map { it.amountToman })
     val periodRepairExpenses = repairExpenses.filter { inRange(it.expenseDateJalali) }
-    val repairExpenseTotal = periodRepairExpenses.sumOf { it.amountToman }
+    val repairExpenseTotal = safeTomanTotal(periodRepairExpenses.map { it.amountToman })
     val allOperatingExpenses = normalExpenses + repairExpenseTotal
     val payroll = staffPayments.filter { inRange(it.paymentDateJalali) }
-    val payrollTotal = payroll.sumOf { it.amountToman }
+    val payrollTotal = safeTomanTotal(payroll.map { it.amountToman })
     val totalIncome = sewingIncome + repairIncome
-    val categoryTotals = (periodExpenses.groupBy { it.category.ifBlank { "سایر" } }.mapValues { (_, rows) -> rows.sumOf { it.amountToman } } + mapOf("هزینه تعمیرات" to repairExpenseTotal)).toList().sortedByDescending { it.second }
+    val categoryTotals = (periodExpenses.groupBy { it.category.ifBlank { "سایر" } }.mapValues { (_, rows) -> safeTomanTotal(rows.map { it.amountToman }) } + mapOf("هزینه تعمیرات" to repairExpenseTotal)).toList().sortedByDescending { it.second }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("گزارش مالی بازه دلخواه", style = MaterialTheme.typography.titleMedium)
@@ -5153,14 +5161,14 @@ private fun FinancialPeriodReport(
                 Text("هزینه‌های ثبت‌شده به تفکیک دسته", style = MaterialTheme.typography.titleSmall)
                 if (categoryTotals.isEmpty()) Text("هزینه‌ای در این بازه ثبت نشده است.")
                 categoryTotals.forEach { (category, amount) -> ReportLine(category, amount) }
-                ReportLine("هزینه‌های ثابت", periodExpenses.filter { ExpenseCalculator.normalizeType(it.expenseType) == ExpenseCalculator.FIXED }.sumOf { it.amountToman })
-                ReportLine("هزینه‌های متغیر", periodExpenses.filter { ExpenseCalculator.normalizeType(it.expenseType) != ExpenseCalculator.FIXED }.sumOf { it.amountToman })
+                ReportLine("هزینه‌های ثابت", safeTomanTotal(periodExpenses.filter { ExpenseCalculator.normalizeType(it.expenseType) == ExpenseCalculator.FIXED }.map { it.amountToman }))
+                ReportLine("هزینه‌های متغیر", safeTomanTotal(periodExpenses.filter { ExpenseCalculator.normalizeType(it.expenseType) != ExpenseCalculator.FIXED }.map { it.amountToman }))
                 ReportLine("هزینه‌های مستقیم تعمیرات", repairExpenseTotal)
                 ReportLine("جمع هزینه‌های جاری و تعمیرات", allOperatingExpenses, emphasize = true)
                 Text("حقوق پرداختی به تفکیک کارکنان", style = MaterialTheme.typography.titleSmall)
                 if (payroll.isEmpty()) Text("پرداخت حقوقی در این بازه ثبت نشده است.")
                 staffMembers.forEach { member ->
-                    val amount = payroll.filter { it.staffId == member.id }.sumOf { it.amountToman }
+                    val amount = safeTomanTotal(payroll.filter { it.staffId == member.id }.map { it.amountToman })
                     if (amount > 0L) ReportLine(member.fullName, amount)
                 }
                 ReportLine("جمع حقوق پرداختی", payrollTotal, emphasize = true)
@@ -5195,8 +5203,8 @@ private fun ReportsScreen(
 ) {
     val context = LocalContext.current
     val today = JalaliDate.today()
-    val totalWage = orders.sumOf { it.wageToman }
-    val totalPaid = payments.sumOf { it.amountToman }
+    val totalWage = safeTomanTotal(orders.map { it.wageToman })
+    val totalPaid = safeTomanTotal(payments.map { it.amountToman })
     val balance = totalWage - totalPaid
     val totalExpenses = ExpenseCalculator.total(expenses)
     val repairWages = repairs.fold(0L) { total, repair ->
