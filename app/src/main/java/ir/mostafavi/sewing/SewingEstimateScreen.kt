@@ -160,7 +160,7 @@ fun SewingEstimateScreen(
             item.liningExtraToman + item.pocketExtraToman + item.cuttingExtraToman +
             item.decorationExtraToman + item.otherExtraToman + item.difficultyExtraToman
         appendLine("جمع پایه و موارد اضافه: ${money.format(rateCalculated)} تومان")
-        val learningAdjustment = item.totalToman - rateCalculated
+        val learningAdjustment = item.totalToman - item.urgentExtraToman - rateCalculated
         if (learningAdjustment != 0L) {
             appendLine("تعدیل بر اساس اصلاحات قبلی: ${if (learningAdjustment > 0) "+" else ""}${money.format(learningAdjustment)} تومان")
         }
