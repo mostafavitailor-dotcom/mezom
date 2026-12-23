@@ -3713,16 +3713,20 @@ private fun RepairScreen(
                         Text("$name — ${repair.garmentName}", style = MaterialTheme.typography.titleMedium)
                         Text("مسئول تعمیر: ${staffMembers.firstOrNull { it.id == repair.sewingStaffId }?.fullName ?: "خودم"}", style = MaterialTheme.typography.bodySmall)
                         if (repair.repairDescription.isNotBlank()) Text(repair.repairDescription)
-                        val paid = repairPayments.filter { it.repairOrderId == repair.id }.fold(0L) { total, payment ->
-                            if (Long.MAX_VALUE - total < payment.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + payment.amountToman.coerceAtLeast(0L)
-                        }
-                        val balance = (repair.priceToman - paid).coerceAtLeast(0L)
-                        val credit = (paid - repair.priceToman).coerceAtLeast(0L)
-                        Text("موعد: ${repair.dueDateJalali.ifBlank { "ثبت نشده" }} | اجرت: ${"%,d".format(repair.priceToman)} تومان")
+                        val repairFinancials = RepairProfitCalculator.summarize(repair, repairPayments, repairExpenses)
+                        val paid = repairFinancials.received
+                        val balance = repairFinancials.balanceDue
+                        val credit = repairFinancials.overpaid
+                        Text("موعد: ${repair.dueDateJalali.ifBlank { "ثبت نشده" }} | اجرت: ${"%,d".format(repairFinancials.agreedPrice)} تومان")
                         Text("دریافتی: ${"%,d".format(paid)} تومان | مانده: ${"%,d".format(balance)} تومان" + if (credit > 0L) " | اضافه‌دریافتی: ${"%,d".format(credit)} تومان" else "")
-                        val directCosts = repairExpenses.filter { it.repairOrderId == repair.id }.fold(0L) { total, e -> if (Long.MAX_VALUE - total < e.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + e.amountToman.coerceAtLeast(0L) }
-                        val workerCommission = staffCommissions.filter { it.repairOrderId == repair.id }.sumOf { it.amountToman }
-                        Text("هزینه مستقیم: ${"%,d".format(directCosts)} تومان • سهم چرخکار: ${"%,d".format(workerCommission)} تومان | سود برآوردی: ${"%,d".format(repair.priceToman - directCosts - workerCommission)} تومان", style = MaterialTheme.typography.bodySmall)
+                        val directCosts = repairFinancials.directCosts
+                        val workerCommission = staffCommissions.filter { it.repairOrderId == repair.id }.fold(0L) { total, commission ->
+                            val amount = commission.amountToman.coerceAtLeast(0L)
+                            if (Long.MAX_VALUE - total < amount) Long.MAX_VALUE else total + amount
+                        }
+                        val estimatedProfit = if (Long.MAX_VALUE - directCosts < workerCommission) Long.MIN_VALUE
+                            else repairFinancials.estimatedProfit - workerCommission
+                        Text("هزینه مستقیم: ${"%,d".format(directCosts)} تومان • سهم چرخکار: ${"%,d".format(workerCommission)} تومان | سود برآوردی: ${"%,d".format(estimatedProfit)} تومان", style = MaterialTheme.typography.bodySmall)
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
