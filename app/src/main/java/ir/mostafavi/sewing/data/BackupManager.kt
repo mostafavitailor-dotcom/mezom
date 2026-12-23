@@ -195,6 +195,7 @@ object BackupManager {
                                 }
                                 when {
                                     entry.name == "database/main.db" -> {
+                                        require(!foundDatabase) { "فایل پایگاه داده در بسته پشتیبان تکراری است." }
                                         FileOutputStream(incoming).use { out ->
                                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                                             while (true) {
@@ -225,6 +226,7 @@ object BackupManager {
                                         require(restoredPhotos.none { it.first == key }) { "یک عکس در فایل پشتیبان تکراری است." }
                                         restoredPhotos.add(key to photoFile)
                                     }
+                                    else -> throw IllegalArgumentException("فایل پشتیبان شامل ورودی ناشناخته یا پشتیبانی‌نشده است.")
                                 }
                                 zip.closeEntry()
                             }
