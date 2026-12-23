@@ -42,6 +42,24 @@ class CustomerPerformanceCalculatorTest {
         assertEquals(-500_000L, sara.balanceToman)
     }
 
+    @Test fun customerFinancialTotalsDoNotWrapOnOverflow() {
+        val customer = Customer(id = 9, fullName = "مشتری")
+        val orders = listOf(
+            SewingOrder(id = 90, customerId = 9, title = "اول", wageToman = Long.MAX_VALUE),
+            SewingOrder(id = 91, customerId = 9, title = "دوم", wageToman = 1L)
+        )
+        val payments = listOf(
+            Payment(id = 90, orderId = 90, amountToman = Long.MAX_VALUE, paymentDateJalali = "1405/01/01"),
+            Payment(id = 91, orderId = 90, amountToman = 1L, paymentDateJalali = "1405/01/02")
+        )
+
+        val summary = CustomerPerformanceCalculator.build(listOf(customer), orders, emptyList(), payments).single()
+
+        assertEquals(Long.MAX_VALUE, summary.totalWageToman)
+        assertEquals(Long.MAX_VALUE, summary.totalPaidToman)
+        assertEquals(0L, summary.balanceToman)
+    }
+
     @Test fun includesCustomersWithoutOrdersWithZeroTotals() {
         val customer = Customer(id = 7, fullName = "مشتری جدید")
         val summary = CustomerPerformanceCalculator.build(listOf(customer), emptyList(), emptyList(), emptyList()).single()
