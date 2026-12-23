@@ -458,7 +458,8 @@ class MainActivity : ComponentActivity() {
                                     db.patternUseDao().deleteAutoUsesForOrder(orderPatternUseNote)
                                     updatedGarments.forEach { (garmentId, draft) ->
                                         draft.patternId?.let { patternId ->
-                                            val previousUse = previousPatternUseDates[patternId]?.removeFirstOrNull()
+                                            val remainingUses = previousPatternUseDates[patternId]
+                                            val previousUse = if (remainingUses.isNullOrEmpty()) null else remainingUses.removeAt(0)
                                             db.patternUseDao().insert(PatternUse(
                                                 patternId = patternId,
                                                 customerId = order.customerId,
