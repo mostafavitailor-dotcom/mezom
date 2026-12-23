@@ -4391,49 +4391,6 @@ private fun StaffScreen(
     onDeletePayment: (StaffPayment) -> Unit,
     onSaveCommissionSettings: (CommissionSettings) -> Unit
 ) {
-    var firstPercentText by remember(commissionSettings.firstFittingPercent) { mutableStateOf(commissionSettings.firstFittingPercent.toString()) }
-    var secondPercentText by remember(commissionSettings.secondFittingPercent) { mutableStateOf(commissionSettings.secondFittingPercent.toString()) }
-    var thirdPercentText by remember(commissionSettings.thirdFittingPercent) { mutableStateOf(commissionSettings.thirdFittingPercent.toString()) }
-    var completionPercentText by remember(commissionSettings.completionPercent) { mutableStateOf(commissionSettings.completionPercent.toString()) }
-    var repairPercentText by remember(commissionSettings.repairPercent) { mutableStateOf(commissionSettings.repairPercent.toString()) }
-    var fullName by remember { mutableStateOf("") }
-    var jobTitle by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var memberNote by remember { mutableStateOf("") }
-    var selectedStaffId by remember { mutableStateOf<Long?>(null) }
-    var amountText by remember { mutableStateOf("") }
-    var paymentDate by remember { mutableStateOf(JalaliDate.today()) }
-    var periodMonth by remember { mutableStateOf(JalaliDate.today().take(7)) }
-    var paymentNote by remember { mutableStateOf("") }
-    var editTarget by remember { mutableStateOf<StaffMember?>(null) }
-    var deleteTarget by remember { mutableStateOf<StaffMember?>(null) }
-
-    val selectedStaff = staffMembers.firstOrNull { it.id == selectedStaffId }
-    val totalPayroll = staffPayments.sumOf { it.amountToman }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("مدیریت کارکنان مزون", style = MaterialTheme.typography.titleLarge)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ReportMetric("افراد شاغل", staffMembers.count { it.isActive }.toString(), Modifier.weight(1f))
-            ReportMetric("کل پرداخت ثبت‌شده", "%,d".format(totalPayroll), Modifier.weight(1f))
-        }
-        Text("درصد دستمزد چرخکار", style = MaterialTheme.typography.titleMedium)
-        Text("درصد هر مرحله به‌صورت جداگانه محاسبه و با مراحل دیگر جمع می‌شود. تغییر درصدها روی سوابق ثبت‌شده قبلی اثر نمی‌گذارد.", style = MaterialTheme.typography.bodySmall)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(firstPercentText, { firstPercentText = it }, modifier = Modifier.weight(1f), label = { Text("پرو اول ٪") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-            OutlinedTextField(secondPercentText, { secondPercentText = it }, modifier = Modifier.weight(1f), label = { Text("پرو دوم ٪") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(thirdPercentText, { thirdPercentText = it }, modifier = Modifier.weight(1f), label = { Text("پرو سوم ٪") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-            OutlinedTextField(completionPercentText, { completionPercentText = it }, modifier = Modifier.weight(1f), label = { Text("تکمیل لباس ٪") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-        }
-        OutlinedTextField(repairPercentText, { repairPercentText = it }, modifier = Modifier.fillMaxWidth(), label = { Text("درصد تعمیرات ٪") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-        Button(onClick = {
-            val values = listOf(firstPercentText, secondPercentText, thirdPercentText, completionPercentText, repairPercentText).map { it.replace(",", ".").toDoubleOrNull() }
-            if (values.all { it != null && it in 0.0..100.0 }) onSaveCommissionSettings(CommissionSettings(
-                firstFittingPercent = values[0]!!, secondFittingPercent = values[1]!!,
-                thirdFittingPercent = values[2]!!, completionPercent = values[3]!!, repairPercent = values[4]!!
-            ))
-        }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره درصدها") }
         Text("ثبت نیروی جدید", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(fullName, { fullName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("نام و نام خانوادگی") }, singleLine = true)
         OutlinedTextField(jobTitle, { jobTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("سمت یا تخصص؛ مثلاً خیاط، برشکار، اتوکش") }, singleLine = true)
