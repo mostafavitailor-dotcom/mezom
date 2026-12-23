@@ -5589,7 +5589,11 @@ private fun RateManagementScreen(
             appendLine("قیمت‌ها به تومان هستند و اجرت شروع دوخت را نشان می‌دهند.")
             appendLine("پارچه توسط مشتری تهیه می‌شود.")
             appendLine()
-            entries.forEach { appendLine("• ${it.model}: از ${money.format(it.basePriceToman)} تومان") }
+            entries.forEach { entry ->
+                appendLine("• ${entry.model}: از ${money.format(entry.basePriceToman)} تومان")
+                if (entry.moderateDifficultyExtraToman > 0) appendLine("  اضافه سختی متوسط: +${money.format(entry.moderateDifficultyExtraToman)} تومان")
+                if (entry.hardDifficultyExtraToman > 0) appendLine("  اضافه سختی دشوار: +${money.format(entry.hardDifficultyExtraToman)} تومان")
+            }
             appendLine()
             appendLine("قیمت نهایی پس از بررسی مدل، جنس پارچه و جزئیات دوخت تعیین می‌شود.")
             appendLine("مزون مصطفوی")
@@ -5603,7 +5607,13 @@ private fun RateManagementScreen(
     }
     val shareCategoryImage: (String, List<SewingRate>) -> Unit = { category, entries ->
         runCatching {
-            val lines = entries.map { "${it.model} — ${money.format(it.basePriceToman)} تومان" }
+            val lines = entries.map { entry ->
+                buildString {
+                    append("${entry.model} — ${money.format(entry.basePriceToman)} تومان")
+                    if (entry.moderateDifficultyExtraToman > 0) append(" | متوسط +${money.format(entry.moderateDifficultyExtraToman)}")
+                    if (entry.hardDifficultyExtraToman > 0) append(" | دشوار +${money.format(entry.hardDifficultyExtraToman)}")
+                }
+            }
             val uri = createRateCategoryImage(context, category, lines, activeSheet?.effectiveFromJalali ?: "—")
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "image/png"
