@@ -328,6 +328,8 @@ interface CommissionSettingsDao {
 interface StaffCommissionDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(item: StaffCommission): Long
+    @Query("SELECT * FROM staff_commissions WHERE eventKey = :eventKey LIMIT 1")
+    suspend fun getByEventKey(eventKey: String): StaffCommission?
     @Query("DELETE FROM staff_commissions WHERE eventKey = :eventKey")
     suspend fun deleteByEventKey(eventKey: String)
     @Query("DELETE FROM staff_commissions WHERE staffId = :staffId")
