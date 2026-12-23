@@ -501,6 +501,7 @@ class MainActivity : ComponentActivity() {
                                 lifecycleScope.launch {
                                     db.withTransaction {
                                         db.orderChangeHistoryDao().deleteForOrder(orderId)
+                                        db.patternUseDao().deleteAutoUsesForOrder("انتخاب‌شده هنگام ثبت سفارش #$orderId")
                                         db.garmentCorrectionDao().deleteForOrder(orderId)
                                         db.garmentStageCheckDao().deleteForOrder(orderId)
                                         db.staffCommissionDao().deleteForOrder(orderId)
