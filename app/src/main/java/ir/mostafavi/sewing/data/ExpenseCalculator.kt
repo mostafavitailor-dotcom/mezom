@@ -5,6 +5,20 @@ object ExpenseCalculator {
     const val FIXED = "ثابت"
     const val VARIABLE = "متغیر"
 
+    private fun safeAdd(left: Long, right: Long): Long = when {
+        right > 0L && left > Long.MAX_VALUE - right -> Long.MAX_VALUE
+        right < 0L && left < Long.MIN_VALUE - right -> Long.MIN_VALUE
+        else -> left + right
+    }
+
+    private fun safeSubtract(left: Long, right: Long): Long = when {
+        right < 0L && left > Long.MAX_VALUE + right -> Long.MAX_VALUE
+        right > 0L && left < Long.MIN_VALUE + right -> Long.MIN_VALUE
+        else -> left - right
+    }
+
+    private fun safeSum(values: Iterable<Long>): Long = values.fold(0L, ::safeAdd)
+
     data class MonthlyCashSummary(
         val month: String,
         val received: Long,
@@ -14,26 +28,26 @@ object ExpenseCalculator {
         val repairExpenses: Long = 0L,
         val payrollExpenses: Long = 0L
     ) {
-        val totalExpenses: Long get() = fixedExpenses + variableExpenses + repairExpenses + payrollExpenses
-        val totalReceived: Long get() = received + repairReceived
-        val netCash: Long get() = totalReceived - totalExpenses
+        val totalExpenses: Long get() = safeSum(listOf(fixedExpenses, variableExpenses, repairExpenses, payrollExpenses))
+        val totalReceived: Long get() = safeSum(listOf(received, repairReceived))
+        val netCash: Long get() = safeSubtract(totalReceived, totalExpenses)
     }
 
-    fun total(expenses: List<Expense>): Long = expenses.sumOf { it.amountToman }
+    fun total(expenses: List<Expense>): Long = safeSum(expenses.map { it.amountToman })
 
     fun totalByType(expenses: List<Expense>, type: String): Long =
-        expenses.filter { normalizeType(it.expenseType) == type }.sumOf { it.amountToman }
+        safeSum(expenses.asSequence().filter { normalizeType(it.expenseType) == type }.map { it.amountToman }.asIterable())
 
     fun normalizeType(type: String): String = if (type == FIXED) FIXED else VARIABLE
 
     fun byMonth(expenses: List<Expense>): Map<String, Long> = expenses
         .mapNotNull { expense -> JalaliDate.normalize(expense.expenseDateJalali)?.let { it.substring(0, 7) to expense.amountToman } }
         .groupBy({ it.first }, { it.second })
-        .mapValues { (_, amounts) -> amounts.sum() }
+        .mapValues { (_, amounts) -> safeSum(amounts) }
 
     fun byCategory(expenses: List<Expense>): Map<String, Long> = expenses
         .groupBy { it.category.ifBlank { "سایر" } }
-        .mapValues { (_, rows) -> rows.sumOf { it.amountToman } }
+        .mapValues { (_, rows) -> safeSum(rows.map { it.amountToman }) }
 
     fun monthlyCashSummary(
         payments: List<Payment>,
@@ -43,7 +57,7 @@ object ExpenseCalculator {
         staffPayments: List<StaffPayment> = emptyList()
     ): List<MonthlyCashSummary> {
         fun aggregate(rows: List<Pair<String, Long>>): Map<String, Long> =
-            rows.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> amounts.sum() }
+            rows.groupBy({ it.first }, { it.second }).mapValues { (_, amounts) -> safeSum(amounts) }
         fun monthAmount(date: String, amount: Long): Pair<String, Long>? =
             JalaliDate.normalize(date)?.let { it.substring(0, 7) to amount }
 
@@ -72,5 +86,5 @@ object ExpenseCalculator {
     }
 
     fun netCashAfterExpenses(payments: List<Payment>, expenses: List<Expense>): Long =
-        payments.sumOf { it.amountToman } - total(expenses)
+        safeSubtract(safeSum(payments.map { it.amountToman }), total(expenses))
 }
