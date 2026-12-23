@@ -2757,7 +2757,13 @@ private fun OrderScreen(
                                 legacyMeasures.forEach { m -> Text("• ${m.measurementName} (${m.garmentType}): ${m.measurementValue} ${m.unit}", style = MaterialTheme.typography.bodySmall) }
                             }
                         } else Text("برای این سفارش نسخه‌ای از اندازه‌ها ذخیره نشده است.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("اجرت: ${"%,d".format(order.wageToman)} تومان")
+                        val orderPaidTotal = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
+                        val orderRemainingTotal = safeTomanSubtract(customerChargeTotal, orderPaidTotal).coerceAtLeast(0L)
+                        Text("اجرت دوخت: ${"%,d".format(orderWages)} تومان")
+                        Text("خرج‌کار و لوازم قابل دریافت از مشتری: ${"%,d".format(orderSupplies)} تومان")
+                        Text("جمع مبلغ قابل دریافت از مشتری (اجرت + خرج‌کار): ${"%,d".format(customerChargeTotal)} تومان", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("مبلغ پرداخت‌شده: ${"%,d".format(orderPaidTotal)} تومان")
+                        Text("مانده قابل پرداخت: ${"%,d".format(orderRemainingTotal)} تومان", fontWeight = FontWeight.SemiBold)
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Start,
