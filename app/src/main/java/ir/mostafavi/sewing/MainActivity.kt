@@ -397,12 +397,13 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            onSaveOld = { customerId, model, fabric, receivedWage, measurementPhotoUri -> lifecycleScope.launch {
+                            onSaveOld = { customerId, model, fabric, receivedWage, measurementPhotoUri, selectedLegacyDate -> lifecycleScope.launch {
                                 db.withTransaction {
-                                    val orderId = db.orderDao().insert(SewingOrder(customerId = customerId, title = model, wageToman = receivedWage, measurementNotebookPhotoUri = measurementPhotoUri))
-                                    val garmentId = db.garmentDao().insert(Garment(orderId = orderId, garmentName = model, fabric = fabric, stage = GarmentWorkflowStages.DELIVERED, deliveredAtMillis = System.currentTimeMillis(), wageToman = receivedWage))
-                                    val paymentId = db.paymentDao().insert(Payment(orderId = orderId, amountToman = receivedWage, paymentDateJalali = JalaliDate.today(), note = "اجرت دریافتی هنگام ثبت سفارش قدیمی", paymentMethod = "نقدی"))
-                                    db.paymentHistoryDao().insert(PaymentHistory(paymentId = paymentId, orderId = orderId, action = "ثبت اولیه", newAmountToman = receivedWage, newPaymentDateJalali = JalaliDate.today(), newNote = "اجرت دریافتی هنگام ثبت سفارش قدیمی"))
+                                    val legacyJalaliDate = JalaliDate.dateOf(selectedLegacyDate)
+                                    val orderId = db.orderDao().insert(SewingOrder(customerId = customerId, title = model, wageToman = receivedWage, createdAt = selectedLegacyDate, measurementNotebookPhotoUri = measurementPhotoUri))
+                                    val garmentId = db.garmentDao().insert(Garment(orderId = orderId, garmentName = model, fabric = fabric, stage = GarmentWorkflowStages.DELIVERED, deliveredAtMillis = selectedLegacyDate, wageToman = receivedWage))
+                                    val paymentId = db.paymentDao().insert(Payment(orderId = orderId, amountToman = receivedWage, paymentDateJalali = legacyJalaliDate, note = "اجرت دریافتی هنگام ثبت سفارش قدیمی", paymentMethod = "نقدی"))
+                                    db.paymentHistoryDao().insert(PaymentHistory(paymentId = paymentId, orderId = orderId, action = "ثبت اولیه", newAmountToman = receivedWage, newPaymentDateJalali = legacyJalaliDate, newNote = "اجرت دریافتی هنگام ثبت سفارش قدیمی"))
                                     db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = garmentId, fromStage = "—", toStage = GarmentWorkflowStages.DELIVERED))
                                     GarmentWorkflowStages.ordered.forEach { stage -> db.garmentStageCheckDao().upsert(GarmentStageCheck(garmentId = garmentId, stage = stage, isCompleted = true, completedAtMillis = System.currentTimeMillis())) }
                                 }
@@ -1917,12 +1918,15 @@ private fun OrderScreen(
     activeRateSheet: RateSheet?,
     modifier: Modifier = Modifier,
     onSave: (Long, List<GarmentDraft>, String, String, Long, String, String, String, String, String) -> Unit,
-    onSaveOld: (Long, String, String, Long, String) -> Unit,
+    onSaveOld: (Long, String, String, Long, String, Long) -> Unit,
     onUpdate: (SewingOrder, List<GarmentDraft>, Long) -> Unit,
     onDelete: (Long) -> Unit
 ) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
     var oldOrderMode by remember { mutableStateOf(false) }
+    var oldOrderYear by remember { mutableStateOf(JalaliDate.today().substringBefore("/")) }
+    var oldOrderMonth by remember { mutableIntStateOf(JalaliDate.today().split("/")[1].toInt()) }
+    var oldOrderMonthExpanded by remember { mutableStateOf(false) }
     var oldModel by remember { mutableStateOf("") }
     var oldFabric by remember { mutableStateOf("") }
     var oldReceivedWage by remember { mutableStateOf("") }
@@ -2008,6 +2012,14 @@ private fun OrderScreen(
         }
         if (oldOrderMode) {
             Text("ثبت سریع سفارش‌های قبلی دفتر", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(value = oldOrderYear, onValueChange = { oldOrderYear = it.filter(Char::isDigit).take(4) }, modifier = Modifier.fillMaxWidth(), label = { Text("سال ثبت سفارش (شمسی)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            val legacyMonthNames = listOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
+            ExposedDropdownMenuBox(expanded = oldOrderMonthExpanded, onExpandedChange = { oldOrderMonthExpanded = it }) {
+                OutlinedTextField(value = legacyMonthNames[oldOrderMonth - 1], onValueChange = {}, readOnly = true, modifier = Modifier.fillMaxWidth().menuAnchor(), label = { Text("ماه ثبت سفارش") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = oldOrderMonthExpanded) })
+                ExposedDropdownMenu(expanded = oldOrderMonthExpanded, onDismissRequest = { oldOrderMonthExpanded = false }) {
+                    legacyMonthNames.forEachIndexed { index, monthName -> DropdownMenuItem(text = { Text(monthName) }, onClick = { oldOrderMonth = index + 1; oldOrderMonthExpanded = false }) }
+                }
+            }
             OutlinedTextField(value = customerSearch, onValueChange = { customerSearch = it }, modifier = Modifier.fillMaxWidth(), label = { Text("جست‌وجوی مشتری با نام یا شماره تلفن") }, placeholder = { Text(if (selectedId != null) "مشتری انتخاب‌شده: $customerName" else "نام یا شماره مشتری را بنویسید") }, singleLine = true)
             if (customerSearch.isNotBlank()) {
                 val query = customerSearch.trim()
@@ -2032,12 +2044,13 @@ private fun OrderScreen(
             oldMeasurementPhotoUri?.let { uri -> AndroidView(factory = { view -> ImageView(view).apply { setImageURI(uri); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } }, modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)); TextButton(onClick = { oldMeasurementPhotoUri = null }) { Text("حذف عکس") } } ?: Text("عکس صفحه اندازه‌گیری را انتخاب یا با دوربین ثبت کن.", style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
                 val wage = MoneyInput.parseNonNegative(oldReceivedWage) ?: 0L
+                val selectedLegacyDate = JalaliDate.toEpochMillis("$oldOrderYear/${oldOrderMonth.toString().padStart(2, '0')}/01")
                 val photo = oldMeasurementPhotoUri?.toString().orEmpty()
-                if (selectedId != null && oldModel.isNotBlank() && oldFabric.isNotBlank() && wage > 0L && photo.isNotBlank()) {
-                    onSaveOld(selectedId!!, oldModel.trim(), oldFabric.trim(), wage, photo)
+                if (selectedId != null && oldModel.isNotBlank() && oldFabric.isNotBlank() && wage > 0L && photo.isNotBlank() && selectedLegacyDate != null) {
+                    onSaveOld(selectedId!!, oldModel.trim(), oldFabric.trim(), wage, photo, selectedLegacyDate)
                     selectedId = null; customerSearch = ""; oldModel = ""; oldFabric = ""; oldReceivedWage = ""; oldMeasurementPhotoUri = null
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = selectedId != null && oldModel.isNotBlank() && oldFabric.isNotBlank() && (MoneyInput.parseNonNegative(oldReceivedWage) ?: 0L) > 0L && oldMeasurementPhotoUri != null) { Text("ذخیره سفارش قدیمی") }
+            }, modifier = Modifier.fillMaxWidth(), enabled = selectedId != null && oldModel.isNotBlank() && oldFabric.isNotBlank() && oldOrderYear.length == 4 && JalaliDate.toEpochMillis("$oldOrderYear/${oldOrderMonth.toString().padStart(2, '0')}/01") != null && (MoneyInput.parseNonNegative(oldReceivedWage) ?: 0L) > 0L && oldMeasurementPhotoUri != null) { Text("ذخیره سفارش قدیمی") }
         } else {
         Text("ثبت سفارش جدید", style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(
