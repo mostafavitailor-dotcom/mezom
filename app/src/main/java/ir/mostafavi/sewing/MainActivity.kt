@@ -338,6 +338,16 @@ class MainActivity : ComponentActivity() {
                                                 otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L,
                                                 photoUri = draft.photoUri, patternId = draft.patternId
                                             ))
+                                            val workerPaid = MoneyInput.parseNonNegative(draft.sewingWorkerPaidToman) ?: 0L
+                                            if (workerPaid > 0L && draft.sewingAssignedStaffId != null) {
+                                                db.staffPaymentDao().insert(StaffPayment(
+                                                    staffId = draft.sewingAssignedStaffId,
+                                                    amountToman = workerPaid,
+                                                    paymentDateJalali = orderDate,
+                                                    note = "پرداخت چرخکاری: " + draft.name.trim() + " • سفارش #" + orderId,
+                                                    garmentId = garmentId
+                                                ))
+                                            }
                                             val workerPercent = if (draft.sewingAssignedStaffId != null) (MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0, 100.0) ?: 0.0) else null
                                             if (draft.sewingAssignedStaffId != null && workerPercent != null) {
                                                 val base = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
@@ -2129,7 +2139,7 @@ private fun OrderScreen(
                         }
                         DropdownMenu(expanded = workerMenuIndex == index, onDismissRequest = { workerMenuIndex = -1 }) {
                             DropdownMenuItem(text = { Text("خودم می‌دوزم") }, onClick = {
-                                garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignedToSelf = true, sewingAssignedStaffId = null, sewingWorkerPercent = "") }
+                                garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignedToSelf = true, sewingAssignedStaffId = null, sewingWorkerPercent = "", sewingWorkerPaidToman = "") }
                                 workerMenuIndex = -1
                             })
                             staffMembers.filter { it.isActive }.forEach { member ->
@@ -2156,6 +2166,17 @@ private fun OrderScreen(
                         } else {
                             Text("درصد را بین صفر تا ۱۰۰ وارد کن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                    if (draft.sewingAssignedStaffId != null) {
+                        OutlinedTextField(
+                            value = draft.sewingWorkerPaidToman,
+                            onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPaidToman = value) } },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            label = { Text("مبلغ پرداختی به چرخکار (تومان)") },
+                            supportingText = { Text("مبلغی که واقعاً بابت دوخت این لباس پرداخت کرده‌ای؛ برای سفارش قدیمی هم قابل ثبت است.") },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true
+                        )
+                        if (draft.sewingWorkerPaidToman.isNotBlank() && MoneyInput.parseNonNegative(draft.sewingWorkerPaidToman) == null) Text("مبلغ پرداختی چرخکار معتبر نیست.", color = MaterialTheme.colorScheme.error)
                     }
                     OutlinedTextField(value = draft.otherCostToman, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("سایر هزینه مستقیم لباس (تومان)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2208,7 +2229,11 @@ private fun OrderScreen(
             if (id != null && garmentDrafts.any { it.name.isNotBlank() }) {
                 val normalizedDue = if (due.isBlank()) "" else JalaliDate.normalize(due) ?: return@Button
                 val validWages = garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null }
-                if (!validWages) return@Button
+            val validWorkerPayments = garmentDrafts.filter { it.name.isNotBlank() }.all {
+                (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) &&
+                    ((MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) ?: 0L) == 0L || it.sewingAssignedStaffId != null)
+            }
+            if (!validWages || !validWorkerPayments) return@Button
                 val advance = MoneyInput.parseNonNegative(advanceAmount) ?: 0L
                 val normalizedOrderDate = JalaliDate.normalize(orderDate) ?: return@Button
                 val normalizedAdvanceDate = JalaliDate.normalize(advanceDate) ?: return@Button
@@ -2216,7 +2241,7 @@ private fun OrderScreen(
                 onSave(id, garmentDrafts.filter { it.name.isNotBlank() }, description.trim(), normalizedDue, advance, advancePaymentMethod, initialStage, normalizedOrderDate, normalizedAdvanceDate, normalizedDeliveredDate)
                 garmentDrafts = listOf(GarmentDraft()); description = ""; due = ""; advanceAmount = ""; advancePaymentMethod = "نقدی"; initialStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC; orderDate = JalaliDate.today(); advanceDate = JalaliDate.today(); deliveredDate = JalaliDate.today()
             }
-        }, enabled = selectedId != null && garmentDrafts.any { it.name.isNotBlank() } && garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null } && (due.isBlank() || JalaliDate.normalize(due) != null) && JalaliDate.normalize(orderDate) != null && (advanceAmount.isBlank() || (MoneyInput.parseNonNegative(advanceAmount) != null && JalaliDate.normalize(advanceDate) != null)) && (garmentDrafts.none { it.name.isNotBlank() && it.stage == GarmentWorkflowStages.DELIVERED } || JalaliDate.normalize(deliveredDate) != null), modifier = Modifier.fillMaxWidth()) {
+        }, enabled = selectedId != null && garmentDrafts.any { it.name.isNotBlank() } && garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null && (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) && ((MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) ?: 0L) == 0L || it.sewingAssignedStaffId != null) } && (due.isBlank() || JalaliDate.normalize(due) != null) && JalaliDate.normalize(orderDate) != null && (advanceAmount.isBlank() || (MoneyInput.parseNonNegative(advanceAmount) != null && JalaliDate.normalize(advanceDate) != null)) && (garmentDrafts.none { it.name.isNotBlank() && it.stage == GarmentWorkflowStages.DELIVERED } || JalaliDate.normalize(deliveredDate) != null), modifier = Modifier.fillMaxWidth()) {
             Text("ثبت یک سفارش با ${garmentDrafts.count { it.name.isNotBlank() }} لباس")
         }
         Divider()
