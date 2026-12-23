@@ -4449,6 +4449,22 @@ private fun StaffScreen(
     onDeletePayment: (StaffPayment) -> Unit,
     onSaveCommissionSettings: (CommissionSettings) -> Unit
 ) {
+    var fullName by remember { mutableStateOf("") }
+    var jobTitle by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var memberNote by remember { mutableStateOf("") }
+    var selectedStaffId by remember { mutableStateOf<Long?>(null) }
+    var amountText by remember { mutableStateOf("") }
+    var paymentDate by remember { mutableStateOf(JalaliDate.today()) }
+    var periodMonth by remember { mutableStateOf("") }
+    var paymentNote by remember { mutableStateOf("") }
+    var editTarget by remember { mutableStateOf<StaffMember?>(null) }
+    var deleteTarget by remember { mutableStateOf<StaffMember?>(null) }
+    val selectedStaff = staffMembers.firstOrNull { it.id == selectedStaffId }
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Text("ثبت نیروی جدید", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(fullName, { fullName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("نام و نام خانوادگی") }, singleLine = true)
         OutlinedTextField(jobTitle, { jobTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("سمت یا تخصص؛ مثلاً خیاط، برشکار، اتوکش") }, singleLine = true)
