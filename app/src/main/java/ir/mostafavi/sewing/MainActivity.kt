@@ -3332,7 +3332,7 @@ private fun RepairScreen(
         editing = null
     }
 
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ثبت و مدیریت تعمیرات لباس", style = MaterialTheme.typography.titleLarge)
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -3474,7 +3474,7 @@ private fun RepairScreen(
             Text("فهرست تعمیرات (${visibleRepairs.size})", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { showCompleted = !showCompleted }) { Text(if (showCompleted) "فقط در انتظار" else "نمایش همه") }
         }
-        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(visibleRepairs, key = { it.id }) { repair ->
                 val name = customers.firstOrNull { it.id == repair.customerId }?.fullName ?: "مشتری حذف‌شده"
                 Card(Modifier.fillMaxWidth()) {
