@@ -106,6 +106,11 @@ object BackupManager {
                         while (cursor.moveToNext()) photos += "pattern_${cursor.getLong(0)}" to cursor.getString(1)
                     }
                     db.openHelper.readableDatabase.query(
+                        "SELECT id, photoUri FROM sewing_estimates WHERE photoUri IS NOT NULL AND TRIM(photoUri) != '' ORDER BY id"
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) photos += "estimate_${cursor.getLong(0)}" to cursor.getString(1)
+                    }
+                    db.openHelper.readableDatabase.query(
                         "SELECT id, fittingPhotoUris FROM pattern_uses WHERE fittingPhotoUris != '' ORDER BY id"
                     ).use { cursor ->
                         while (cursor.moveToNext()) {
@@ -174,7 +179,7 @@ object BackupManager {
                                     }
                                     entry.name.startsWith("photos/") && entry.name.endsWith(".img") -> {
                                         val key = entry.name.removePrefix("photos/").removeSuffix(".img")
-                                        require(key.matches(Regex("(?:[0-9]+_(?:before|after)|garment_[0-9]+|pattern_[0-9]+|pattern_use_[0-9]+_[0-9]+)"))) { "نام یکی از عکس‌های پشتیبان نامعتبر است." }
+                                        require(key.matches(Regex("(?:[0-9]+_(?:before|after)|garment_[0-9]+|pattern_[0-9]+|estimate_[0-9]+|pattern_use_[0-9]+_[0-9]+)"))) { "نام یکی از عکس‌های پشتیبان نامعتبر است." }
                                         photoFolder.mkdirs()
                                         val photoFile = File(photoFolder, "$key.img")
                                         var photoBytes = 0L
@@ -218,6 +223,9 @@ object BackupManager {
                                 if (key.startsWith("garment_")) {
                                     val garmentId = key.removePrefix("garment_").toLong()
                                     rawDb.execSQL("UPDATE garments SET photoUri = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), garmentId))
+                                } else if (key.startsWith("estimate_")) {
+                                    val estimateId = key.removePrefix("estimate_").toLong()
+                                    rawDb.execSQL("UPDATE sewing_estimates SET photoUri = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), estimateId))
                                 } else if (key.startsWith("pattern_use_")) {
                                     val parts = key.removePrefix("pattern_use_").split('_')
                                     val useId = parts[0].toLong()
@@ -288,6 +296,11 @@ object BackupManager {
             if ("photoUri" in columns("sewing_patterns")) {
                 checkDb.rawQuery("SELECT id FROM sewing_patterns WHERE photoUri IS NOT NULL AND TRIM(photoUri) != ''", null).use { cursor ->
                     while (cursor.moveToNext()) expected += "pattern_${cursor.getLong(0)}"
+                }
+            }
+            if ("photoUri" in columns("sewing_estimates")) {
+                checkDb.rawQuery("SELECT id FROM sewing_estimates WHERE photoUri IS NOT NULL AND TRIM(photoUri) != ''", null).use { cursor ->
+                    while (cursor.moveToNext()) expected += "estimate_${cursor.getLong(0)}"
                 }
             }
             if ("fittingPhotoUris" in columns("pattern_uses")) {
