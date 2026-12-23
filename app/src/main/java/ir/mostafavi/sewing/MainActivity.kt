@@ -2204,6 +2204,21 @@ private fun OrderScreen(
                                 shareReceiptPdf(context, "رسید سفارش ${order.id} - مزون مصطفوی", receiptText)
                             }) { Text("ارسال رسید") }
                             TextButton(onClick = {
+                                val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
+                                val smsBody = buildString {
+                                    appendLine("رسید سفارش — مزون مصطفوی")
+                                    appendLine("شماره سفارش: ${order.id}")
+                                    appendLine("مشتری: $customer")
+                                    orderItems.forEach { item -> appendLine("• ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان") }
+                                    appendLine("اجرت کل: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("پرداخت‌شده: ${"%,d".format(paid)} تومان")
+                                    appendLine("مانده: ${"%,d".format(balance)} تومان")
+                                }
+                                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(phone)}")).apply {
+                                    putExtra("sms_body", smsBody)
+                                })
+                            }) { Text("پیامک رسید") }
+                            TextButton(onClick = {
                                 val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
                                 val balance = (order.wageToman - paid).coerceAtLeast(0)
                                 val invoiceHtml = buildString {
@@ -2247,6 +2262,12 @@ private fun OrderScreen(
                                 }
                                 shareReceiptPdf(context, "فاکتور سفارش ${order.id} - مزون مصطفوی", invoiceText)
                             }) { Text("ارسال فاکتور") }
+                            TextButton(onClick = {
+                                val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
+                                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(phone)}")).apply {
+                                    putExtra("sms_body", invoiceText)
+                                })
+                            }) { Text("پیامک فاکتور") }
                             TextButton(onClick = {
                                 editTarget = order; editTitle = order.title; editDescription = order.description
                                 editDue = order.dueDateJalali
