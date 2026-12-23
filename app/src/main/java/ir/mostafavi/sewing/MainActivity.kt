@@ -313,9 +313,12 @@ class MainActivity : ComponentActivity() {
                                         val cleanDrafts = garmentDrafts.filter { it.name.isNotBlank() }
                                         val orderTitle = cleanDrafts.joinToString("، ") { it.name.trim() }
                                         val totalWage = cleanDrafts.sumOf { MoneyInput.parseNonNegative(it.wageToman) ?: 0L }
+                                        val historicalOrderMillis = JalaliDate.toEpochMillis(orderDate) ?: System.currentTimeMillis()
+                                        val historicalDeliveryMillis = JalaliDate.toEpochMillis(deliveredDate) ?: historicalOrderMillis
                                         val orderId = db.orderDao().insert(SewingOrder(
                                             customerId = customerId, title = orderTitle,
-                                            description = description, dueDateJalali = due, wageToman = totalWage
+                                            description = description, dueDateJalali = due, wageToman = totalWage,
+                                            createdAt = historicalOrderMillis
                                         ))
                                         if (advance > 0L) {
                                             val today = JalaliDate.today()
@@ -334,7 +337,7 @@ class MainActivity : ComponentActivity() {
                                                 orderId = orderId, garmentName = draft.name.trim(),
                                                 fabric = draft.fabric.trim(), details = draft.details.trim(),
                                                 stage = draft.stage,
-                                                deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) System.currentTimeMillis() else null,
+                                                deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) historicalDeliveryMillis else null,
                                                 wageToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
                                                 sewingAssignedStaffId = draft.sewingAssignedStaffId,
                                                 sewingAssignedToSelf = draft.sewingAssignedToSelf,
