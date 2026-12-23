@@ -56,6 +56,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import androidx.work.BackoffPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 
 
 private fun createRateCategoryImage(context: Context, category: String, lines: List<String>, validity: String): Uri {
@@ -115,10 +120,14 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
-        val currentDb = runCatching { AppDatabase.get(this) }.getOrNull() ?: return
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching { BackupManager.exportAutomatic(this@MainActivity, currentDb) }
-        }
+        val request = OneTimeWorkRequestBuilder<AutoBackupWorker>()
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+            "mostafavi_automatic_backup",
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            request
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
