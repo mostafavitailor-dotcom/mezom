@@ -397,6 +397,16 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
+                            onSaveOld = { customerId, model, fabric, receivedWage, measurementPhotoUri -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    val orderId = db.orderDao().insert(SewingOrder(customerId = customerId, title = model, wageToman = receivedWage, measurementNotebookPhotoUri = measurementPhotoUri))
+                                    val garmentId = db.garmentDao().insert(Garment(orderId = orderId, garmentName = model, fabric = fabric, stage = GarmentWorkflowStages.DELIVERED, deliveredAtMillis = System.currentTimeMillis(), wageToman = receivedWage))
+                                    val paymentId = db.paymentDao().insert(Payment(orderId = orderId, amountToman = receivedWage, paymentDateJalali = JalaliDate.today(), note = "اجرت دریافتی هنگام ثبت سفارش قدیمی", paymentMethod = "نقدی"))
+                                    db.paymentHistoryDao().insert(PaymentHistory(paymentId = paymentId, orderId = orderId, action = "ثبت اولیه", newAmountToman = receivedWage, newPaymentDateJalali = JalaliDate.today(), newNote = "اجرت دریافتی هنگام ثبت سفارش قدیمی"))
+                                    db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = garmentId, fromStage = "—", toStage = GarmentWorkflowStages.DELIVERED))
+                                    GarmentWorkflowStages.ordered.forEach { stage -> db.garmentStageCheckDao().upsert(GarmentStageCheck(garmentId = garmentId, stage = stage, isCompleted = true, completedAtMillis = System.currentTimeMillis())) }
+                                }
+                            } },
                             onUpdate = { order, drafts, advance -> lifecycleScope.launch {
                                 db.withTransaction {
                                     val previous = db.orderDao().getById(order.id)
@@ -1907,10 +1917,17 @@ private fun OrderScreen(
     activeRateSheet: RateSheet?,
     modifier: Modifier = Modifier,
     onSave: (Long, List<GarmentDraft>, String, String, Long, String, String, String, String, String) -> Unit,
+    onSaveOld: (Long, String, String, Long, String) -> Unit,
     onUpdate: (SewingOrder, List<GarmentDraft>, Long) -> Unit,
     onDelete: (Long) -> Unit
 ) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
+    var oldOrderMode by remember { mutableStateOf(false) }
+    var oldModel by remember { mutableStateOf("") }
+    var oldFabric by remember { mutableStateOf("") }
+    var oldReceivedWage by remember { mutableStateOf("") }
+    var oldMeasurementPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingOldMeasurementPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var customerSearch by remember { mutableStateOf("") }
     var garmentDrafts by remember { mutableStateOf(listOf(GarmentDraft())) }
     var description by remember { mutableStateOf("") }
@@ -1959,6 +1976,15 @@ private fun OrderScreen(
             if (targetIndex in garmentDrafts.indices) garmentDrafts = garmentDrafts.toMutableList().also { it[targetIndex] = it[targetIndex].copy(photoUri = uri.toString()) }
         }
     }
+    val oldMeasurementPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            oldMeasurementPhotoUri = uri
+        }
+    }
+    val oldMeasurementCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        if (saved) oldMeasurementPhotoUri = pendingOldMeasurementPhotoUri
+    }
     val customerName = customers.firstOrNull { it.id == selectedId }?.fullName ?: "انتخاب مشتری"
     val editPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1975,6 +2001,44 @@ private fun OrderScreen(
         }
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("ثبت سفارش", style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { oldOrderMode = true }, modifier = Modifier.weight(1f), enabled = !oldOrderMode) { Text("ثبت سفارش قدیمی") }
+            OutlinedButton(onClick = { oldOrderMode = false }, modifier = Modifier.weight(1f), enabled = oldOrderMode) { Text("ثبت سفارش جدید") }
+        }
+        if (oldOrderMode) {
+            Text("ثبت سریع سفارش‌های قبلی دفتر", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(value = customerSearch, onValueChange = { customerSearch = it }, modifier = Modifier.fillMaxWidth(), label = { Text("جست‌وجوی مشتری با نام یا شماره تلفن") }, placeholder = { Text(if (selectedId != null) "مشتری انتخاب‌شده: $customerName" else "نام یا شماره مشتری را بنویسید") }, singleLine = true)
+            if (customerSearch.isNotBlank()) {
+                val query = customerSearch.trim()
+                val digits = query.filter(Char::isDigit)
+                val matches = customers.filter { it.fullName.contains(query, ignoreCase = true) || (digits.isNotBlank() && it.phone.filter(Char::isDigit).contains(digits)) }.take(30)
+                Card(Modifier.fillMaxWidth()) {
+                    if (matches.isEmpty()) Text("مشتری‌ای با این نام یا شماره پیدا نشد.", Modifier.padding(12.dp))
+                    else Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                        matches.forEach { customer -> TextButton(onClick = { selectedId = customer.id; customerSearch = "" }, modifier = Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth()) { Text(customer.fullName); if (customer.phone.isNotBlank()) Text(customer.phone, style = MaterialTheme.typography.bodySmall) } } }
+                    }
+                }
+            }
+            if (selectedId != null) Text("مشتری: $customerName", color = MaterialTheme.colorScheme.primary)
+            OutlinedTextField(value = oldModel, onValueChange = { oldModel = it }, modifier = Modifier.fillMaxWidth(), label = { Text("مدل لباس؛ مثلاً مانتو، شلوار، کت") }, singleLine = true)
+            OutlinedTextField(value = oldFabric, onValueChange = { oldFabric = it }, modifier = Modifier.fillMaxWidth(), label = { Text("جنس پارچه") }, singleLine = true)
+            OutlinedTextField(value = oldReceivedWage, onValueChange = { oldReceivedWage = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اجرت دریافتی از مشتری (تومان)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            Text("عکس صفحه اندازه‌گیری دفتر", style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { oldMeasurementPhotoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) { Text("انتخاب از گالری") }
+                OutlinedButton(onClick = { runCatching { createPhotoCaptureUri(context, "old_order_measure_") }.onSuccess { pendingOldMeasurementPhotoUri = it; oldMeasurementCamera.launch(it) } }, modifier = Modifier.weight(1f)) { Text("دوربین") }
+            }
+            oldMeasurementPhotoUri?.let { uri -> AndroidView(factory = { view -> ImageView(view).apply { setImageURI(uri); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } }, modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp)); TextButton(onClick = { oldMeasurementPhotoUri = null }) { Text("حذف عکس") } } ?: Text("عکس صفحه اندازه‌گیری را انتخاب یا با دوربین ثبت کن.", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = {
+                val wage = MoneyInput.parseNonNegative(oldReceivedWage) ?: 0L
+                val photo = oldMeasurementPhotoUri?.toString().orEmpty()
+                if (selectedId != null && oldModel.isNotBlank() && oldFabric.isNotBlank() && wage > 0L && photo.isNotBlank()) {
+                    onSaveOld(selectedId!!, oldModel.trim(), oldFabric.trim(), wage, photo)
+                    selectedId = null; customerSearch = ""; oldModel = ""; oldFabric = ""; oldReceivedWage = ""; oldMeasurementPhotoUri = null
+                }
+            }, modifier = Modifier.fillMaxWidth(), enabled = selectedId != null && oldModel.isNotBlank() && oldFabric.isNotBlank() && (MoneyInput.parseNonNegative(oldReceivedWage) ?: 0L) > 0L && oldMeasurementPhotoUri != null) { Text("ذخیره سفارش قدیمی") }
+        } else {
         Text("ثبت سفارش جدید", style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(
             value = customerSearch,
@@ -2638,6 +2702,8 @@ private fun OrderScreen(
             },
             confirmButton = { TextButton(onClick = { patternPickerIndex = -1; patternPickerSearch = "" }) { Text("بستن") } }
         )
+    }
+        }
     }
     editTarget?.let { target ->
         AlertDialog(
