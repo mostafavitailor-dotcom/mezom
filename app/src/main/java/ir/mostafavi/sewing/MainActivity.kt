@@ -2577,7 +2577,7 @@ private fun OrderScreen(
                             }) { Text("چاپ رسید") }
                             TextButton(onClick = {
                                 val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-                                val balance = (order.wageToman - paid).coerceAtLeast(0L)
+                                val balance = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
                                 val receiptText = buildString {
                                     appendLine("رسید سفارش — مزون مصطفوی")
                                     appendLine("شماره سفارش: ${order.id}")
@@ -2597,7 +2597,7 @@ private fun OrderScreen(
                             }) { Text("ارسال رسید") }
                             TextButton(onClick = {
                                 val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-                                val balance = (order.wageToman - paid).coerceAtLeast(0L)
+                                val balance = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
                                 val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
                                 val smsBody = buildString {
                                     appendLine("رسید سفارش — مزون مصطفوی")
@@ -2638,7 +2638,7 @@ private fun OrderScreen(
                             }) { Text("صدور فاکتور") }
                             TextButton(onClick = {
                                 val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-                                val balance = (order.wageToman - paid).coerceAtLeast(0L)
+                                val balance = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
                                 val invoiceText = buildString {
                                     appendLine("فاکتور اجرت دوخت — مزون مصطفوی")
                                     appendLine("شماره فاکتور: ${order.id}")
@@ -2659,7 +2659,7 @@ private fun OrderScreen(
                             TextButton(onClick = {
                                 val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
                                 val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-                                val balance = (order.wageToman - paid).coerceAtLeast(0L)
+                                val balance = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
                                 val invoiceSmsText = buildString {
                                     appendLine("فاکتور اجرت دوخت — مزون مصطفوی")
                                     appendLine("شماره فاکتور: ${order.id}")
@@ -3312,7 +3312,7 @@ private fun PaymentScreen(
         }
         if (selectedOrder != null) {
             // Keep negative balances visible: they represent an overpayment that needs reconciliation.
-            val balance = selectedOrder.wageToman - paid
+            val balance = safeTomanSubtract(selectedOrder.wageToman, paid)
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("اجرت کل: ${"%,d".format(selectedOrder.wageToman)} تومان")
@@ -3378,7 +3378,7 @@ private fun PaymentScreen(
                         Row {
                             TextButton(onClick = {
                                 val currentPaid = safeTomanTotal(payments.filter { it.orderId == selectedOrder.id }.map { it.amountToman })
-                                val currentBalance = selectedOrder.wageToman - currentPaid
+                                val currentBalance = safeTomanSubtract(selectedOrder.wageToman, currentPaid)
                                 val receiptHtml = buildString {
                                     append("<h1>رسید دریافت وجه</h1><h2>مزون مصطفوی</h2>")
                                     append("<p><b>شماره رسید:</b> ${payment.id}</p>")
@@ -3406,7 +3406,7 @@ private fun PaymentScreen(
                             }) { Text("چاپ رسید") }
                             TextButton(onClick = {
                                 val currentPaid = safeTomanTotal(payments.filter { it.orderId == selectedOrder.id }.map { it.amountToman })
-                                val currentBalance = selectedOrder.wageToman - currentPaid
+                                val currentBalance = safeTomanSubtract(selectedOrder.wageToman, currentPaid)
                                 val shareText = buildString {
                                     appendLine("رسید دریافت وجه — مزون مصطفوی")
                                     appendLine("شماره رسید: ${payment.id}")
@@ -3772,7 +3772,7 @@ private fun RepairScreen(
                                 val paidNow = repairPayments.filter { it.repairOrderId == repair.id }.fold(0L) { total, p ->
                                     if (Long.MAX_VALUE - total < p.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + p.amountToman.coerceAtLeast(0L)
                                 }
-                                val remainingNow = (repair.priceToman - paidNow).coerceAtLeast(0L)
+                                val remainingNow = safeTomanSubtract(repair.priceToman, paidNow).coerceAtLeast(0L)
                                 val receipt = buildString {
                                     appendLine("مزون مصطفوی")
                                     appendLine("رسید تعمیر لباس")
@@ -3894,8 +3894,8 @@ private fun RepairPaymentDialog(
     var editing by remember { mutableStateOf<RepairPayment?>(null) }
     var deleteTarget by remember { mutableStateOf<RepairPayment?>(null) }
     val paid = payments.fold(0L) { total, p -> if (Long.MAX_VALUE - total < p.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + p.amountToman.coerceAtLeast(0L) }
-    val balance = (repair.priceToman - paid).coerceAtLeast(0L)
-    val credit = (paid - repair.priceToman).coerceAtLeast(0L)
+    val balance = safeTomanSubtract(repair.priceToman, paid).coerceAtLeast(0L)
+    val credit = safeTomanSubtract(paid, repair.priceToman).coerceAtLeast(0L)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("پرداخت‌های تعمیر — ${repair.garmentName}") },
@@ -5747,7 +5747,7 @@ private fun FittingDeliveryReminderScreen(
             val customer = customers.firstOrNull { it.id == order.customerId }
             val related = garments.filter { it.orderId == order.id }
             val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-            val remaining = (order.wageToman - paid).coerceAtLeast(0L)
+            val remaining = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
             if (remaining > 0L) {
                 add(FittingDeliveryReminderRow(
                     today, "پیگیری مانده حساب",
