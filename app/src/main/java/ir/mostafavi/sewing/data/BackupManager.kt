@@ -433,6 +433,16 @@ object BackupManager {
                     "ساختار تاریخچه مراحل دوخت در فایل پشتیبان کامل نیست."
                 }
             }
+            if (checkDb.version >= 37) {
+                val estimateColumns = mutableSetOf<String>()
+                checkDb.rawQuery("PRAGMA table_info(`sewing_estimates`)", null).use { cursor ->
+                    val nameIndex = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) estimateColumns += cursor.getString(nameIndex)
+                }
+                require(estimateColumns.containsAll(setOf("urgentPercent", "urgentExtraToman"))) {
+                    "ستون‌های اضافه‌اجرت سفارش فوری در فایل پشتیبان پیدا نشد."
+                }
+            }
             if (checkDb.version >= 36) {
                 val staffPaymentColumns = mutableSetOf<String>()
                 checkDb.rawQuery("PRAGMA table_info(`staff_payments`)", null).use { cursor ->
