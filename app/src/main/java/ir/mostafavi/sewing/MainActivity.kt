@@ -370,7 +370,8 @@ class MainActivity : ComponentActivity() {
                                             }
                                             db.garmentStageHistoryDao().insert(GarmentStageHistory(
                                                 garmentId = garmentId, fromStage = "—",
-                                                toStage = draft.stage
+                                                toStage = draft.stage,
+                                                changedAtMillis = historicalOrderMillis
                                             ))
                                             val initialStageIndex = GarmentWorkflowStages.indexOf(draft.stage)
                                             GarmentWorkflowStages.ordered.take(initialStageIndex + 1).forEach { completedStage ->
@@ -378,14 +379,15 @@ class MainActivity : ComponentActivity() {
                                                     garmentId = garmentId,
                                                     stage = completedStage,
                                                     isCompleted = true,
-                                                    completedAtMillis = System.currentTimeMillis()
+                                                    completedAtMillis = historicalOrderMillis
                                                 ))
                                             }
                                             draft.patternId?.let { patternId ->
                                                 db.patternUseDao().insert(PatternUse(
                                                     patternId = patternId, customerId = customerId,
-                                                    dateJalali = JalaliDate.today(),
-                                                    note = "انتخاب‌شده هنگام ثبت سفارش #$orderId"
+                                                    dateJalali = orderDate,
+                                                    note = "انتخاب‌شده هنگام ثبت سفارش #$orderId",
+                                                    createdAt = historicalOrderMillis
                                                 ))
                                             }
                                         }
