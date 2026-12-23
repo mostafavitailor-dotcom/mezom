@@ -379,7 +379,9 @@ data class SewingRate(
     val pocketExtraToman: Long = 0,
     val cuttingExtraToman: Long = 0,
     val decorationExtraToman: Long = 0,
-    val otherExtraToman: Long = 0
+    val otherExtraToman: Long = 0,
+    val moderateDifficultyExtraToman: Long = 0,
+    val hardDifficultyExtraToman: Long = 0
 )
 
 
@@ -399,6 +401,8 @@ data class SewingEstimate(
     val cuttingDetail: String = "",
     val decorationDetail: String = "",
     val otherDetails: String = "",
+    val difficultyLevel: String = "معمولی",
+    val difficultyExtraToman: Long = 0,
     val basePriceToman: Long,
     val collarExtraToman: Long = 0,
     val sleeveExtraToman: Long = 0,
