@@ -322,6 +322,15 @@ class MainActivity : ComponentActivity() {
                                                 garmentId = garmentId, fromStage = "—",
                                                 toStage = initialStage
                                             ))
+                                            val initialStageIndex = GarmentWorkflowStages.indexOf(initialStage)
+                                            GarmentWorkflowStages.ordered.take(initialStageIndex + 1).forEach { completedStage ->
+                                                db.garmentStageCheckDao().upsert(GarmentStageCheck(
+                                                    garmentId = garmentId,
+                                                    stage = completedStage,
+                                                    isCompleted = true,
+                                                    completedAtMillis = System.currentTimeMillis()
+                                                ))
+                                            }
                                             draft.patternId?.let { patternId ->
                                                 db.patternUseDao().insert(PatternUse(
                                                     patternId = patternId, customerId = customerId,
