@@ -83,7 +83,8 @@ fun SewingEstimateScreen(
             example.category != (rate?.category ?: editing?.category) ||
             example.model != (rate?.model ?: editing?.model) ||
             example.approvedPriceToman == null ||
-            example.rateSheetId != currentRateSheetId
+            example.rateSheetId != currentRateSheetId ||
+            example.difficultyLevel != difficultyLevel
         ) {
             false
         } else if (!hasCurrentDetails) {
@@ -101,7 +102,7 @@ fun SewingEstimateScreen(
     val learnedDeltas = learnedExamples.map { example ->
         val originalCalculated = example.basePriceToman + example.collarExtraToman + example.sleeveExtraToman +
             example.liningExtraToman + example.pocketExtraToman + example.cuttingExtraToman +
-            example.decorationExtraToman + example.otherExtraToman
+            example.decorationExtraToman + example.otherExtraToman + example.difficultyExtraToman
         example.approvedPriceToman!! - originalCalculated
     }.sorted()
     val learnedAdjustment = if (learnedDeltas.isEmpty()) 0L else learnedDeltas[learnedDeltas.size / 2]
@@ -189,6 +190,7 @@ fun SewingEstimateScreen(
             customerId = null; category = rates.firstOrNull()?.category.orEmpty(); rateId = rates.firstOrNull()?.id
             photoUri = null; fabric = ""; collar = ""; sleeve = ""; lining = ""; pockets = ""; cutting = ""; decoration = ""; other = ""
             collarFee = "0"; sleeveFee = "0"; liningFee = "0"; pocketFee = "0"; cuttingFee = "0"; decorationFee = "0"; otherFee = "0"; approved = ""
+            difficultyLevel = "معمولی"
         } else {
             customerId = item.customerId; category = item.category
             rateId = rates.firstOrNull { it.category == item.category && it.model == item.model }?.id
