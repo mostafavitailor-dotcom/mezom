@@ -440,6 +440,7 @@ class MainActivity : ComponentActivity() {
                                         db.garmentCorrectionDao().deleteForOrder(orderId)
                                         db.garmentStageCheckDao().deleteForOrder(orderId)
                                         db.staffCommissionDao().deleteForOrder(orderId)
+                                        db.staffPaymentDao().deleteForOrder(orderId)
                                         db.orderMeasurementSnapshotDao().deleteForOrder(orderId)
                                         db.paymentHistoryDao().deleteForOrder(orderId)
                                         db.paymentDao().deleteForOrder(orderId)
@@ -664,6 +665,7 @@ class MainActivity : ComponentActivity() {
                                     db.garmentStageHistoryDao().deleteForGarment(garment.id)
                                     db.garmentStageCheckDao().deleteForGarment(garment.id)
                                     db.staffCommissionDao().deleteForGarment(garment.id)
+                                    db.staffPaymentDao().deleteForGarment(garment.id)
                                     db.orderMeasurementSnapshotDao().deleteForGarment(garment.id)
                                     db.garmentDao().deleteById(garment.id)
                                     val total = db.garmentDao().getForOrderOnce(garment.orderId).sumOf { it.wageToman }
