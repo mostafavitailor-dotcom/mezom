@@ -2097,7 +2097,7 @@ private fun OrderScreen(
     modifier: Modifier = Modifier,
     onSave: (Long, List<GarmentDraft>, String, String, Long, String, String, String, String, String) -> Unit,
     onSaveOld: (Long, String, String, Long, String, Long) -> Unit,
-    onUpdate: (SewingOrder, List<GarmentDraft>, Long) -> Unit,
+    onUpdate: (SewingOrder, List<GarmentDraft>, Long, String, String) -> Unit,
     onDelete: (Long) -> Unit
 ) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
@@ -2131,6 +2131,12 @@ private fun OrderScreen(
     var editDue by remember { mutableStateOf("") }
     var editGarmentDrafts by remember { mutableStateOf(emptyList<GarmentDraft>()) }
     var editAdvanceAmount by remember { mutableStateOf("") }
+    var editCustomerId by remember { mutableStateOf<Long?>(null) }
+    var editOrderDate by remember { mutableStateOf(JalaliDate.today()) }
+    var editAdvanceDate by remember { mutableStateOf(JalaliDate.today()) }
+    var editAdvanceMethod by remember { mutableStateOf("نقدی") }
+    var editStageMenuIndex by remember { mutableIntStateOf(-1) }
+    var editWorkerMenuIndex by remember { mutableIntStateOf(-1) }
     var patternPickerEditing by remember { mutableStateOf(false) }
     var historyTarget by remember { mutableStateOf<SewingOrder?>(null) }
     var orderHistorySearch by remember { mutableStateOf("") }
@@ -2763,7 +2769,11 @@ private fun OrderScreen(
                             TextButton(onClick = {
                                 editTarget = order; editTitle = order.title; editDescription = order.description
                                 editDue = order.dueDateJalali
-                                editGarmentDrafts = garments.filter { it.orderId == order.id }.map { item -> GarmentDraft(name = item.garmentName, fabric = item.fabric, details = item.details, stage = item.stage, wageToman = item.wageToman.toString(), suppliesCostToman = item.suppliesCostToman.toString(), suppliesCostDescription = item.suppliesCostDescription, extraWageDescription = item.extraWageDescription, laborCostToman = item.laborCostToman.toString(), otherCostToman = item.otherCostToman.toString(), otherCostDescription = item.otherCostDescription, photoUri = item.photoUri, patternId = item.patternId, garmentId = item.id, sewingAssignedStaffId = item.sewingAssignedStaffId, sewingAssignedToSelf = item.sewingAssignedToSelf, sewingWorkerPercent = item.sewingWorkerPercent?.toString().orEmpty()) }
+                                editCustomerId = order.customerId
+                                editOrderDate = JalaliDate.dateOf(order.createdAt)
+                                editAdvanceDate = payments.firstOrNull { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }?.paymentDateJalali ?: JalaliDate.dateOf(order.createdAt)
+                                editAdvanceMethod = payments.firstOrNull { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }?.paymentMethod ?: "نقدی"
+                                editGarmentDrafts = garments.filter { it.orderId == order.id }.map { item -> GarmentDraft(name = item.garmentName, fabric = item.fabric, details = item.details, stage = item.stage, wageToman = item.wageToman.toString(), suppliesCostToman = item.suppliesCostToman.toString(), suppliesCostDescription = item.suppliesCostDescription, extraWageDescription = item.extraWageDescription, laborCostToman = item.laborCostToman.toString(), otherCostToman = item.otherCostToman.toString(), otherCostDescription = item.otherCostDescription, photoUri = item.photoUri, patternId = item.patternId, garmentId = item.id, sewingAssignedStaffId = item.sewingAssignedStaffId, sewingAssignedToSelf = item.sewingAssignedToSelf, sewingWorkerPercent = item.sewingWorkerPercent?.toString().orEmpty(), sewingWorkerPaidToman = safeTomanTotal(staffPayments.filter { it.garmentId == item.id }.map { it.amountToman }).toString()) }
                                 editAdvanceAmount = safeTomanTotal(payments.filter { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }.map { it.amountToman }).toString()
                             }) { Text("ویرایش") }
                             TextButton(onClick = { historyTarget = order }) { Text("تاریخچه تغییرات") }
@@ -2909,15 +2919,43 @@ private fun OrderScreen(
             title = { Text("ویرایش سفارش") },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("مشتری سفارش", style = MaterialTheme.typography.labelLarge)
+                    var editCustomerMenuExpanded by remember(editTarget?.id) { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(onClick = { editCustomerMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(customers.firstOrNull { it.id == editCustomerId }?.let { "مشتری: ${it.fullName}" } ?: "انتخاب مشتری") }
+                        DropdownMenu(expanded = editCustomerMenuExpanded, onDismissRequest = { editCustomerMenuExpanded = false }) {
+                            customers.forEach { customer -> DropdownMenuItem(text = { Text("${customer.fullName} • ${customer.phone}") }, onClick = { editCustomerId = customer.id; editCustomerMenuExpanded = false }) }
+                        }
+                    }
+                    JalaliDatePickerField(value = editOrderDate, onValueChange = { editOrderDate = it }, label = "تاریخ ثبت سفارش")
                     OutlinedTextField(editTitle, { editTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("عنوان سفارش") })
                     JalaliDatePickerField(value = editDue, onValueChange = { editDue = it }, label = "موعد تحویل")
                     OutlinedTextField(editDescription, { editDescription = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات سفارش") }, minLines = 2)
-                    OutlinedTextField(editAdvanceAmount, { editAdvanceAmount = it }, modifier = Modifier.fillMaxWidth(), label = { Text("بیعانه (تومان)") }, singleLine = true)
+                    OutlinedTextField(editAdvanceAmount, { editAdvanceAmount = it }, modifier = Modifier.fillMaxWidth(), label = { Text("بیعانه (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    if (editAdvanceAmount.isNotBlank()) {
+                        JalaliDatePickerField(value = editAdvanceDate, onValueChange = { editAdvanceDate = it }, label = "تاریخ دریافت بیعانه")
+                        var editAdvanceMethodExpanded by remember(editTarget?.id) { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton(onClick = { editAdvanceMethodExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("روش دریافت: $editAdvanceMethod") }
+                            DropdownMenu(expanded = editAdvanceMethodExpanded, onDismissRequest = { editAdvanceMethodExpanded = false }) {
+                                listOf("کارت‌خوان (پوز)", "نقدی", "حواله").forEach { method -> DropdownMenuItem(text = { Text(method) }, onClick = { editAdvanceMethod = method; editAdvanceMethodExpanded = false }) }
+                            }
+                        }
+                    }
                     Text("لباس‌ها و جزئیات سفارش", style = MaterialTheme.typography.titleMedium)
                     editGarmentDrafts.forEachIndexed { index, draft ->
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("لباس ${index + 1}", style = MaterialTheme.typography.titleSmall)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("لباس ${index + 1}", style = MaterialTheme.typography.titleSmall)
+                                    TextButton(onClick = { editGarmentDrafts = editGarmentDrafts.filterIndexed { i, _ -> i != index } }) { Text("حذف لباس") }
+                                }
+                                Box {
+                                    OutlinedButton(onClick = { editStageMenuIndex = index }, modifier = Modifier.fillMaxWidth()) { Text("مرحله فعلی: ${draft.stage}") }
+                                    DropdownMenu(expanded = editStageMenuIndex == index, onDismissRequest = { editStageMenuIndex = -1 }) {
+                                        GarmentWorkflowStages.ordered.forEach { stage -> DropdownMenuItem(text = { Text(stage) }, onClick = { editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(stage = stage) }; editStageMenuIndex = -1 }) }
+                                    }
+                                }
                                 OutlinedTextField(draft.name, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(name = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("نوع لباس") })
                                 val selectedPattern = sewingPatterns.firstOrNull { it.id == draft.patternId }
                                 OutlinedButton(onClick = { patternPickerEditing = true; patternPickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
@@ -2951,7 +2989,19 @@ OutlinedTextField(
 
                                 OutlinedTextField(draft.suppliesCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("هزینه خرج‌کار و لوازم (تومان)") })
                                 OutlinedTextField(draft.suppliesCostDescription, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostDescription = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات خرج‌کار؛ مثلاً لایه پرشین") }, minLines = 2)
-                                OutlinedTextField(draft.laborCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(laborCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("دستمزد خیاط یا همکار (تومان)") })
+                                OutlinedTextField(draft.laborCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(laborCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("هزینه نیروی کمکی دیگر (تومان)") })
+                                Text("واگذاری دوخت این لباس", style = MaterialTheme.typography.labelLarge)
+                                Box {
+                                    OutlinedButton(onClick = { editWorkerMenuIndex = index }, modifier = Modifier.fillMaxWidth()) { Text(when { draft.sewingAssignedToSelf -> "خودم می‌دوزم"; draft.sewingAssignedStaffId != null -> staffMembers.firstOrNull { it.id == draft.sewingAssignedStaffId }?.fullName ?: "خیاط انتخاب‌شده"; else -> "انتخاب خیاط" }) }
+                                    DropdownMenu(expanded = editWorkerMenuIndex == index, onDismissRequest = { editWorkerMenuIndex = -1 }) {
+                                        DropdownMenuItem(text = { Text("خودم می‌دوزم") }, onClick = { editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignedToSelf = true, sewingAssignedStaffId = null, sewingWorkerPercent = "", sewingWorkerPaidToman = "") }; editWorkerMenuIndex = -1 })
+                                        staffMembers.forEach { member -> DropdownMenuItem(text = { Text(member.fullName) }, onClick = { editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignedToSelf = false, sewingAssignedStaffId = member.id) }; editWorkerMenuIndex = -1 }) }
+                                    }
+                                }
+                                if (draft.sewingAssignedStaffId != null) {
+                                    OutlinedTextField(draft.sewingWorkerPercent, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPercent = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("درصد سهم چرخکار (۰ تا ۱۰۰)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                                    OutlinedTextField(draft.sewingWorkerPaidToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPaidToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ پرداخت‌شده به چرخکار (تومان)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                }
                                 OutlinedTextField(draft.otherCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("سایر هزینه مستقیم (تومان)") })
                                 OutlinedTextField(draft.otherCostDescription, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostDescription = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات سایر هزینه‌ها") }, minLines = 2)
                                  Text("عکس لباس", style = MaterialTheme.typography.labelLarge)
@@ -2975,8 +3025,8 @@ OutlinedTextField(
                     if (editDue.isNotBlank() && JalaliDate.normalize(editDue) == null) Text("قالب تاریخ معتبر نیست.", color = MaterialTheme.colorScheme.error)
                 }
             },
-            confirmButton = { TextButton(enabled = editTitle.isNotBlank() && editGarmentDrafts.isNotEmpty() && editGarmentDrafts.all { it.name.isNotBlank() && (it.wageToman.isBlank() || MoneyInput.parseNonNegative(it.wageToman) != null) } && (editAdvanceAmount.isBlank() || MoneyInput.parseNonNegative(editAdvanceAmount) != null) && (editDue.isBlank() || JalaliDate.normalize(editDue) != null), onClick = {
-                onUpdate(target.copy(title = editTitle.trim(), description = editDescription.trim(), dueDateJalali = if (editDue.isBlank()) "" else JalaliDate.normalize(editDue)!!), editGarmentDrafts, MoneyInput.parseNonNegative(editAdvanceAmount) ?: 0L)
+            confirmButton = { TextButton(enabled = editTitle.isNotBlank() && editGarmentDrafts.isNotEmpty() && editCustomerId != null && JalaliDate.normalize(editOrderDate) != null && editGarmentDrafts.all { it.name.isNotBlank() && (it.wageToman.isBlank() || MoneyInput.parseNonNegative(it.wageToman) != null) && (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) && (it.sewingWorkerPercent.isBlank() || ((MoneyInput.parseNonNegative(it.sewingWorkerPercent)?.toDouble() ?: -1.0) in 0.0..100.0)) } && (editAdvanceAmount.isBlank() || (MoneyInput.parseNonNegative(editAdvanceAmount) != null && JalaliDate.normalize(editAdvanceDate) != null)) && (editDue.isBlank() || JalaliDate.normalize(editDue) != null), onClick = {
+                onUpdate(target.copy(customerId = editCustomerId ?: target.customerId, title = editTitle.trim(), description = editDescription.trim(), dueDateJalali = if (editDue.isBlank()) "" else JalaliDate.normalize(editDue)!!, createdAt = JalaliDate.toEpochMillis(editOrderDate) ?: target.createdAt), editGarmentDrafts, MoneyInput.parseNonNegative(editAdvanceAmount) ?: 0L, JalaliDate.normalize(editAdvanceDate) ?: editAdvanceDate, editAdvanceMethod)
                 editTarget = null
             }) { Text("ذخیره تغییرات") } },
             dismissButton = { TextButton(onClick = { editTarget = null }) { Text("انصراف") } }
