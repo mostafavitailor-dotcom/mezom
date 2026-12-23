@@ -3724,8 +3724,9 @@ private fun RepairScreen(
                             val amount = commission.amountToman.coerceAtLeast(0L)
                             if (Long.MAX_VALUE - total < amount) Long.MAX_VALUE else total + amount
                         }
-                        val estimatedProfit = if (Long.MAX_VALUE - directCosts < workerCommission) Long.MIN_VALUE
-                            else repairFinancials.estimatedProfit - workerCommission
+                        val estimatedProfit = runCatching {
+                            Math.subtractExact(repairFinancials.estimatedProfit, workerCommission)
+                        }.getOrDefault(Long.MIN_VALUE)
                         Text("هزینه مستقیم: ${"%,d".format(directCosts)} تومان • سهم چرخکار: ${"%,d".format(workerCommission)} تومان | سود برآوردی: ${"%,d".format(estimatedProfit)} تومان", style = MaterialTheme.typography.bodySmall)
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
