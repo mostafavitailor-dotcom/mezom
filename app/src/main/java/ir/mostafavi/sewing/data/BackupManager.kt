@@ -81,8 +81,12 @@ object BackupManager {
             context.contentResolver.openOutputStream(destination, "w").use { raw ->
                 requireNotNull(raw) { "امکان نوشتن فایل پشتیبان وجود ندارد." }
                 ZipOutputStream(raw).use { zip ->
+                    var totalBackupBytes = 0L
                     zip.putNextEntry(ZipEntry("database/main.db"))
-                    FileInputStream(source).use { it.copyTo(zip) }
+                    totalBackupBytes += FileInputStream(source).use { it.copyTo(zip) }
+                    require(totalBackupBytes <= MAX_BACKUP_BYTES) {
+                        "حجم اطلاعات پایگاه داده از حد مجاز نسخه پشتیبان بیشتر است."
+                    }
                     zip.closeEntry()
 
                     val photos = mutableListOf<Pair<String, String>>()
@@ -130,6 +134,10 @@ object BackupManager {
                             ?: throw IllegalStateException("یکی از عکس‌های لباس یا اصلاحات قابل خواندن نیست؛ عکس را دوباره انتخاب کن و پشتیبان بگیر.")
                         zip.putNextEntry(ZipEntry("photos/$entryName.img"))
                         val copiedBytes = input.use { it.copyTo(zip) }
+                        totalBackupBytes += copiedBytes
+                        require(totalBackupBytes <= MAX_BACKUP_BYTES) {
+                            "حجم اطلاعات و عکس‌های نسخه پشتیبان از حد مجاز بیشتر است."
+                        }
                         require(copiedBytes > 0L) {
                             "یکی از عکس‌های لباس یا اصلاحات خالی است؛ پشتیبان‌گیری متوقف شد."
                         }
