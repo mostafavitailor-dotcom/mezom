@@ -20,7 +20,7 @@ import java.util.Locale
 object BackupManager {
     private const val DATABASE_NAME = "mostafavi_sewing.db"
     private const val MIN_SUPPORTED_SCHEMA_VERSION = 2
-    private const val CURRENT_SCHEMA_VERSION = 38
+    private const val CURRENT_SCHEMA_VERSION = 39
     private const val MAX_BACKUP_BYTES = 250L * 1024L * 1024L
     private val SQLITE_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
     private val requiredColumns = mapOf(
