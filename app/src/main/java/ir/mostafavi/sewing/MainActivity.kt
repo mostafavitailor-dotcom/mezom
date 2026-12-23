@@ -1986,7 +1986,7 @@ private fun MeasurementScreen(
                     Text("فرم کلی بدن", fontWeight = FontWeight.SemiBold)
                     bodyAnalysisOptions.drop(5).forEach { option ->
                         Row(Modifier.fillMaxWidth().clickable {
-                            analysisSelection = if (option in analysisSelection) analysisSelection - option else analysisSelection + option
+                            analysisSelectionOverride = if (option in analysisSelection) analysisSelection - option else analysisSelection + option
                         }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = option in analysisSelection, onCheckedChange = { checked ->
                                 analysisSelection = if (checked) analysisSelection + option else analysisSelection - option
