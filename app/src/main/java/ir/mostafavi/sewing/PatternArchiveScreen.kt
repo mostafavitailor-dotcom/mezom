@@ -145,7 +145,15 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
                                     TextButton(onClick={editingPatternId=pattern.id;patternName=pattern.name;category=pattern.category;method=pattern.method;patternNote=pattern.description;dialog="pattern"}){Text("ویرایش الگو")}
                                     TextButton(onClick={selectedPattern=pattern.id;pendingPhoto="pattern";dialog="photo"}){Text(if(pattern.photoUri.isNullOrBlank())"عکس الگو" else "تغییر عکس")}
                                     TextButton(onClick={selectedPattern=pattern.id;useCustomerId=customers.firstOrNull()?.id?:0L;useDate=JalaliDate.today();useNote="";dialog="use"}){Text("ثبت استفاده")}
-                                    TextButton(onClick={scope.launch { db.patternUseDao().deleteForPattern(pattern.id);db.sewingPatternDao().deleteById(pattern.id) }}){Text("حذف",color=MaterialTheme.colorScheme.error)}
+                                    TextButton(onClick={scope.launch {
+                                        val usageCount = db.patternUseDao().countForPattern(pattern.id)
+                                        val garmentCount = db.sewingPatternDao().countGarmentsUsingPattern(pattern.id)
+                                        if (usageCount > 0 || garmentCount > 0) {
+                                            android.widget.Toast.makeText(context, "این الگو سابقه استفاده یا سفارش مرتبط دارد؛ برای حفظ سوابق حذف نمی‌شود.", android.widget.Toast.LENGTH_LONG).show()
+                                        } else {
+                                            db.sewingPatternDao().deleteById(pattern.id)
+                                        }
+                                    }}){Text("حذف",color=MaterialTheme.colorScheme.error)}
                                 }
                                 uses.filter{it.patternId==pattern.id}.forEach { use ->
                                     val customer=customers.firstOrNull{it.id==use.customerId}
@@ -160,7 +168,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
-                            TextButton(onClick={scope.launch { coverPatterns.forEach { db.patternUseDao().deleteForPattern(it.id) };db.sewingPatternDao().deleteForCover(cover.id);db.patternCoverDao().deleteById(cover.id) }}){Text("حذف کاور و الگوهای آن",color=MaterialTheme.colorScheme.error)}
+                            TextButton(enabled=coverPatterns.isEmpty(),onClick={scope.launch { db.patternCoverDao().deleteById(cover.id) }}){Text(if (coverPatterns.isEmpty()) "حذف کاور خالی" else "برای حذف کاور، ابتدا الگوهای بدون سابقه را جداگانه حذف کنید",color=MaterialTheme.colorScheme.error)}
                         }
                     }
                 }
