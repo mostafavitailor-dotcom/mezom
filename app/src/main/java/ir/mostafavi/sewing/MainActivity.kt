@@ -5658,16 +5658,13 @@ private fun RateManagementScreen(
                 Text(editing?.model.orEmpty())
                 OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("اجرت پایه (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 Text("مبالغ اضافه برای جزئیات دوخت", fontWeight = FontWeight.SemiBold)
-                @Composable fun extraField(label: String, value: String, change: (String) -> Unit) {
-                    OutlinedTextField(value = value, onValueChange = change, label = { Text("$label (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                }
-                extraField("یقه", collarExtra) { collarExtra = it }
-                extraField("آستین", sleeveExtra) { sleeveExtra = it }
-                extraField("آستر", liningExtra) { liningExtra = it }
-                extraField("جیب", pocketExtra) { pocketExtra = it }
-                extraField("برش و پیلی", cuttingExtra) { cuttingExtra = it }
-                extraField("تزئینات", decorationExtra) { decorationExtra = it }
-                extraField("سایر موارد", otherExtra) { otherExtra = it }
+                OutlinedTextField(value = collarExtra, onValueChange = { collarExtra = it }, label = { Text("یقه (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = sleeveExtra, onValueChange = { sleeveExtra = it }, label = { Text("آستین (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = liningExtra, onValueChange = { liningExtra = it }, label = { Text("آستر (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = pocketExtra, onValueChange = { pocketExtra = it }, label = { Text("جیب (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = cuttingExtra, onValueChange = { cuttingExtra = it }, label = { Text("برش و پیلی (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = decorationExtra, onValueChange = { decorationExtra = it }, label = { Text("تزئینات (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = otherExtra, onValueChange = { otherExtra = it }, label = { Text("سایر موارد (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             } },
             confirmButton = { TextButton(onClick = {
                 val amount = parseRateAmount(amountText)
