@@ -1004,11 +1004,11 @@ private fun MainMenuDashboard(
         val related = garments.filter { it.orderId == order.id }
         due != null && due < today && (related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) })
     }
-    val received = safeTomanTotal(payments.map { it.amountToman }) + repairPayments.sumOf { it.amountToman }
-    val paidOut = expenses.sumOf { it.amountToman } + staffPayments.sumOf { it.amountToman }
-    val garmentWages = garments.sumOf { it.wageToman }
+    val received = safeTomanTotal(listOf(safeTomanTotal(payments.map { it.amountToman }), safeTomanTotal(repairPayments.map { it.amountToman })))
+    val paidOut = safeTomanTotal(listOf(safeTomanTotal(expenses.map { it.amountToman }), safeTomanTotal(staffPayments.map { it.amountToman })))
+    val garmentWages = safeTomanTotal(garments.map { it.wageToman })
     val directGarmentCosts = garments.sumOf { it.suppliesCostToman + it.laborCostToman + it.otherCostToman }
-    val garmentWorkerCommissions = staffCommissions.filter { it.garmentId != null }.sumOf { it.amountToman }
+    val garmentWorkerCommissions = safeTomanTotal(staffCommissions.filter { it.garmentId != null }.map { it.amountToman })
     val estimatedDirectProfit = garmentWages - directGarmentCosts - garmentWorkerCommissions
     val moneyFormat = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
 
@@ -1532,7 +1532,7 @@ private fun CustomerScreen(
                             val customerReceived = payments.filter { it.orderId in customerOrderIds }.sumOf { it.amountToman } +
                                 repairPayments.filter { it.repairOrderId in customerRepairIds }.sumOf { it.amountToman }
                             val customerGarments = garments.filter { it.orderId in customerOrderIds }
-                            val totalOrderWage = history.sumOf { it.wageToman } + customerRepairs.sumOf { it.priceToman }
+                            val totalOrderWage = safeTomanTotal(listOf(safeTomanTotal(history.map { it.wageToman }), safeTomanTotal(customerRepairs.map { it.priceToman })))
                             val remainingCustomerBalance = (totalOrderWage - customerReceived).coerceAtLeast(0L)
                             val moneyFmt = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
                             Text("خلاصه مالی مشتری", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -1549,7 +1549,7 @@ private fun CustomerScreen(
                             }
                             Text("سفارش‌های تعمیرات: ${customerRepairs.size}", style = MaterialTheme.typography.bodyMedium)
                             customerRepairs.forEach { repair ->
-                                val paid = repairPayments.filter { it.repairOrderId == repair.id }.sumOf { it.amountToman }
+                                val paid = safeTomanTotal(repairPayments.filter { it.repairOrderId == repair.id }.map { it.amountToman })
                                 Text("• ${repair.garmentName} | مبلغ: ${moneyFmt.format(repair.priceToman)} | دریافتی: ${moneyFmt.format(paid)} تومان")
                             }
                             val garmentById = customerGarments.associateBy { it.id }
@@ -1669,7 +1669,7 @@ private fun CustomerScreen(
                     val fullRepairIds = fullCustomerRepairs.map { it.id }.toSet()
                     val fullReceived = payments.filter { it.orderId in fullOrderIds }.sumOf { it.amountToman } +
                         repairPayments.filter { it.repairOrderId in fullRepairIds }.sumOf { it.amountToman }
-                    val fullTotal = fullCustomerOrders.sumOf { it.wageToman } + fullCustomerRepairs.sumOf { it.priceToman }
+                    val fullTotal = safeTomanTotal(listOf(safeTomanTotal(fullCustomerOrders.map { it.wageToman }), safeTomanTotal(fullCustomerRepairs.map { it.priceToman })))
                     val fullMoneyFmt = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
                     val customerEstimates = sewingEstimates.filter { it.customerId == customer.id }.sortedByDescending { it.createdAt }
                     Text("برآوردهای اجرت این مشتری", style = MaterialTheme.typography.titleLarge)
@@ -2506,9 +2506,9 @@ private fun OrderScreen(
                         Text("تاریخ ثبت: ${java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa")).format(java.util.Date(order.createdAt))}", style = MaterialTheme.typography.bodySmall)
                         val orderItems = matchingOrderGarments.filter { it.first.id == order.id }.map { it.second }
                         val allOrderGarments = garments.filter { it.orderId == order.id }
-                        val orderWages = allOrderGarments.sumOf { it.wageToman }
+                        val orderWages = safeTomanTotal(allOrderGarments.map { it.wageToman })
                         val orderDirectCosts = allOrderGarments.sumOf { it.suppliesCostToman + it.laborCostToman + it.otherCostToman }
-                        val orderCommissions = staffCommissions.filter { commission -> commission.garmentId != null && allOrderGarments.any { it.id == commission.garmentId } }.sumOf { it.amountToman }
+                        val orderCommissions = safeTomanTotal(staffCommissions.filter { commission -> commission.garmentId != null && allOrderGarments.any { it.id == commission.garmentId } }.map { it.amountToman })
                         val orderProfit = orderWages - orderDirectCosts - orderCommissions
                         Text("اجرت کل سفارش: ${"%,d".format(orderWages)} تومان")
                         Text("هزینه‌های مستقیم: ${"%,d".format(orderDirectCosts)} تومان")
@@ -3067,13 +3067,13 @@ private fun PaymentScreen(
         Text("ثبت و پیگیری پرداخت", style = MaterialTheme.typography.titleLarge)
 
         val today = JalaliDate.today()
-        val dailySewingIncome = payments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }.sumOf { it.amountToman }
-        val dailyRepairIncome = repairPayments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }.sumOf { it.amountToman }
-        val dailyGeneralExpenses = expenses.filter { JalaliDate.normalize(it.expenseDateJalali) == today }.sumOf { it.amountToman }
-        val dailyRepairExpenses = repairExpenses.filter { JalaliDate.normalize(it.expenseDateJalali) == today }.sumOf { it.amountToman }
-        val dailyPayroll = staffPayments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }.sumOf { it.amountToman }
-        val dailyIncome = dailySewingIncome + dailyRepairIncome
-        val dailyCosts = dailyGeneralExpenses + dailyRepairExpenses + dailyPayroll
+        val dailySewingIncome = safeTomanTotal(payments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }.map { it.amountToman })
+        val dailyRepairIncome = safeTomanTotal(repairPayments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }.map { it.amountToman })
+        val dailyGeneralExpenses = safeTomanTotal(expenses.filter { JalaliDate.normalize(it.expenseDateJalali) == today }.map { it.amountToman })
+        val dailyRepairExpenses = safeTomanTotal(repairExpenses.filter { JalaliDate.normalize(it.expenseDateJalali) == today }.map { it.amountToman })
+        val dailyPayroll = safeTomanTotal(staffPayments.filter { JalaliDate.normalize(it.paymentDateJalali) == today }.map { it.amountToman })
+        val dailyIncome = safeTomanTotal(listOf(dailySewingIncome, dailyRepairIncome))
+        val dailyCosts = safeTomanTotal(listOf(dailyGeneralExpenses, dailyRepairExpenses, dailyPayroll))
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3364,7 +3364,7 @@ private fun PaymentScreen(
                         }
                         Row {
                             TextButton(onClick = {
-                                val currentPaid = payments.filter { it.orderId == selectedOrder.id }.sumOf { it.amountToman }
+                                val currentPaid = safeTomanTotal(payments.filter { it.orderId == selectedOrder.id }.map { it.amountToman })
                                 val currentBalance = selectedOrder.wageToman - currentPaid
                                 val receiptHtml = buildString {
                                     append("<h1>رسید دریافت وجه</h1><h2>مزون مصطفوی</h2>")
@@ -3392,7 +3392,7 @@ private fun PaymentScreen(
                                 web.loadDataWithBaseURL(null, "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><style>body{font-family:sans-serif;direction:rtl;text-align:right;line-height:2;margin:28px}h1,h2{text-align:center}p{border-bottom:1px dotted #aaa;padding:5px}</style><body>$receiptHtml</body></html>", "text/html", "UTF-8", null)
                             }) { Text("چاپ رسید") }
                             TextButton(onClick = {
-                                val currentPaid = payments.filter { it.orderId == selectedOrder.id }.sumOf { it.amountToman }
+                                val currentPaid = safeTomanTotal(payments.filter { it.orderId == selectedOrder.id }.map { it.amountToman })
                                 val currentBalance = selectedOrder.wageToman - currentPaid
                                 val shareText = buildString {
                                     appendLine("رسید دریافت وجه — مزون مصطفوی")
@@ -5049,8 +5049,8 @@ private fun StaffScreen(
         HorizontalDivider()
         Text("گزارش دستمزد محاسبه‌شده", style = MaterialTheme.typography.titleMedium)
         staffMembers.forEach { member ->
-            val earned = staffCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
-            val paid = staffPayments.filter { it.staffId == member.id }.sumOf { it.amountToman }
+            val earned = safeTomanTotal(staffCommissions.filter { it.staffId == member.id }.map { it.amountToman })
+            val paid = safeTomanTotal(staffPayments.filter { it.staffId == member.id }.map { it.amountToman })
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp)) {
                     Text(member.fullName, fontWeight = FontWeight.SemiBold)
