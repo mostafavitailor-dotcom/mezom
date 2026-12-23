@@ -4975,7 +4975,8 @@ private fun StaffScreen(
                         append("دستمزد کل سوابق: ${"%,d".format(allEarned)} تومان\\n")
                         append("پرداخت کل ثبت‌شده: ${"%,d".format(allPaid)} تومان\\n")
                         append((if (periodBalance >= 0L) "مانده همین بازه: " else "اضافه‌پرداخت همین بازه: ") + "${"%,d".format(kotlin.math.abs(periodBalance))} تومان\\n")
-                        val lifetimeBalance = allEarned - allPaid\n                        append((if (lifetimeBalance >= 0L) "مانده کل سوابق: " else "اضافه‌پرداخت کل سوابق: ") + "${"%,d".format(kotlin.math.abs(lifetimeBalance))} تومان\\n")
+                        val lifetimeBalance = allEarned - allPaid
+                        append((if (lifetimeBalance >= 0L) "مانده کل سوابق: " else "اضافه‌پرداخت کل سوابق: ") + "${"%,d".format(kotlin.math.abs(lifetimeBalance))} تومان\\n")
                         append("پرداخت‌های این بازه: ${"%,d".format(periodRows.sumOf { it.amountToman })} تومان\\n")
                         periodRows.forEach { append("  ${it.paymentDateJalali} | ${it.periodMonth} | ${"%,d".format(it.amountToman)} تومان | ${it.note}\\n") }
                         append("--------------------\\n")
