@@ -1989,7 +1989,7 @@ private fun MeasurementScreen(
                             analysisSelectionOverride = if (option in analysisSelection) analysisSelection - option else analysisSelection + option
                         }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = option in analysisSelection, onCheckedChange = { checked ->
-                                analysisSelection = if (checked) analysisSelection + option else analysisSelection - option
+                                analysisSelectionOverride = if (checked) analysisSelection + option else analysisSelection - option
                             })
                             Text(option.removePrefix("فرم کلی بدن — "))
                         }
