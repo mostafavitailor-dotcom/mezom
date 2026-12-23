@@ -54,13 +54,19 @@ fun SewingEstimateScreen(
     var liningFee by remember { mutableStateOf("0") }; var pocketFee by remember { mutableStateOf("0") }
     var cuttingFee by remember { mutableStateOf("0") }; var decorationFee by remember { mutableStateOf("0") }
     var otherFee by remember { mutableStateOf("0") }; var approved by remember { mutableStateOf("") }
+    var difficultyLevel by remember { mutableStateOf("معمولی") }
 
     fun amount(s: String): Long = s.map { c -> when (c) { in '۰'..'۹' -> c - '۰'; in '٠'..'٩' -> c - '٠'; else -> c } }
         .filter { it.isDigit() }.joinToString("").toLongOrNull() ?: 0L
     fun digits(s: String) = s.filter { it.isDigit() || it in '۰'..'۹' || it in '٠'..'٩' }
     val rate = rates.firstOrNull { it.id == rateId }
     val base = rate?.basePriceToman ?: editing?.basePriceToman ?: 0L
-    val extras = amount(collarFee) + amount(sleeveFee) + amount(liningFee) + amount(pocketFee) + amount(cuttingFee) + amount(decorationFee) + amount(otherFee)
+    val difficultyExtra = when (difficultyLevel) {
+        "متوسط" -> rate?.moderateDifficultyExtraToman ?: 0L
+        "دشوار" -> rate?.hardDifficultyExtraToman ?: 0L
+        else -> 0L
+    }
+    val extras = amount(collarFee) + amount(sleeveFee) + amount(liningFee) + amount(pocketFee) + amount(cuttingFee) + amount(decorationFee) + amount(otherFee) + difficultyExtra
     val total = base + extras
     val selectedCustomer = customers.firstOrNull { it.id == customerId }
     val categoryOptions = rates.map { it.category }.distinct()
@@ -143,6 +149,7 @@ fun SewingEstimateScreen(
         appendLine("جیب: ${item.pocketDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.pocketExtraToman)}")
         appendLine("برش و پیلی: ${item.cuttingDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.cuttingExtraToman)}")
         appendLine("تزئینات: ${item.decorationDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.decorationExtraToman)}")
+        appendLine("سختی دوخت: ${item.difficultyLevel} | اضافه: ${money.format(item.difficultyExtraToman)}")
         if (item.otherDetails.isNotBlank()) appendLine("سایر: ${item.otherDetails} | اضافه: ${money.format(item.otherExtraToman)}")
         appendLine("اجرت پیشنهادی با لحاظ تجربه اصلاحات قبلی: ${money.format(item.totalToman)} تومان")
         item.approvedPriceToman?.let { appendLine("مبلغ نهایی تأییدشده: ${money.format(it)} تومان") }
@@ -192,6 +199,7 @@ fun SewingEstimateScreen(
             liningFee = item.liningExtraToman.toString(); pocketFee = item.pocketExtraToman.toString()
             cuttingFee = item.cuttingExtraToman.toString(); decorationFee = item.decorationExtraToman.toString()
             otherFee = item.otherExtraToman.toString(); approved = item.approvedPriceToman?.toString().orEmpty()
+            difficultyLevel = item.difficultyLevel
         }
     }
 
@@ -247,6 +255,13 @@ fun SewingEstimateScreen(
         } }
         Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("جزئیات دوخت و مبالغ تکمیلی", fontWeight = FontWeight.Bold)
+            Text("میزان سختی دوخت")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("معمولی", "متوسط", "دشوار").forEach { level ->
+                    FilterChip(selected = difficultyLevel == level, onClick = { difficultyLevel = level }, label = { Text(level) })
+                }
+            }
+            if (difficultyLevel != "معمولی") Text("اضافه اجرت سختی: ${money.format(difficultyExtra)} تومان")
             EstimateDetailField("یقه", collar, { collar = it }, collarFee, { collarFee = digits(it) })
             EstimateDetailField("آستین", sleeve, { sleeve = it }, sleeveFee, { sleeveFee = digits(it) })
             EstimateDetailField("آستر", lining, { lining = it }, liningFee, { liningFee = digits(it) })
@@ -258,7 +273,7 @@ fun SewingEstimateScreen(
         Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("جمع‌بندی", fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("اجرت پایه"); Text("${money.format(base)} تومان") }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("مجموع موارد تکمیلی"); Text("${money.format(extras)} تومان") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("مجموع موارد تکمیلی و سختی دوخت"); Text("${money.format(extras)} تومان") }
             HorizontalDivider()
             Text("محاسبه پایه طبق نرخ‌نامه: ${money.format(total)} تومان")
             if (learnedExamples.isNotEmpty()) {
@@ -275,6 +290,7 @@ fun SewingEstimateScreen(
                     id = editing?.id ?: 0, customerId = customerId, photoUri = photoUri,
                     category = rate?.category ?: editing?.category.orEmpty(), model = rate?.model ?: editing?.model.orEmpty(),
                     fabric = fabric, collarDetail = collar, sleeveDetail = sleeve, liningDetail = lining, pocketDetail = pockets,
+                    difficultyLevel = difficultyLevel, difficultyExtraToman = difficultyExtra,
                     cuttingDetail = cutting, decorationDetail = decoration, otherDetails = other,
                     basePriceToman = base, collarExtraToman = amount(collarFee), sleeveExtraToman = amount(sleeveFee),
                     liningExtraToman = amount(liningFee), pocketExtraToman = amount(pocketFee), cuttingExtraToman = amount(cuttingFee),
