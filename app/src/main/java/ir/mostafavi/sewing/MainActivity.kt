@@ -5001,7 +5001,7 @@ private fun StaffScreen(
                     Text(member.fullName, fontWeight = FontWeight.SemiBold)
                     ReportLine("دستمزد محاسبه‌شده", earned)
                     ReportLine("پرداخت‌شده", paid)
-                    ReportLine("مانده قابل پرداخت", (earned - paid).coerceAtLeast(0L))
+                    ReportLine(if (earned >= paid) "مانده قابل پرداخت" else "اضافه‌پرداخت به کارمند", kotlin.math.abs(earned - paid))
                     staffCommissions.filter { it.staffId == member.id }.forEach { entry ->
                         Text("${entry.description} • ${entry.percent}%")
                         Text("%,d تومان".format(entry.amountToman), style = MaterialTheme.typography.bodySmall)
