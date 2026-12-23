@@ -761,6 +761,26 @@ class MainActivity : ComponentActivity() {
                                     db.staffPaymentDao().deleteForGarment(garment.id)
                                     db.orderMeasurementSnapshotDao().deleteForGarment(garment.id)
                                     db.garmentDao().deleteById(garment.id)
+                                    val orderPatternUseNote = "انتخاب‌شده هنگام ثبت سفارش #${garment.orderId}"
+                                    val previousAutoUses = db.patternUseDao().getAutoUsesForOrder(orderPatternUseNote)
+                                    val previousUseDates = previousAutoUses.groupBy { it.patternId }
+                                        .mapValues { (_, uses) -> uses.toMutableList() }
+                                    db.patternUseDao().deleteAutoUsesForOrder(orderPatternUseNote)
+                                    val remainingGarments = db.garmentDao().getForOrderOnce(garment.orderId)
+                                    val order = db.orderDao().getById(garment.orderId)
+                                    remainingGarments.forEach { remainingGarment ->
+                                        remainingGarment.patternId?.let { patternId ->
+                                            val previousUses = previousUseDates[patternId]
+                                            val previousUse = if (previousUses.isNullOrEmpty()) null else previousUses.removeAt(0)
+                                            db.patternUseDao().insert(PatternUse(
+                                                patternId = patternId,
+                                                customerId = order?.customerId ?: 0L,
+                                                dateJalali = previousUse?.dateJalali ?: JalaliDate.dateOf(order?.createdAt ?: System.currentTimeMillis()),
+                                                note = orderPatternUseNote,
+                                                createdAt = previousUse?.createdAt ?: (order?.createdAt ?: System.currentTimeMillis())
+                                            ))
+                                        }
+                                    }
                                     val total = safeTomanTotal(db.garmentDao().getForOrderOnce(garment.orderId).map { it.wageToman })
                                     db.orderDao().getById(garment.orderId)?.let { order ->
                                         if (order.wageToman != total) {
