@@ -482,6 +482,7 @@ class MainActivity : ComponentActivity() {
                                                 customerId = order.customerId,
                                                 dateJalali = previousUse?.dateJalali ?: JalaliDate.dateOf(order.createdAt),
                                                 note = orderPatternUseNote,
+                                                fittingPhotoUris = previousUse?.fittingPhotoUris ?: "",
                                                 createdAt = previousUse?.createdAt ?: order.createdAt
                                             ))
                                         }
@@ -777,6 +778,7 @@ class MainActivity : ComponentActivity() {
                                                 customerId = order?.customerId ?: 0L,
                                                 dateJalali = previousUse?.dateJalali ?: JalaliDate.dateOf(order?.createdAt ?: System.currentTimeMillis()),
                                                 note = orderPatternUseNote,
+                                                fittingPhotoUris = previousUse?.fittingPhotoUris ?: "",
                                                 createdAt = previousUse?.createdAt ?: (order?.createdAt ?: System.currentTimeMillis())
                                             ))
                                         }
