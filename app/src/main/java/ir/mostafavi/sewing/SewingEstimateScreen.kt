@@ -21,6 +21,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import ir.mostafavi.sewing.data.*
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.roundToLong
 
 @Composable
 fun SewingEstimateScreen(
@@ -55,6 +56,7 @@ fun SewingEstimateScreen(
     var cuttingFee by remember { mutableStateOf("0") }; var decorationFee by remember { mutableStateOf("0") }
     var otherFee by remember { mutableStateOf("0") }; var approved by remember { mutableStateOf("") }
     var difficultyLevel by remember { mutableStateOf("معمولی") }
+    var urgentPercent by remember { mutableIntStateOf(0) }
 
     fun amount(s: String): Long = s.map { c -> when (c) { in '۰'..'۹' -> c - '۰'; in '٠'..'٩' -> c - '٠'; else -> c } }
         .filter { it.isDigit() }.joinToString("").toLongOrNull() ?: 0L
@@ -105,6 +107,8 @@ fun SewingEstimateScreen(
     }.sorted()
     val learnedAdjustment = if (learnedDeltas.isEmpty()) 0L else learnedDeltas[learnedDeltas.size / 2]
     val learnedTotal = (total + learnedAdjustment).coerceAtLeast(0L)
+    val urgentExtra = (learnedTotal * urgentPercent / 100.0).roundToLong()
+    val suggestedTotal = learnedTotal + urgentExtra
 
     val questionTitle = when (questionStep) {
         0 -> "جنس و حالت پارچه چگونه است؟"
@@ -160,6 +164,8 @@ fun SewingEstimateScreen(
         if (learningAdjustment != 0L) {
             appendLine("تعدیل بر اساس اصلاحات قبلی: ${if (learningAdjustment > 0) "+" else ""}${money.format(learningAdjustment)} تومان")
         }
+        appendLine("اجرت پس از اصلاحات قبلی: ${money.format(item.totalToman - item.urgentExtraToman)} تومان")
+        if (item.urgentPercent > 0) appendLine("سفارش فوری: ${item.urgentPercent}٪ | اضافه‌اجرت فوری: ${money.format(item.urgentExtraToman)} تومان")
         appendLine("اجرت پیشنهادی نهایی: ${money.format(item.totalToman)} تومان")
         item.approvedPriceToman?.let { appendLine("مبلغ نهایی تأییدشده: ${money.format(it)} تومان") }
         appendLine("نرخ‌نامه: ${item.rateSheetTitle} | اعتبار از ${item.rateEffectiveFromJalali}")
@@ -198,7 +204,7 @@ fun SewingEstimateScreen(
             customerId = null; category = rates.firstOrNull()?.category.orEmpty(); rateId = rates.firstOrNull()?.id
             photoUri = null; fabric = ""; collar = ""; sleeve = ""; lining = ""; pockets = ""; cutting = ""; decoration = ""; other = ""
             collarFee = "0"; sleeveFee = "0"; liningFee = "0"; pocketFee = "0"; cuttingFee = "0"; decorationFee = "0"; otherFee = "0"; approved = ""
-            difficultyLevel = "معمولی"
+            difficultyLevel = "معمولی"; urgentPercent = 0
         } else {
             customerId = item.customerId; category = item.category
             rateId = rates.firstOrNull { it.category == item.category && it.model == item.model }?.id
@@ -210,6 +216,7 @@ fun SewingEstimateScreen(
             cuttingFee = item.cuttingExtraToman.toString(); decorationFee = item.decorationExtraToman.toString()
             otherFee = item.otherExtraToman.toString(); approved = item.approvedPriceToman?.toString().orEmpty()
             difficultyLevel = item.difficultyLevel
+            urgentPercent = item.urgentPercent
         }
     }
 
@@ -281,6 +288,16 @@ fun SewingEstimateScreen(
             EstimateDetailField("سایر موارد", other, { other = it }, otherFee, { otherFee = digits(it) })
         } }
         Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("سفارش فوری و خارج از نوبت", fontWeight = FontWeight.Bold)
+            Text("در صورت پذیرش سفارش فوری، درصد اضافه‌اجرت را انتخاب کن. این درصد روی اجرت محاسبه‌شده پس از اصلاحات قبلی اعمال می‌شود.")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0, 30, 35, 40, 45, 50).forEach { percent ->
+                    FilterChip(selected = urgentPercent == percent, onClick = { urgentPercent = percent }, label = { Text(if (percent == 0) "عادی" else "$percent٪") })
+                }
+            }
+            if (urgentPercent > 0) Text("اضافه‌اجرت فوری: ${money.format(urgentExtra)} تومان")
+        } }
+        Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("جمع‌بندی", fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("اجرت پایه"); Text("${money.format(base)} تومان") }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("مجموع موارد تکمیلی و سختی دوخت"); Text("${money.format(extras)} تومان") }
@@ -293,7 +310,8 @@ fun SewingEstimateScreen(
                     color = MaterialTheme.colorScheme.secondary
                 )
             }
-            Text("اجرت پیشنهادی نهایی: ${money.format(learnedTotal)} تومان", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            if (urgentPercent > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("اضافه‌اجرت فوری ($urgentPercent٪)"); Text("${money.format(urgentExtra)} تومان") }
+            Text("اجرت پیشنهادی نهایی: ${money.format(suggestedTotal)} تومان", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             OutlinedTextField(value = approved, onValueChange = { approved = digits(it) }, label = { Text("مبلغ نهایی مورد تأیید شما (اختیاری)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             Button(onClick = {
                 val item = SewingEstimate(
@@ -301,10 +319,11 @@ fun SewingEstimateScreen(
                     category = rate?.category ?: editing?.category.orEmpty(), model = rate?.model ?: editing?.model.orEmpty(),
                     fabric = fabric, collarDetail = collar, sleeveDetail = sleeve, liningDetail = lining, pocketDetail = pockets,
                     difficultyLevel = difficultyLevel, difficultyExtraToman = difficultyExtra,
+                    urgentPercent = urgentPercent, urgentExtraToman = urgentExtra,
                     cuttingDetail = cutting, decorationDetail = decoration, otherDetails = other,
                     basePriceToman = base, collarExtraToman = amount(collarFee), sleeveExtraToman = amount(sleeveFee),
                     liningExtraToman = amount(liningFee), pocketExtraToman = amount(pocketFee), cuttingExtraToman = amount(cuttingFee),
-                    decorationExtraToman = amount(decorationFee), otherExtraToman = amount(otherFee), totalToman = learnedTotal,
+                    decorationExtraToman = amount(decorationFee), otherExtraToman = amount(otherFee), totalToman = suggestedTotal,
                     approvedPriceToman = approved.takeIf { it.isNotBlank() }?.let { amount(it) },
                     rateSheetId = if (editing != null) editing?.rateSheetId else activeSheet?.id,
                     rateSheetTitle = if (editing != null) editing?.rateSheetTitle.orEmpty() else activeSheet?.title.orEmpty(),
