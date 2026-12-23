@@ -65,8 +65,8 @@ interface PaymentDao {
     fun observeAll(): Flow<List<Payment>>
     @Query("SELECT * FROM payments WHERE orderId = :orderId ORDER BY createdAt")
     fun observeForOrder(orderId: Long): Flow<List<Payment>>
-    @Query("SELECT COALESCE(SUM(amountToman), 0) FROM payments WHERE orderId = :orderId")
-    fun totalPaid(orderId: Long): Flow<Long>
+    @Query("SELECT * FROM payments WHERE orderId = :orderId ORDER BY createdAt")
+    fun totalPaid(orderId: Long): Flow<List<Payment>>
     @Query("DELETE FROM payments WHERE orderId = :orderId")
     suspend fun deleteForOrder(orderId: Long)
 }
