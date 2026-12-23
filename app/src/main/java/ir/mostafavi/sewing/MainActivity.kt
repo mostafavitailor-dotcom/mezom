@@ -3631,8 +3631,17 @@ private fun RepairScreen(
             val createdDate = JalaliDate.dateOf(repair.createdAt)
             repairReportValid && createdDate >= repairFrom && createdDate <= repairTo
         }
-        val periodRepairPayments = repairPayments.filter { val d = JalaliDate.normalize(it.paymentDateJalali).orEmpty(); repairReportValid && d >= repairFrom && d <= repairTo }
-        val periodRepairExpenses = repairExpenses.filter { val d = JalaliDate.normalize(it.expenseDateJalali).orEmpty(); repairReportValid && d >= repairFrom && d <= repairTo }
+        // Ignore orphaned payment/expense rows so deleted or damaged repair references
+        // cannot inflate totals or appear as blank repair lines in the exported report.
+        val existingRepairIds = repairs.asSequence().map { it.id }.toHashSet()
+        val periodRepairPayments = repairPayments.filter { payment ->
+            val d = JalaliDate.normalize(payment.paymentDateJalali).orEmpty()
+            payment.repairOrderId in existingRepairIds && repairReportValid && d >= repairFrom && d <= repairTo
+        }
+        val periodRepairExpenses = repairExpenses.filter { expense ->
+            val d = JalaliDate.normalize(expense.expenseDateJalali).orEmpty()
+            expense.repairOrderId in existingRepairIds && repairReportValid && d >= repairFrom && d <= repairTo
+        }
         val repairWagesInPeriod = periodRepairs.sumOf { it.priceToman }
         val repairReceivedInPeriod = periodRepairPayments.sumOf { it.amountToman }
         val repairCostsInPeriod = periodRepairExpenses.sumOf { it.amountToman }
