@@ -60,10 +60,13 @@ fun SewingEstimateScreen(
         .filter { it.isDigit() }.joinToString("").toLongOrNull() ?: 0L
     fun digits(s: String) = s.filter { it.isDigit() || it in '۰'..'۹' || it in '٠'..'٩' }
     val rate = rates.firstOrNull { it.id == rateId }
-    val base = rate?.basePriceToman ?: editing?.basePriceToman ?: 0L
+    // Editing an older estimate must retain its historical rate snapshot.
+    // The active sheet may have changed since that estimate was created.
+    val editingHistoricalRate = editing != null && (rate == null || rate.rateSheetId != editing?.rateSheetId)
+    val base = if (editingHistoricalRate) editing?.basePriceToman ?: 0L else rate?.basePriceToman ?: editing?.basePriceToman ?: 0L
     val difficultyExtra = when (difficultyLevel) {
-        "متوسط" -> rate?.moderateDifficultyExtraToman ?: 0L
-        "دشوار" -> rate?.hardDifficultyExtraToman ?: 0L
+        "متوسط" -> if (editingHistoricalRate) editing?.difficultyExtraToman ?: 0L else rate?.moderateDifficultyExtraToman ?: editing?.difficultyExtraToman ?: 0L
+        "دشوار" -> if (editingHistoricalRate) editing?.difficultyExtraToman ?: 0L else rate?.hardDifficultyExtraToman ?: editing?.difficultyExtraToman ?: 0L
         else -> 0L
     }
     val extras = amount(collarFee) + amount(sleeveFee) + amount(liningFee) + amount(pocketFee) + amount(cuttingFee) + amount(decorationFee) + amount(otherFee) + difficultyExtra
@@ -74,7 +77,7 @@ fun SewingEstimateScreen(
     // Reuse a correction only when the complete set of garment details matches.
     // This prevents a correction for a different fabric/collar/sleeve from leaking
     // into an estimate that happens to use the same model and rate-sheet version.
-    val currentRateSheetId = activeSheet?.id ?: editing?.rateSheetId
+    val currentRateSheetId = if (editing != null) editing?.rateSheetId else activeSheet?.id
     val currentDetails = listOf(fabric, collar, sleeve, lining, pockets, cutting, decoration, other)
         .map { it.trim() }
     val learnedExamples = estimates.filter { example ->
@@ -293,8 +296,9 @@ fun SewingEstimateScreen(
                     liningExtraToman = amount(liningFee), pocketExtraToman = amount(pocketFee), cuttingExtraToman = amount(cuttingFee),
                     decorationExtraToman = amount(decorationFee), otherExtraToman = amount(otherFee), totalToman = learnedTotal,
                     approvedPriceToman = approved.takeIf { it.isNotBlank() }?.let { amount(it) },
-                    rateSheetId = activeSheet?.id ?: editing?.rateSheetId, rateSheetTitle = activeSheet?.title ?: editing?.rateSheetTitle.orEmpty(),
-                    rateEffectiveFromJalali = activeSheet?.effectiveFromJalali ?: editing?.rateEffectiveFromJalali.orEmpty(),
+                    rateSheetId = if (editing != null) editing?.rateSheetId else activeSheet?.id,
+                    rateSheetTitle = if (editing != null) editing?.rateSheetTitle.orEmpty() else activeSheet?.title.orEmpty(),
+                    rateEffectiveFromJalali = if (editing != null) editing?.rateEffectiveFromJalali.orEmpty() else activeSheet?.effectiveFromJalali.orEmpty(),
                     estimateDateJalali = editing?.estimateDateJalali ?: JalaliDate.today(), createdAt = editing?.createdAt ?: System.currentTimeMillis()
                 )
                 if (item.model.isBlank() || item.basePriceToman <= 0) {
