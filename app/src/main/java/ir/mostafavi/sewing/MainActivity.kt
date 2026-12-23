@@ -545,6 +545,14 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             } },
+                            onAddCustomerPayment = { orderId, amount, date, note, method ->
+                                lifecycleScope.launch {
+                                    db.withTransaction {
+                                        val paymentId = db.paymentDao().insert(Payment(orderId = orderId, amountToman = amount, paymentDateJalali = date, note = note, paymentMethod = method))
+                                        db.paymentHistoryDao().insert(PaymentHistory(paymentId = paymentId, orderId = orderId, action = "ثبت دریافت وجه از کارت سفارش", newAmountToman = amount, newPaymentDateJalali = date, newNote = note))
+                                    }
+                                }
+                            },
                             onDelete = { orderId ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
@@ -2204,7 +2212,8 @@ private fun OrderScreen(
     onSave: (Long, List<GarmentDraft>, String, String, Long, String, String, String, String, String) -> Unit,
     onSaveOld: (Long, String, String, Long, String, Long) -> Unit,
     onUpdate: (SewingOrder, List<GarmentDraft>, Long, String, String) -> Unit,
-    onDelete: (Long) -> Unit
+    onDelete: (Long) -> Unit,
+    onAddCustomerPayment: (Long, Long, String, String, String) -> Unit
 ) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
     var oldOrderMode by remember { mutableStateOf(false) }
@@ -2245,6 +2254,12 @@ private fun OrderScreen(
     var editWorkerMenuIndex by remember { mutableIntStateOf(-1) }
     var patternPickerEditing by remember { mutableStateOf(false) }
     var historyTarget by remember { mutableStateOf<SewingOrder?>(null) }
+    var receivePaymentTarget by remember { mutableStateOf<SewingOrder?>(null) }
+    var receiveAmount by remember { mutableStateOf("") }
+    var receiveDate by remember { mutableStateOf(JalaliDate.today()) }
+    var receiveNote by remember { mutableStateOf("دریافت وجه / بیعانه") }
+    var receiveMethod by remember { mutableStateOf("نقدی") }
+    var receiveMethodExpanded by remember { mutableStateOf(false) }
     var orderHistorySearch by remember { mutableStateOf("") }
     var orderHistoryLastMonthOnly by remember { mutableStateOf(false) }
     var patternPickerIndex by remember { mutableIntStateOf(-1) }
@@ -2764,6 +2779,7 @@ private fun OrderScreen(
                         Text("جمع مبلغ قابل دریافت از مشتری (اجرت + خرج‌کار): ${"%,d".format(customerChargeTotal)} تومان", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Text("مبلغ پرداخت‌شده: ${"%,d".format(orderPaidTotal)} تومان")
                         Text("مانده قابل پرداخت: ${"%,d".format(orderRemainingTotal)} تومان", fontWeight = FontWeight.SemiBold)
+                        OutlinedButton(onClick = { receivePaymentTarget = order; receiveAmount = ""; receiveDate = JalaliDate.today(); receiveNote = "دریافت وجه / بیعانه"; receiveMethod = "نقدی" }, modifier = Modifier.fillMaxWidth()) { Text("ثبت دریافت وجه / بیعانه") }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Start,
