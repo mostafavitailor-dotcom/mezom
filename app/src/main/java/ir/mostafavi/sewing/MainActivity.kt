@@ -429,12 +429,12 @@ class MainActivity : ComponentActivity() {
                             paymentDao = db.paymentDao(),
                             paymentHistory = paymentHistory,
                             modifier = Modifier.padding(padding),
-                            onAddPayment = { orderId, amount, date, note ->
+                            onAddPayment = { orderId, amount, date, note, method ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
                                         val newId = db.paymentDao().insert(Payment(
                                             orderId = orderId, amountToman = amount,
-                                            paymentDateJalali = date, note = note
+                                            paymentDateJalali = date, note = note, paymentMethod = method
                                         ))
                                         db.paymentHistoryDao().insert(PaymentHistory(
                                             paymentId = newId, orderId = orderId, action = "ثبت اولیه",
@@ -2732,7 +2732,7 @@ private fun PaymentScreen(
     paymentDao: PaymentDao,
     paymentHistory: List<PaymentHistory>,
     modifier: Modifier = Modifier,
-    onAddPayment: (Long, Long, String, String) -> Unit,
+    onAddPayment: (Long, Long, String, String, String) -> Unit,
     payments: List<Payment>,
     repairPayments: List<RepairPayment>,
     repairs: List<RepairOrder>,
@@ -2748,12 +2748,16 @@ private fun PaymentScreen(
     var amount by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var paymentMethod by remember { mutableStateOf("نقدی") }
+    var paymentMethodExpanded by remember { mutableStateOf(false) }
     var paid by remember { mutableLongStateOf(0L) }
     var deletePaymentTarget by remember { mutableStateOf<Payment?>(null) }
     var editPaymentTarget by remember { mutableStateOf<Payment?>(null) }
     var editPaymentAmount by remember { mutableStateOf("") }
     var editPaymentDate by remember { mutableStateOf("") }
     var editPaymentNote by remember { mutableStateOf("") }
+    var editPaymentMethod by remember { mutableStateOf("نقدی") }
+    var editPaymentMethodExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val selectedOrder = orders.firstOrNull { it.id == selectedOrderId }
     val customerName = customers.firstOrNull { it.id == selectedOrder?.customerId }?.fullName ?: ""
@@ -2821,7 +2825,7 @@ private fun PaymentScreen(
                     Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text("دریافت بابت دوخت • ${customer?.fullName ?: "مشتری"}")
-                            Text("${order?.title.orEmpty()} • ${payment.note}", style = MaterialTheme.typography.bodySmall)
+                            Text("${order?.title.orEmpty()} • ${payment.paymentMethod} • ${payment.note}", style = MaterialTheme.typography.bodySmall)
                         }
                         Text("%,d تومان".format(payment.amountToman), color = MaterialTheme.colorScheme.primary)
                     }
@@ -3035,6 +3039,15 @@ private fun PaymentScreen(
             if (amount.isNotBlank() && parsedPayment == null) {
                 Text("مبلغ معتبر نیست یا بیش از ظرفیت عددی است.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            Text("روش دریافت وجه", style = MaterialTheme.typography.labelLarge)
+            Box {
+                OutlinedButton(onClick = { paymentMethodExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(paymentMethod) }
+                DropdownMenu(expanded = paymentMethodExpanded, onDismissRequest = { paymentMethodExpanded = false }) {
+                    listOf("کارت‌خوان (پوز)", "نقدی", "حواله").forEach { method ->
+                        DropdownMenuItem(text = { Text(method) }, onClick = { paymentMethod = method; paymentMethodExpanded = false })
+                    }
+                }
+            }
             JalaliDatePickerField(value = date, onValueChange = { date = it }, label = "تاریخ پرداخت")
             if (date.isNotBlank() && JalaliDate.normalize(date) == null) Text("قالب تاریخ معتبر نیست؛ نمونه: ۱۴۰۵/۰۹/۱۶", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(note, { note = it },
@@ -3043,8 +3056,8 @@ private fun PaymentScreen(
                 onClick = {
                     val value = MoneyInput.parseNonNegative(amount)
                     if (value != null && value > 0 && date.isNotBlank()) {
-                        onAddPayment(selectedOrder.id, value, JalaliDate.normalize(date) ?: return@Button, note.trim())
-                        amount = ""; note = ""
+                        onAddPayment(selectedOrder.id, value, JalaliDate.normalize(date) ?: return@Button, note.trim(), paymentMethod)
+                        amount = ""; note = ""; paymentMethod = "نقدی"
                     }
                 },
                 enabled = MoneyInput.parseNonNegative(amount)?.let { it > 0 } == true && JalaliDate.normalize(date) != null,
@@ -3056,7 +3069,7 @@ private fun PaymentScreen(
                     Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text("${"%,d".format(payment.amountToman)} تومان")
-                            Text("${payment.paymentDateJalali}  ${payment.note}", style = MaterialTheme.typography.bodySmall)
+                            Text("${payment.paymentDateJalali} • ${payment.paymentMethod} • ${payment.note}", style = MaterialTheme.typography.bodySmall)
                         }
                         Row {
                             TextButton(onClick = {
@@ -3069,6 +3082,7 @@ private fun PaymentScreen(
                                     append("<p><b>مشتری:</b> ${htmlEscape(customerName)}</p>")
                                     append("<p><b>عنوان سفارش:</b> ${htmlEscape(selectedOrder.title)}</p>")
                                     append("<p><b>تاریخ پرداخت:</b> ${htmlEscape(payment.paymentDateJalali)}</p>")
+                                    append("<p><b>روش دریافت:</b> ${htmlEscape(payment.paymentMethod)}</p>")
                                     append("<h2>مبلغ دریافتی: ${"%,d".format(payment.amountToman)} تومان</h2>")
                                     append("<p><b>شرح پرداخت:</b> ${htmlEscape(payment.note.ifBlank { "—" })}</p>")
                                     append("<hr/><p>اجرت کل سفارش: ${"%,d".format(selectedOrder.wageToman)} تومان</p>")
@@ -3096,6 +3110,7 @@ private fun PaymentScreen(
                                     appendLine("مشتری: $customerName")
                                     appendLine("سفارش: ${selectedOrder.title}")
                                     appendLine("تاریخ پرداخت: ${payment.paymentDateJalali}")
+                                    appendLine("روش دریافت: ${payment.paymentMethod}")
                                     appendLine("مبلغ دریافتی: ${"%,d".format(payment.amountToman)} تومان")
                                     appendLine("شرح پرداخت: ${payment.note.ifBlank { "—" }}")
                                     appendLine("اجرت کل: ${"%,d".format(selectedOrder.wageToman)} تومان")
@@ -3111,7 +3126,7 @@ private fun PaymentScreen(
                             }) { Text("ارسال رسید") }
                             TextButton(onClick = {
                                 editPaymentTarget = payment; editPaymentAmount = payment.amountToman.toString()
-                                editPaymentDate = payment.paymentDateJalali; editPaymentNote = payment.note
+                                editPaymentDate = payment.paymentDateJalali; editPaymentNote = payment.note; editPaymentMethod = payment.paymentMethod
                             }) { Text("ویرایش") }
                             TextButton(onClick = { deletePaymentTarget = payment }) { Text("حذف") }
                         }
@@ -3164,12 +3179,20 @@ private fun PaymentScreen(
                     }
                     if (editPaymentAmount.isNotBlank() && editedAmount == null) Text("مبلغ معتبر نیست یا بیش از ظرفیت عددی است.", color = MaterialTheme.colorScheme.error)
                     JalaliDatePickerField(value = editPaymentDate, onValueChange = { editPaymentDate = it }, label = "تاریخ پرداخت")
+                    Box {
+                        OutlinedButton(onClick = { editPaymentMethodExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("روش دریافت: $editPaymentMethod") }
+                        DropdownMenu(expanded = editPaymentMethodExpanded, onDismissRequest = { editPaymentMethodExpanded = false }) {
+                            listOf("کارت‌خوان (پوز)", "نقدی", "حواله").forEach { method ->
+                                DropdownMenuItem(text = { Text(method) }, onClick = { editPaymentMethod = method; editPaymentMethodExpanded = false })
+                            }
+                        }
+                    }
                     OutlinedTextField(editPaymentNote, { editPaymentNote = it }, label = { Text("توضیحات") })
                     if (editPaymentDate.isNotBlank() && JalaliDate.normalize(editPaymentDate) == null) Text("قالب تاریخ معتبر نیست.", color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = { TextButton(enabled = MoneyInput.parseNonNegative(editPaymentAmount)?.let { it > 0L } == true && JalaliDate.normalize(editPaymentDate) != null, onClick = {
-                onUpdatePayment(target.copy(amountToman = MoneyInput.parseNonNegative(editPaymentAmount)!!, paymentDateJalali = JalaliDate.normalize(editPaymentDate)!!, note = editPaymentNote.trim()))
+                onUpdatePayment(target.copy(amountToman = MoneyInput.parseNonNegative(editPaymentAmount)!!, paymentDateJalali = JalaliDate.normalize(editPaymentDate)!!, note = editPaymentNote.trim(), paymentMethod = editPaymentMethod))
                 editPaymentTarget = null
             }) { Text("ذخیره تغییرات") } },
             dismissButton = { TextButton(onClick = { editPaymentTarget = null }) { Text("انصراف") } }
