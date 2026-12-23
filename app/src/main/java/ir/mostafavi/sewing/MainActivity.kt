@@ -2931,6 +2931,38 @@ private fun OrderScreen(
             }
         }
     }
+    receivePaymentTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { receivePaymentTarget = null },
+            title = { Text("ثبت دریافت وجه / بیعانه — سفارش #${target.id}") },
+            text = {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(receiveAmount, { receiveAmount = it }, modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ دریافتی (تومان)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    JalaliDatePickerField(value = receiveDate, onValueChange = { receiveDate = it }, label = "تاریخ دریافت")
+                    Box {
+                        OutlinedButton(onClick = { receiveMethodExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("روش دریافت: $receiveMethod") }
+                        DropdownMenu(expanded = receiveMethodExpanded, onDismissRequest = { receiveMethodExpanded = false }) {
+                            listOf("نقدی", "کارت‌خوان (پوز)", "حواله").forEach { method ->
+                                DropdownMenuItem(text = { Text(method) }, onClick = { receiveMethod = method; receiveMethodExpanded = false })
+                            }
+                        }
+                    }
+                    OutlinedTextField(receiveNote, { receiveNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات دریافت") }, minLines = 2)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val amount = MoneyInput.parseNonNegative(receiveAmount)
+                    val normalizedDate = JalaliDate.normalize(receiveDate)
+                    if (amount != null && amount > 0L && normalizedDate != null) {
+                        onAddCustomerPayment(target.id, amount, normalizedDate, receiveNote.trim().ifBlank { "دریافت وجه از مشتری" }, receiveMethod)
+                        receivePaymentTarget = null
+                    }
+                }, enabled = MoneyInput.parseNonNegative(receiveAmount)?.let { it > 0L } == true && JalaliDate.normalize(receiveDate) != null) { Text("ثبت دریافت") }
+            },
+            dismissButton = { TextButton(onClick = { receivePaymentTarget = null }) { Text("انصراف") } }
+        )
+    }
     historyTarget?.let { target ->
         val events = orderChangeHistory.filter { it.orderId == target.id }
         AlertDialog(
