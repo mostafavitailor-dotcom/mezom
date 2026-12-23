@@ -28,9 +28,9 @@ object ExpenseCalculator {
         val repairExpenses: Long = 0L,
         val payrollExpenses: Long = 0L
     ) {
-        val totalExpenses: Long get() = safeSum(listOf(fixedExpenses, variableExpenses, repairExpenses, payrollExpenses))
-        val totalReceived: Long get() = safeSum(listOf(received, repairReceived))
-        val netCash: Long get() = safeSubtract(totalReceived, totalExpenses)
+        val totalExpenses: Long get() = ExpenseCalculator.safeSum(listOf(fixedExpenses, variableExpenses, repairExpenses, payrollExpenses))
+        val totalReceived: Long get() = ExpenseCalculator.safeSum(listOf(received, repairReceived))
+        val netCash: Long get() = ExpenseCalculator.safeSubtract(totalReceived, totalExpenses)
     }
 
     fun total(expenses: List<Expense>): Long = safeSum(expenses.map { it.amountToman })
