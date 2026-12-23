@@ -29,6 +29,21 @@ data class CustomerAccountSummary(
 )
 
 object AccountCalculator {
+    private fun safeAdd(left: Long, right: Long): Long = when {
+        right > 0L && left > Long.MAX_VALUE - right -> Long.MAX_VALUE
+        right < 0L && left < Long.MIN_VALUE - right -> Long.MIN_VALUE
+        else -> left + right
+    }
+
+    private fun safeSubtract(left: Long, right: Long): Long = when {
+        right < 0L && left > Long.MAX_VALUE + right -> Long.MAX_VALUE
+        right > 0L && left < Long.MIN_VALUE + right -> Long.MIN_VALUE
+        else -> left - right
+    }
+
+    private fun safeSum(values: Sequence<Long>): Long =
+        values.fold(0L, ::safeAdd)
+
     /** Preview only; a negative balance is retained as an explicit customer credit. */
     fun previewPayment(wageToman: Long, alreadyPaidToman: Long, newPaymentToman: Long): PaymentPreview? {
         if (wageToman < 0L || alreadyPaidToman < 0L || newPaymentToman <= 0L) return null
@@ -81,7 +96,10 @@ object AccountCalculator {
         val otherPayments = payments.asSequence()
             .filter { it.orderId == target.orderId && it.id != targetPaymentId }
         val paidWithoutTarget = try {
-            otherPayments.fold(0L) { total, payment -> Math.addExact(total, payment.amountToman) }
+            otherPayments.fold(0L) { total, payment ->
+                if (payment.amountToman < 0L) throw ArithmeticException("Negative payment")
+                Math.addExact(total, payment.amountToman)
+            }
         } catch (_: ArithmeticException) {
             return null
         }
@@ -89,14 +107,14 @@ object AccountCalculator {
     }
 
     fun forOrder(order: SewingOrder, payments: List<Payment>): OrderAccountSummary {
-        val paid = payments.asSequence()
+        val paid = safeSum(payments.asSequence()
             .filter { it.orderId == order.id }
-            .sumOf { it.amountToman }
+            .map { it.amountToman })
         return OrderAccountSummary(
             orderId = order.id,
             wageToman = order.wageToman,
             paidToman = paid,
-            balanceToman = order.wageToman - paid
+            balanceToman = safeSubtract(order.wageToman, paid)
         )
     }
 
@@ -107,16 +125,16 @@ object AccountCalculator {
     ): CustomerAccountSummary {
         val customerOrders = orders.filter { it.customerId == customer.id }
         val orderIds = customerOrders.asSequence().map { it.id }.toSet()
-        val wage = customerOrders.sumOf { it.wageToman }
-        val paid = payments.asSequence()
+        val wage = safeSum(customerOrders.asSequence().map { it.wageToman })
+        val paid = safeSum(payments.asSequence()
             .filter { it.orderId in orderIds }
-            .sumOf { it.amountToman }
+            .map { it.amountToman })
         return CustomerAccountSummary(
             customerId = customer.id,
             orderCount = customerOrders.size,
             wageToman = wage,
             paidToman = paid,
-            balanceToman = wage - paid
+            balanceToman = safeSubtract(wage, paid)
         )
     }
 }
