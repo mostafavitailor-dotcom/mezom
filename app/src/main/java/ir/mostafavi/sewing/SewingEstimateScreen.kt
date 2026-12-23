@@ -65,9 +65,32 @@ fun SewingEstimateScreen(
     val selectedCustomer = customers.firstOrNull { it.id == customerId }
     val categoryOptions = rates.map { it.category }.distinct()
     val modelOptions = rates.filter { it.category == category }
-    val learnedExamples = estimates.filter {
-        it.id != editing?.id && it.category == (rate?.category ?: editing?.category) &&
-            it.model == (rate?.model ?: editing?.model) && it.approvedPriceToman != null
+    // Learn only from approved estimates using the same model and the same rate-sheet
+    // version. When the current estimate has details, avoid applying corrections from
+    // examples whose recorded details do not match those answers.
+    val currentRateSheetId = activeSheet?.id ?: editing?.rateSheetId
+    val currentDetails = listOf(fabric, collar, sleeve, lining, pockets, cutting, decoration, other)
+        .map { it.trim() }
+    val hasCurrentDetails = currentDetails.any { it.isNotBlank() }
+    val learnedExamples = estimates.filter { example ->
+        if (example.id == editing?.id ||
+            example.category != (rate?.category ?: editing?.category) ||
+            example.model != (rate?.model ?: editing?.model) ||
+            example.approvedPriceToman == null ||
+            example.rateSheetId != currentRateSheetId
+        ) {
+            false
+        } else if (!hasCurrentDetails) {
+            true
+        } else {
+            val previousDetails = listOf(
+                example.fabric, example.collarDetail, example.sleeveDetail, example.liningDetail,
+                example.pocketDetail, example.cuttingDetail, example.decorationDetail, example.otherDetails
+            ).map { it.trim() }
+            currentDetails.indices.all { index ->
+                currentDetails[index].isBlank() || currentDetails[index] == previousDetails[index]
+            }
+        }
     }
     val learnedDeltas = learnedExamples.map { example ->
         val originalCalculated = example.basePriceToman + example.collarExtraToman + example.sleeveExtraToman +
