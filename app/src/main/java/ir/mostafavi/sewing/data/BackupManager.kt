@@ -20,7 +20,7 @@ import java.util.Locale
 object BackupManager {
     private const val DATABASE_NAME = "mostafavi_sewing.db"
     private const val MIN_SUPPORTED_SCHEMA_VERSION = 2
-    private const val CURRENT_SCHEMA_VERSION = 37
+    private const val CURRENT_SCHEMA_VERSION = 38
     private const val MAX_BACKUP_BYTES = 250L * 1024L * 1024L
     private val SQLITE_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
     private val requiredColumns = mapOf(
@@ -94,6 +94,11 @@ object BackupManager {
                             if (!cursor.isNull(1)) photos += "${id}_before" to cursor.getString(1)
                             if (!cursor.isNull(2)) photos += "${id}_after" to cursor.getString(2)
                         }
+                    }
+                    db.openHelper.readableDatabase.query(
+                        "SELECT id, measurementNotebookPhotoUri FROM orders WHERE measurementNotebookPhotoUri IS NOT NULL AND TRIM(measurementNotebookPhotoUri) != '' ORDER BY id"
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) photos += "old_order_${cursor.getLong(0)}" to cursor.getString(1)
                     }
                     db.openHelper.readableDatabase.query(
                         "SELECT id, photoUri FROM garments WHERE photoUri IS NOT NULL AND TRIM(photoUri) != '' ORDER BY id"
@@ -179,7 +184,7 @@ object BackupManager {
                                     }
                                     entry.name.startsWith("photos/") && entry.name.endsWith(".img") -> {
                                         val key = entry.name.removePrefix("photos/").removeSuffix(".img")
-                                        require(key.matches(Regex("(?:[0-9]+_(?:before|after)|garment_[0-9]+|pattern_[0-9]+|estimate_[0-9]+|pattern_use_[0-9]+_[0-9]+)"))) { "نام یکی از عکس‌های پشتیبان نامعتبر است." }
+                                        require(key.matches(Regex("(?:[0-9]+_(?:before|after)|old_order_[0-9]+|garment_[0-9]+|pattern_[0-9]+|estimate_[0-9]+|pattern_use_[0-9]+_[0-9]+)"))) { "نام یکی از عکس‌های پشتیبان نامعتبر است." }
                                         photoFolder.mkdirs()
                                         val photoFile = File(photoFolder, "$key.img")
                                         var photoBytes = 0L
@@ -220,7 +225,10 @@ object BackupManager {
                         val rawDb = SQLiteDatabase.openDatabase(target.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
                         try {
                             restoredPhotos.forEach { (key, photo) ->
-                                if (key.startsWith("garment_")) {
+                                if (key.startsWith("old_order_")) {
+                                    val orderId = key.removePrefix("old_order_").toLong()
+                                    rawDb.execSQL("UPDATE orders SET measurementNotebookPhotoUri = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), orderId))
+                                } else if (key.startsWith("garment_")) {
                                     val garmentId = key.removePrefix("garment_").toLong()
                                     rawDb.execSQL("UPDATE garments SET photoUri = ? WHERE id = ?", arrayOf(Uri.fromFile(photo).toString(), garmentId))
                                 } else if (key.startsWith("estimate_")) {
@@ -286,6 +294,12 @@ object BackupManager {
                     while (cursor.moveToNext()) result += cursor.getString(nameIndex)
                 }
                 return result
+            }
+            val orderColumns = columns("orders")
+            if ("measurementNotebookPhotoUri" in orderColumns) {
+                checkDb.rawQuery("SELECT id FROM orders WHERE measurementNotebookPhotoUri IS NOT NULL AND TRIM(measurementNotebookPhotoUri) != ''", null).use { cursor ->
+                    while (cursor.moveToNext()) expected += "old_order_${cursor.getLong(0)}"
+                }
             }
             val garmentColumns = columns("garments")
             if ("photoUri" in garmentColumns) {
