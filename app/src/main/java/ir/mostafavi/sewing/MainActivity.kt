@@ -319,7 +319,7 @@ class MainActivity : ComponentActivity() {
                                             ))
                                             db.paymentHistoryDao().insert(PaymentHistory(
                                                 paymentId = paymentId, orderId = orderId, action = "ثبت اولیه",
-                                                newAmountToman = advance, newPaymentDateJalali = today,
+                                                newAmountToman = advance, newPaymentDateJalali = advanceDate,
                                                 newNote = "بیعانه هنگام ثبت سفارش"
                                             ))
                                         }
@@ -404,8 +404,8 @@ class MainActivity : ComponentActivity() {
                                     val garmentId = db.garmentDao().insert(Garment(orderId = orderId, garmentName = model, fabric = fabric, stage = GarmentWorkflowStages.DELIVERED, deliveredAtMillis = selectedLegacyDate, wageToman = receivedWage))
                                     val paymentId = db.paymentDao().insert(Payment(orderId = orderId, amountToman = receivedWage, paymentDateJalali = legacyJalaliDate, note = "اجرت دریافتی هنگام ثبت سفارش قدیمی", paymentMethod = "نقدی"))
                                     db.paymentHistoryDao().insert(PaymentHistory(paymentId = paymentId, orderId = orderId, action = "ثبت اولیه", newAmountToman = receivedWage, newPaymentDateJalali = legacyJalaliDate, newNote = "اجرت دریافتی هنگام ثبت سفارش قدیمی"))
-                                    db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = garmentId, fromStage = "—", toStage = GarmentWorkflowStages.DELIVERED))
-                                    GarmentWorkflowStages.ordered.forEach { stage -> db.garmentStageCheckDao().upsert(GarmentStageCheck(garmentId = garmentId, stage = stage, isCompleted = true, completedAtMillis = System.currentTimeMillis())) }
+                                    db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = garmentId, fromStage = "—", toStage = GarmentWorkflowStages.DELIVERED, changedAtMillis = selectedLegacyDate))
+                                    GarmentWorkflowStages.ordered.forEach { stage -> db.garmentStageCheckDao().upsert(GarmentStageCheck(garmentId = garmentId, stage = stage, isCompleted = true, completedAtMillis = selectedLegacyDate)) }
                                 }
                             } },
                             onUpdate = { order, drafts, advance -> lifecycleScope.launch {
