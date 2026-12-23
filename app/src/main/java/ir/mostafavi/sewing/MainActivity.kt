@@ -3643,7 +3643,7 @@ private fun RepairScreen(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("گزارش تعمیرات", style = MaterialTheme.typography.titleMedium)
-                Text("گزارش مالی بر اساس تاریخ دریافت‌ها و هزینه‌ها؛ وضعیت و مانده شامل همه تعمیرات ثبت‌شده است.", style = MaterialTheme.typography.bodySmall)
+                Text("تعداد و وضعیت تعمیرات بر اساس تاریخ ثبت در بازه انتخابی است؛ مانده حساب، مجموع بدهی همه تعمیرات را نشان می‌دهد.", style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(repairReportFrom, { repairReportFrom = it }, modifier = Modifier.weight(1f), label = { Text("از تاریخ") }, singleLine = true)
                     OutlinedTextField(repairReportTo, { repairReportTo = it }, modifier = Modifier.weight(1f), label = { Text("تا تاریخ") }, singleLine = true)
@@ -3665,7 +3665,7 @@ private fun RepairScreen(
                             append("تعداد تعمیرات ثبت‌شده در بازه: ${periodRepairs.size}\n")
                             append("تکمیل‌شده در بازه: ${periodRepairs.count { it.status == "تکمیل‌شده" }}\n")
                             append("در انتظار در بازه: ${periodRepairs.count { it.status != "تکمیل‌شده" }}\n")
-                            append("مجموع اجرت ثبت‌شده: ${"%,d".format(repairs.sumOf { it.priceToman })} تومان\n")
+       append("مجموع اجرت تعمیرات ثبت‌شده در بازه: ${"%,d".format(periodRepairs.sumOf { it.priceToman })} تومان\n")
                             append("دریافتی بازه: ${"%,d".format(repairReceivedInPeriod)} تومان\n")
                             append("هزینه بازه: ${"%,d".format(repairCostsInPeriod)} تومان\n")
                             append("خالص بازه: ${"%,d".format(repairReceivedInPeriod - repairCostsInPeriod)} تومان\n")
