@@ -80,7 +80,7 @@ object AccountCalculator {
         return WageEditPreview(
             paidToman = paid,
             balanceAfterEdit = balance,
-            overpaymentToman = if (balance < 0L) -balance else 0L
+            overpaymentToman = if (balance == Long.MIN_VALUE) Long.MAX_VALUE else if (balance < 0L) -balance else 0L
         )
     }
 
