@@ -46,6 +46,31 @@ class AccountCalculatorTest {
         assertEquals(-30L, result.balanceToman)
     }
 
+    @Test fun accountSummariesSaturateOverflowingTotalsWithoutWrapping() {
+        val order = SewingOrder(id = 9, customerId = 1, title = "سفارش", wageToman = 100)
+        val payments = listOf(
+            Payment(id = 1, orderId = 9, amountToman = Long.MAX_VALUE, paymentDateJalali = "1405/01/01"),
+            Payment(id = 2, orderId = 9, amountToman = 50, paymentDateJalali = "1405/01/02")
+        )
+
+        val orderSummary = AccountCalculator.forOrder(order, payments)
+        assertEquals(Long.MAX_VALUE, orderSummary.paidToman)
+        assertEquals(100L - Long.MAX_VALUE, orderSummary.balanceToman)
+
+        val customer = Customer(id = 1, fullName = "مشتری")
+        val customerSummary = AccountCalculator.forCustomer(customer, listOf(order), payments)
+        assertEquals(Long.MAX_VALUE, customerSummary.paidToman)
+        assertEquals(100L - Long.MAX_VALUE, customerSummary.balanceToman)
+    }
+
+    @Test fun editedPaymentPreviewRejectsNegativeExistingPayments() {
+        val payments = listOf(
+            Payment(id = 1, orderId = 7, amountToman = 300, paymentDateJalali = "1405/01/01"),
+            Payment(id = 2, orderId = 7, amountToman = -200, paymentDateJalali = "1405/01/02")
+        )
+        assertEquals(null, AccountCalculator.previewEditedPayment(1_000, payments, 1, 400))
+    }
+
     @Test fun paymentPreviewShowsRemainingBalanceAndSettlement() {
         val partial = AccountCalculator.previewPayment(1_000L, 300L, 200L)!!
         assertEquals(500L, partial.balanceAfterPayment)
