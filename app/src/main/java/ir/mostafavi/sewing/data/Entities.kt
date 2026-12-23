@@ -47,6 +47,7 @@ data class Garment(
     @ColumnInfo(defaultValue = "0") val otherCostToman: Long = 0,
     @ColumnInfo(defaultValue = "0") val sewingAssignedToSelf: Boolean = false,
     val sewingAssignedStaffId: Long? = null,
+    @ColumnInfo(defaultValue = "NULL") val sewingWorkerPercent: Double? = null,
     val photoUri: String? = null,
     val patternId: Long? = null
 )
@@ -187,6 +188,9 @@ data class GarmentDraft(
     val suppliesCostToman: String = "",
     val laborCostToman: String = "",
     val otherCostToman: String = "",
+    val sewingAssignedStaffId: Long? = null,
+    val sewingAssignedToSelf: Boolean = false,
+    val sewingWorkerPercent: String = "",
     val photoUri: String? = null,
     val patternId: Long? = null,
     val garmentId: Long? = null
