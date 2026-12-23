@@ -329,7 +329,8 @@ class MainActivity : ComponentActivity() {
                                             db.paymentHistoryDao().insert(PaymentHistory(
                                                 paymentId = paymentId, orderId = orderId, action = "ثبت اولیه",
                                                 newAmountToman = advance, newPaymentDateJalali = advanceDate,
-                                                newNote = "بیعانه هنگام ثبت سفارش"
+                                                newNote = "بیعانه هنگام ثبت سفارش",
+                                                changedAtMillis = JalaliDate.toEpochMillis(advanceDate) ?: historicalOrderMillis
                                             ))
                                         }
                                         cleanDrafts.forEach { draft ->
@@ -365,7 +366,8 @@ class MainActivity : ComponentActivity() {
                                                     eventKey = "garment:$garmentId:assigned",
                                                     description = "${draft.name.trim()} • سهم خیاط در ثبت سفارش",
                                                     baseAmountToman = base, percent = workerPercent,
-                                                    amountToman = kotlin.math.round(base * workerPercent / 100.0).toLong()
+                                                    amountToman = kotlin.math.round(base * workerPercent / 100.0).toLong(),
+                                                    createdAtMillis = historicalOrderMillis
                                                 ))
                                             }
                                             db.garmentStageHistoryDao().insert(GarmentStageHistory(
