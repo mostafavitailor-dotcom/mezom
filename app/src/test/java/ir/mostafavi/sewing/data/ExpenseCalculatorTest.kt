@@ -36,6 +36,41 @@ class ExpenseCalculatorTest {
         assertEquals(2_000L, ExpenseCalculator.totalByType(rows, ExpenseCalculator.VARIABLE))
     }
 
+    @Test fun monthlyCashSummaryIncludesRepairReceiptsExpensesAndPayroll() {
+        val rows = ExpenseCalculator.monthlyCashSummary(
+            payments = listOf(Payment(orderId = 1, amountToman = 1_000, paymentDateJalali = "1405/01/03")),
+            expenses = listOf(
+                Expense(title = "اجاره", expenseType = ExpenseCalculator.FIXED, amountToman = 100, expenseDateJalali = "1405/01/04"),
+                Expense(title = "لوازم", expenseType = ExpenseCalculator.VARIABLE, amountToman = 200, expenseDateJalali = "1405/01/04")
+            ),
+            repairPayments = listOf(RepairPayment(repairOrderId = 2, amountToman = 300, paymentDateJalali = "1405/01/05")),
+            repairExpenses = listOf(RepairExpense(repairOrderId = 2, title = "زیپ", amountToman = 50, expenseDateJalali = "1405/01/06")),
+            staffPayments = listOf(StaffPayment(staffId = 3, amountToman = 75, paymentDateJalali = "1405/01/07"))
+        ).single()
+
+        assertEquals(1_000L, rows.received)
+        assertEquals(300L, rows.repairReceived)
+        assertEquals(100L, rows.fixedExpenses)
+        assertEquals(200L, rows.variableExpenses)
+        assertEquals(50L, rows.repairExpenses)
+        assertEquals(75L, rows.payrollExpenses)
+        assertEquals(425L, rows.totalExpenses)
+        assertEquals(1_300L, rows.totalReceived)
+        assertEquals(875L, rows.netCash)
+    }
+
+    @Test fun monthlyCashSummaryIncludesMonthsWithOnlyRepairOrPayrollActivity() {
+        val rows = ExpenseCalculator.monthlyCashSummary(
+            payments = emptyList(),
+            expenses = emptyList(),
+            repairPayments = listOf(RepairPayment(repairOrderId = 2, amountToman = 400, paymentDateJalali = "1405/02/01")),
+            staffPayments = listOf(StaffPayment(staffId = 3, amountToman = 100, paymentDateJalali = "1405/03/01"))
+        )
+        assertEquals(listOf("1405/03", "1405/02"), rows.map { it.month })
+        assertEquals(-100L, rows[0].netCash)
+        assertEquals(400L, rows[1].netCash)
+    }
+
     @Test fun monthlyCashSummaryCombinesReceiptsAndBothExpenseTypesByJalaliMonth() {
         val payments = listOf(
             Payment(id = 1, orderId = 1, amountToman = 20_000, paymentDateJalali = "1405/01/04"),
