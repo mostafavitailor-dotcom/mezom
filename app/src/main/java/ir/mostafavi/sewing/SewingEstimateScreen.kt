@@ -58,8 +58,7 @@ fun SewingEstimateScreen(
     var difficultyLevel by remember { mutableStateOf("معمولی") }
     var urgentPercent by remember { mutableIntStateOf(0) }
 
-    fun amount(s: String): Long = s.map { c -> when (c) { in '۰'..'۹' -> c - '۰'; in '٠'..'٩' -> c - '٠'; else -> c } }
-        .filter { it.isDigit() }.joinToString("").toLongOrNull() ?: 0L
+    fun amount(s: String): Long = MoneyInput.parseNonNegative(s) ?: 0L
     fun digits(s: String) = s.filter { it.isDigit() || it in '۰'..'۹' || it in '٠'..'٩' }
     val rate = rates.firstOrNull { it.id == rateId }
     // Editing an older estimate must retain its historical rate snapshot.
