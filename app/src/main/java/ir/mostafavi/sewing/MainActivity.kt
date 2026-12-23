@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
                             staffCommissions = staffCommissions,
                             onSelect = { tab = it }
                         )
-                        0 -> CustomerScreen(customers, orders, customerMeasurements, measurementTemplates, garments, garmentCorrections, orderMeasurementSnapshots, repairs, payments, repairPayments, Modifier.padding(padding),
+                        0 -> CustomerScreen(customers, orders, customerMeasurements, measurementTemplates, garments, garmentCorrections, orderMeasurementSnapshots, repairs, payments, repairPayments, sewingEstimates, Modifier.padding(padding),
                             onSave = { n, p, book, page -> lifecycleScope.launch { db.customerDao().insert(Customer(fullName = n, phone = p, notebookName = book, notebookPage = page)) } },
                             onUpdate = { customer -> lifecycleScope.launch { db.customerDao().update(customer) } },
                             onAddMeasurement = { measurement -> lifecycleScope.launch {
@@ -1121,6 +1121,7 @@ private fun CustomerScreen(
     repairs: List<RepairOrder>,
     payments: List<Payment>,
     repairPayments: List<RepairPayment>,
+    sewingEstimates: List<SewingEstimate>,
     modifier: Modifier = Modifier,
     onSave: (String, String, String, String) -> Unit,
     onUpdate: (Customer) -> Unit,
@@ -1556,6 +1557,23 @@ private fun CustomerScreen(
                         repairPayments.filter { it.repairOrderId in fullRepairIds }.sumOf { it.amountToman }
                     val fullTotal = fullCustomerOrders.sumOf { it.wageToman } + fullCustomerRepairs.sumOf { it.priceToman }
                     val fullMoneyFmt = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
+                    val customerEstimates = sewingEstimates.filter { it.customerId == customer.id }.sortedByDescending { it.createdAt }
+                    Text("برآوردهای اجرت این مشتری", style = MaterialTheme.typography.titleLarge)
+                    if (customerEstimates.isEmpty()) {
+                        Text("هنوز برآورد اجرتی برای این مشتری ذخیره نشده است.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        customerEstimates.forEach { estimate ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("${estimate.model} • ${estimate.estimateDateJalali}", fontWeight = FontWeight.SemiBold)
+                                    Text("اجرت پیشنهادی: ${fullMoneyFmt.format(estimate.totalToman)} تومان")
+                                    estimate.approvedPriceToman?.let { Text("مبلغ تأییدشده: ${fullMoneyFmt.format(it)} تومان") }
+                                    if (estimate.fabric.isNotBlank()) Text("پارچه: ${estimate.fabric}")
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider()
                     Text("خلاصه مالی و سفارش‌ها", style = MaterialTheme.typography.titleLarge)
                     Text("تعداد سفارش دوخت: ${fullCustomerOrders.size} | تعمیرات: ${fullCustomerRepairs.size}")
                     Text("مجموع اجرت: ${fullMoneyFmt.format(fullTotal)} تومان")
