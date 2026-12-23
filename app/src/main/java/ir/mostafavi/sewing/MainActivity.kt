@@ -836,7 +836,8 @@ class MainActivity : ComponentActivity() {
                                             eventKey = assignedKey,
                                             description = "سهم تعمیر ${repair.garmentName}",
                                             baseAmountToman = repair.priceToman, percent = percent,
-                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong()
+                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong(),
+                                            createdAtMillis = previousAssignedCommission?.createdAtMillis ?: repair.createdAt
                                         ))
                                     } else if (repair.status == "تکمیل‌شده" && repair.sewingStaffId != null) {
                                         val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
