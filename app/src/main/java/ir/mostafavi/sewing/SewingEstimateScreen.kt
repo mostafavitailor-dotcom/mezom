@@ -64,7 +64,7 @@ fun SewingEstimateScreen(
     val rate = rates.firstOrNull { it.id == rateId }
     // Editing an older estimate must retain its historical rate snapshot.
     // The active sheet may have changed since that estimate was created.
-    val editingHistoricalRate = editing != null && (rate == null || rate.rateSheetId != editing?.rateSheetId)
+    val editingHistoricalRate = editing != null
     val base = if (editingHistoricalRate) editing?.basePriceToman ?: 0L else rate?.basePriceToman ?: editing?.basePriceToman ?: 0L
     val difficultyExtra = when (difficultyLevel) {
         "متوسط" -> if (editingHistoricalRate) editing?.difficultyExtraToman ?: 0L else rate?.moderateDifficultyExtraToman ?: editing?.difficultyExtraToman ?: 0L
@@ -103,7 +103,7 @@ fun SewingEstimateScreen(
         val originalCalculated = example.basePriceToman + example.collarExtraToman + example.sleeveExtraToman +
             example.liningExtraToman + example.pocketExtraToman + example.cuttingExtraToman +
             example.decorationExtraToman + example.otherExtraToman + example.difficultyExtraToman
-        example.approvedPriceToman!! - originalCalculated
+        example.approvedPriceToman!! - example.urgentExtraToman - originalCalculated
     }.sorted()
     val learnedAdjustment = if (learnedDeltas.isEmpty()) 0L else learnedDeltas[learnedDeltas.size / 2]
     val learnedTotal = (total + learnedAdjustment).coerceAtLeast(0L)
