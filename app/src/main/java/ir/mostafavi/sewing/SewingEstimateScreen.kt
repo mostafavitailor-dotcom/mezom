@@ -149,8 +149,18 @@ fun SewingEstimateScreen(
         appendLine("برش و پیلی: ${item.cuttingDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.cuttingExtraToman)}")
         appendLine("تزئینات: ${item.decorationDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.decorationExtraToman)}")
         appendLine("سختی دوخت: ${item.difficultyLevel} | اضافه: ${money.format(item.difficultyExtraToman)}")
-        if (item.otherDetails.isNotBlank()) appendLine("سایر: ${item.otherDetails} | اضافه: ${money.format(item.otherExtraToman)}")
-        appendLine("اجرت پیشنهادی با لحاظ تجربه اصلاحات قبلی: ${money.format(item.totalToman)} تومان")
+        if (item.otherDetails.isNotBlank() || item.otherExtraToman > 0) {
+            appendLine("سایر موارد: ${item.otherDetails.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.otherExtraToman)}")
+        }
+        val rateCalculated = item.basePriceToman + item.collarExtraToman + item.sleeveExtraToman +
+            item.liningExtraToman + item.pocketExtraToman + item.cuttingExtraToman +
+            item.decorationExtraToman + item.otherExtraToman + item.difficultyExtraToman
+        appendLine("جمع پایه و موارد اضافه: ${money.format(rateCalculated)} تومان")
+        val learningAdjustment = item.totalToman - rateCalculated
+        if (learningAdjustment != 0L) {
+            appendLine("تعدیل بر اساس اصلاحات قبلی: ${if (learningAdjustment > 0) "+" else ""}${money.format(learningAdjustment)} تومان")
+        }
+        appendLine("اجرت پیشنهادی نهایی: ${money.format(item.totalToman)} تومان")
         item.approvedPriceToman?.let { appendLine("مبلغ نهایی تأییدشده: ${money.format(it)} تومان") }
         appendLine("نرخ‌نامه: ${item.rateSheetTitle} | اعتبار از ${item.rateEffectiveFromJalali}")
         appendLine("این برآورد پیشنهادی است و مبلغ نهایی با تأیید مزون معتبر می‌شود.")
