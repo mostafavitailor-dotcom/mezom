@@ -2724,7 +2724,7 @@ private fun OrderScreen(
                         val customerChargeTotal = safeTomanTotal(listOf(orderWages, orderSupplies))
                         val orderDirectCosts = safeTomanTotal(allOrderGarments.map { garment -> safeTomanTotal(listOf(garment.suppliesCostToman, garment.laborCostToman, garment.otherCostToman)) })
                         val orderCommissions = safeTomanTotal(staffCommissions.filter { commission -> commission.garmentId != null && allOrderGarments.any { it.id == commission.garmentId } }.map { it.amountToman })
-                        val orderProfit = orderWages - orderDirectCosts - orderCommissions
+                        val orderProfit = customerChargeTotal - orderDirectCosts - orderCommissions
                         Text("اجرت کل سفارش: ${"%,d".format(orderWages)} تومان")
                         Text("هزینه‌های مستقیم: ${"%,d".format(orderDirectCosts)} تومان")
                         Text("درصد چرخکارها: ${"%,d".format(orderCommissions)} تومان")
