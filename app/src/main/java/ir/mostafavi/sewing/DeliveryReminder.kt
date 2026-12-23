@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import com.ibm.icu.util.PersianCalendar
 import androidx.core.app.NotificationCompat
@@ -79,6 +80,7 @@ object DeliveryReminderScheduler {
 
     private fun scheduleGarment(context: Context, manager: AlarmManager, garment: Garment, order: SewingOrder, kind: Int, at: Long, title: String, text: String) {
         val intent = Intent(context, DeliveryReminderReceiver::class.java).apply {
+            data = Uri.parse("mezom://reminder/garment/${garment.id}/$kind")
             putExtra(EXTRA_ORDER_ID, order.id)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_TEXT, text)
@@ -90,7 +92,9 @@ object DeliveryReminderScheduler {
     }
 
     private fun cancelGarment(context: Context, garmentId: Long, kind: Int) {
-        val intent = Intent(context, DeliveryReminderReceiver::class.java)
+        val intent = Intent(context, DeliveryReminderReceiver::class.java).apply {
+            data = Uri.parse("mezom://reminder/garment/$garmentId/$kind")
+        }
         val pending = PendingIntent.getBroadcast(context, garmentRequestCode(garmentId, kind), intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
         if (pending != null) {
@@ -103,6 +107,7 @@ object DeliveryReminderScheduler {
 
     private fun schedule(context: Context, manager: AlarmManager, order: SewingOrder, kind: Int, at: Long, title: String, text: String) {
         val intent = Intent(context, DeliveryReminderReceiver::class.java).apply {
+            data = Uri.parse("mezom://reminder/order/${order.id}/$kind")
             putExtra(EXTRA_ORDER_ID, order.id)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_TEXT, text)
@@ -114,7 +119,9 @@ object DeliveryReminderScheduler {
     }
 
     private fun cancel(context: Context, orderId: Long, kind: Int) {
-        val intent = Intent(context, DeliveryReminderReceiver::class.java)
+        val intent = Intent(context, DeliveryReminderReceiver::class.java).apply {
+            data = Uri.parse("mezom://reminder/order/$orderId/$kind")
+        }
         val pending = PendingIntent.getBroadcast(context, requestCode(orderId, kind), intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
         if (pending != null) {
