@@ -38,13 +38,10 @@ jobs:
       - name: Run Android lint
         run: gradle lintDebug
 
-      # APK generation is intentionally reserved for an explicit manual workflow run.
       - name: Build debug APK
-        if: github.event_name == 'workflow_dispatch'
         run: gradle assembleDebug
 
       - name: Upload APK
-        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: mezon-debug-apk
