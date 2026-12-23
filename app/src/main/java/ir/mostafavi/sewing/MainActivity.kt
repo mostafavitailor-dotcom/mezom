@@ -887,7 +887,8 @@ class MainActivity : ComponentActivity() {
                                 }
                                 db.customerMeasurementDao().insert(measurement)
                             } },
-                            onUpdateMeasurement = { measurement -> lifecycleScope.launch { db.customerMeasurementDao().update(measurement) } }
+                            onUpdateMeasurement = { measurement -> lifecycleScope.launch { db.customerMeasurementDao().update(measurement) } },
+                            onDeleteMeasurement = { measurementId -> lifecycleScope.launch { db.customerMeasurementDao().deleteById(measurementId) } }
                         )
                         8 -> RepairScreen(
                             customers = customers,
@@ -1946,8 +1947,16 @@ private fun MeasurementScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
     onAddMeasurement: (CustomerMeasurement) -> Unit,
-    onUpdateMeasurement: (CustomerMeasurement) -> Unit
+    onUpdateMeasurement: (CustomerMeasurement) -> Unit,
+    onDeleteMeasurement: (Long) -> Unit
 ) {
+    var editingMeasurement by remember { mutableStateOf<CustomerMeasurement?>(null) }
+    var editGarmentType by remember { mutableStateOf("") }
+    var editMeasurementName by remember { mutableStateOf("") }
+    var editMeasurementValue by remember { mutableStateOf("") }
+    var editMeasurementUnit by remember { mutableStateOf("سانتی‌متر") }
+    var editMeasurementNote by remember { mutableStateOf("") }
+    var deleteMeasurementTarget by remember { mutableStateOf<CustomerMeasurement?>(null) }
     val bodyAnalysisOptions = listOf(
         "کتف", "سینه", "شکم", "پهلو", "باسن",
         "فرم کلی بدن — روبه‌جلو", "فرم کلی بدن — روبه‌پشت"
@@ -2111,12 +2120,64 @@ private fun MeasurementScreen(
             }
             regularMeasurements.sortedByDescending { it.createdAt }.forEach { item ->
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("${item.garmentType.ifBlank { "عمومی" }} — ${item.measurementName}: ${item.measurementValue} ${item.unit}")
+                        if (item.note.isNotBlank()) Text("توضیحات: ${item.note}")
                         Text("تاریخ ثبت: ${JalaliDate.dateOf(item.createdAt)}", style = MaterialTheme.typography.bodySmall)
-                        Text("برای ویرایش مقدار، نوع لباس را بالا انتخاب کن؛ فیلد مربوطه را تغییر بده و ذخیره را بزن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = {
+                                editingMeasurement = item
+                                editGarmentType = item.garmentType
+                                editMeasurementName = item.measurementName
+                                editMeasurementValue = item.measurementValue
+                                editMeasurementUnit = item.unit
+                                editMeasurementNote = item.note
+                            }) { Text("ویرایش") }
+                            TextButton(onClick = { deleteMeasurementTarget = item }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                        }
                     }
                 }
+            }
+            editingMeasurement?.let { target ->
+                AlertDialog(
+                    onDismissRequest = { editingMeasurement = null },
+                    title = { Text("ویرایش اندازه‌گیری") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(editGarmentType, { editGarmentType = it }, label = { Text("نوع لباس") }, singleLine = true)
+                            OutlinedTextField(editMeasurementName, { editMeasurementName = it }, label = { Text("عنوان اندازه") }, singleLine = true)
+                            OutlinedTextField(editMeasurementValue, { editMeasurementValue = it }, label = { Text("مقدار") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                            OutlinedTextField(editMeasurementUnit, { editMeasurementUnit = it }, label = { Text("واحد") }, singleLine = true)
+                            OutlinedTextField(editMeasurementNote, { editMeasurementNote = it }, label = { Text("توضیحات") }, minLines = 2)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(enabled = editMeasurementName.isNotBlank() && editMeasurementValue.isNotBlank(), onClick = {
+                            onUpdateMeasurement(target.copy(
+                                garmentType = editGarmentType.trim(),
+                                measurementName = editMeasurementName.trim(),
+                                measurementValue = editMeasurementValue.trim(),
+                                unit = editMeasurementUnit.trim(),
+                                note = editMeasurementNote.trim()
+                            ))
+                            editingMeasurement = null
+                        }) { Text("ذخیره تغییرات") }
+                    },
+                    dismissButton = { TextButton(onClick = { editingMeasurement = null }) { Text("انصراف") } }
+                )
+            }
+            deleteMeasurementTarget?.let { target ->
+                AlertDialog(
+                    onDismissRequest = { deleteMeasurementTarget = null },
+                    title = { Text("حذف اندازه‌گیری") },
+                    text = { Text("اندازه «${target.measurementName}» حذف شود؟") },
+                    confirmButton = {
+                        TextButton(onClick = { onDeleteMeasurement(target.id); deleteMeasurementTarget = null }) {
+                            Text("حذف", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = { deleteMeasurementTarget = null }) { Text("انصراف") } }
+                )
             }
         }
     }
