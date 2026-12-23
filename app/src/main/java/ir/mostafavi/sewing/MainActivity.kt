@@ -2421,8 +2421,25 @@ private fun OrderScreen(
                             }) { Text("ارسال فاکتور") }
                             TextButton(onClick = {
                                 val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
+                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val balance = (order.wageToman - paid).coerceAtLeast(0L)
+                                val invoiceSmsText = buildString {
+                                    appendLine("فاکتور اجرت دوخت — مزون مصطفوی")
+                                    appendLine("شماره فاکتور: ${order.id}")
+                                    appendLine("تاریخ: ${JalaliDate.today()}")
+                                    appendLine("مشتری: $customer")
+                                    appendLine("شرح خدمات:")
+                                    orderItems.forEachIndexed { index, item ->
+                                        appendLine("${index + 1}. ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان")
+                                    }
+                                    appendLine("جمع اجرت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("مبلغ پرداخت‌شده: ${"%,d".format(paid)} تومان")
+                                    appendLine("مانده قابل پرداخت: ${"%,d".format(balance)} تومان")
+                                    appendLine("این فاکتور بابت خدمات و اجرت دوخت است؛ پارچه توسط مشتری تهیه شده است.")
+                                    appendLine("با سپاس — مزون مصطفوی")
+                                }
                                 context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(phone)}")).apply {
-                                    putExtra("sms_body", invoiceText)
+                                    putExtra("sms_body", invoiceSmsText)
                                 })
                             }) { Text("پیامک فاکتور") }
                             TextButton(onClick = {
