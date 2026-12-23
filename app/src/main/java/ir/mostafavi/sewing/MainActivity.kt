@@ -4873,9 +4873,16 @@ private fun StaffScreen(
             validReportRange && date >= normalizedFrom && date <= normalizedTo &&
                 (reportStaffId == null || payment.staffId == reportStaffId)
         }
-        val reportCommissions = staffCommissions.filter { reportStaffId == null || it.staffId == reportStaffId }
+        val reportCommissions = staffCommissions.filter { commission ->
+            val earnedDate = JalaliDate.dateOf(commission.createdAtMillis)
+            validReportRange && earnedDate >= normalizedFrom && earnedDate <= normalizedTo &&
+                (reportStaffId == null || commission.staffId == reportStaffId)
+        }
         val reportEarned = reportCommissions.sumOf { it.amountToman }
         val reportPaid = reportPayments.sumOf { it.amountToman }
+        val selectedStaffIds = staffMembers.filter { reportStaffId == null || it.id == reportStaffId }.map { it.id }.toSet()
+        val lifetimeEarned = staffCommissions.filter { it.staffId in selectedStaffIds }.sumOf { it.amountToman }
+        val lifetimePaid = staffPayments.filter { it.staffId in selectedStaffIds }.sumOf { it.amountToman }
         Text("گزارش حقوق و دستمزد", style = MaterialTheme.typography.titleMedium)
         Text("بازه گزارش را به تاریخ شمسی مشخص کن؛ می‌توانی گزارش یک کارمند یا همه کارکنان را تهیه کنی.", style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4891,23 +4898,25 @@ private fun StaffScreen(
         }
         if (!validReportRange) Text("بازه تاریخ معتبر نیست؛ تاریخ‌ها را به قالب سال/ماه/روز وارد کن.", color = MaterialTheme.colorScheme.error)
         else {
-            ReportLine("مجموع دستمزد محاسبه‌شده (سوابق ثبت‌شده)", reportEarned)
+            ReportLine("مجموع دستمزد محاسبه‌شده در بازه", reportEarned)
             ReportLine("مجموع حقوق پرداخت‌شده در بازه", reportPaid)
-            ReportLine("مانده بر اساس کل سوابق دستمزد و پرداخت", (reportEarned - staffPayments.filter { reportStaffId == null || it.staffId == reportStaffId }.sumOf { it.amountToman }).coerceAtLeast(0L))
+            ReportLine("مانده کل سوابق تا امروز", (lifetimeEarned - lifetimePaid).coerceAtLeast(0L))
             Button(onClick = {
                 val rows = staffMembers.filter { reportStaffId == null || it.id == reportStaffId }
                 val reportText = buildString {
                     append("گزارش حقوق و دستمزد مزون مصطفوی\\n")
                     append("از $normalizedFrom تا $normalizedTo\\n\\n")
                     rows.forEach { member ->
-                        val earned = staffCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
+                        val earned = reportCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
+                        val allEarned = staffCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
                         val allPaid = staffPayments.filter { it.staffId == member.id }.sumOf { it.amountToman }
                         val periodRows = reportPayments.filter { it.staffId == member.id }
                         append("کارمند: ${member.fullName}\\n")
                         append("سمت: ${member.jobTitle.ifBlank { "ثبت نشده" }}\\n")
-                        append("دستمزد محاسبه‌شده: ${"%,d".format(earned)} تومان\\n")
+                        append("دستمزد محاسبه‌شده در بازه: ${"%,d".format(earned)} تومان\\n")
+                        append("دستمزد کل سوابق: ${"%,d".format(allEarned)} تومان\\n")
                         append("پرداخت کل ثبت‌شده: ${"%,d".format(allPaid)} تومان\\n")
-                        append("مانده: ${"%,d".format((earned - allPaid).coerceAtLeast(0L))} تومان\\n")
+                        append("مانده کل: ${"%,d".format((allEarned - allPaid).coerceAtLeast(0L))} تومان\\n")
                         append("پرداخت‌های این بازه: ${"%,d".format(periodRows.sumOf { it.amountToman })} تومان\\n")
                         periodRows.forEach { append("  ${it.paymentDateJalali} | ${it.periodMonth} | ${"%,d".format(it.amountToman)} تومان | ${it.note}\\n") }
                         append("--------------------\\n")
