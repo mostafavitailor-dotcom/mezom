@@ -349,3 +349,16 @@ interface SewingRateDao {
  @Query("SELECT * FROM sewing_rates WHERE rateSheetId = :sheetId ORDER BY category, id") fun observeForSheet(sheetId: Long): Flow<List<SewingRate>>
  @Query("SELECT * FROM sewing_rates WHERE rateSheetId = :sheetId ORDER BY category, id") suspend fun getForSheet(sheetId: Long): List<SewingRate>
 }
+
+
+@Dao
+interface SewingEstimateDao {
+    @Insert suspend fun insert(item: SewingEstimate): Long
+    @Update suspend fun update(item: SewingEstimate)
+    @Query("SELECT * FROM sewing_estimates ORDER BY createdAt DESC, id DESC")
+    fun observeAll(): Flow<List<SewingEstimate>>
+    @Query("SELECT * FROM sewing_estimates WHERE customerId = :customerId ORDER BY createdAt DESC, id DESC")
+    fun observeForCustomer(customerId: Long): Flow<List<SewingEstimate>>
+    @Query("DELETE FROM sewing_estimates WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
