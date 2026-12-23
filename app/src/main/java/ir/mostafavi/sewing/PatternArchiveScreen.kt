@@ -206,9 +206,14 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ArchivePhoto(uriText: String, onClick: () -> Unit) {
+    val context = LocalContext.current
     val bitmap=remember(uriText) { runCatching {
         val uri=Uri.parse(uriText)
-        if(uri.scheme=="file") BitmapFactory.decodeFile(uri.path) else null
+        when (uri.scheme) {
+            "file" -> BitmapFactory.decodeFile(uri.path)
+            "content" -> context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            else -> null
+        }
     }.getOrNull() }
     if(bitmap!=null) Image(bitmap.asImageBitmap(),contentDescription="عکس الگو یا لباس",modifier=Modifier.fillMaxWidth().heightIn(max=210.dp).clickable(onClick=onClick),contentScale=ContentScale.Fit)
 }
