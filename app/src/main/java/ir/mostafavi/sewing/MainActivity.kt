@@ -100,7 +100,7 @@ private fun createRateCategoryImage(context: Context, category: String, lines: L
     return FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
 }
 
-private fun createPhotoCaptureUri(context: Context, prefix: String): Uri {
+fun createPhotoCaptureUri(context: Context, prefix: String): Uri {
     val directory = File(context.filesDir, "captured_images").apply { mkdirs() }
     val imageFile = File.createTempFile(prefix, ".jpg", directory)
     return FileProvider.getUriForFile(
@@ -169,6 +169,7 @@ class MainActivity : ComponentActivity() {
                 var staffCommissions by remember { mutableStateOf(emptyList<StaffCommission>()) }
                 var commissionSettings by remember { mutableStateOf(CommissionSettings()) }
                 var rateSheets by remember { mutableStateOf(emptyList<RateSheet>()) }
+                var sewingEstimates by remember { mutableStateOf(emptyList<SewingEstimate>()) }
                 var activeRates by remember { mutableStateOf(emptyList<SewingRate>()) }
                 val activeRateSheet = rateSheets.firstOrNull { it.isActive }
                 LaunchedEffect(db) { db.customerDao().observeAll().collect { customers = it } }
@@ -190,6 +191,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(db) { db.garmentStageCheckDao().observeAll().collect { garmentStageChecks = it } }
                 LaunchedEffect(db) { db.patternCoverDao().observeAll().collect { patternCovers = it } }
                 LaunchedEffect(db) { db.sewingPatternDao().observeAll().collect { sewingPatterns = it } }
+                LaunchedEffect(db) { db.sewingEstimateDao().observeAll().collect { sewingEstimates = it } }
                 LaunchedEffect(db) { db.staffMemberDao().observeAll().collect { staffMembers = it } }
                 LaunchedEffect(db) { db.staffPaymentDao().observeAll().collect { staffPayments = it } }
                 LaunchedEffect(db) { db.staffCommissionDao().observeAll().collect { staffCommissions = it } }
@@ -850,6 +852,13 @@ class MainActivity : ComponentActivity() {
                             onDeletePayment = { payment -> lifecycleScope.launch { db.staffPaymentDao().deleteById(payment.id) } },
                             onSaveCommissionSettings = { settings -> lifecycleScope.launch { db.commissionSettingsDao().save(settings) } }
                         )
+                        15 -> SewingEstimateScreen(
+                            customers = customers, rates = activeRates, activeSheet = activeRateSheet, estimates = sewingEstimates,
+                            modifier = Modifier.padding(padding),
+                            onSave = { item -> lifecycleScope.launch { db.sewingEstimateDao().insert(item) } },
+                            onUpdate = { item -> lifecycleScope.launch { db.sewingEstimateDao().update(item) } },
+                            onDelete = { item -> lifecycleScope.launch { db.sewingEstimateDao().deleteById(item.id) } }
+                        )
                         else -> BackupScreen(
                             db = db,
                             modifier = Modifier.padding(padding),
@@ -903,7 +912,8 @@ private fun MainMenuDashboard(
         Triple("اندازه‌گیری مشتری", "📏", 10),
         Triple("آرشیو الگوها", "📐", 12),
         Triple("کارکنان و حقوق", "👩‍💼", 13),
-        Triple("نرخ‌نامه و اجرت", "💵", 14)
+        Triple("نرخ‌نامه و اجرت", "💵", 14),
+        Triple("برآورد اجرت لباس", "🧮", 15)
     )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
