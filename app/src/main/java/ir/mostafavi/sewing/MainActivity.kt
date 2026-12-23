@@ -2062,7 +2062,7 @@ private fun OrderScreen(
                             modifier = Modifier.fillMaxWidth(), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                         )
-                        val percent = draft.sewingWorkerPercent.replace("٪", "").replace("٫", ".").toDoubleOrNull()
+                        val percent = MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()
                         val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
                         if (percent != null && percent in 0.0..100.0) {
                             val share = kotlin.math.round(baseWage * percent / 100.0).toLong()
