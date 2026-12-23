@@ -170,7 +170,19 @@ object BackupManager {
                     val read = buffered.read(header)
                     buffered.reset()
                     if (read == SQLITE_HEADER.size && header.contentEquals(SQLITE_HEADER)) {
-                        FileOutputStream(incoming).use { buffered.copyTo(it) }
+                        FileOutputStream(incoming).use { output ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            var total = 0L
+                            while (true) {
+                                val count = buffered.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total + SQLITE_HEADER.size <= MAX_BACKUP_BYTES) {
+                                    "حجم فایل پایگاه داده پشتیبان بیش از حد مجاز است."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                        }
                     } else {
                         wasZipBackup = true
                         ZipInputStream(buffered).use { zip ->
@@ -366,6 +378,7 @@ object BackupManager {
 
     private fun validateBackup(file: File) {
         require(file.exists() && file.length() > SQLITE_HEADER.size) { "فایل پشتیبان خالی یا ناقص است." }
+        require(file.length() <= MAX_BACKUP_BYTES) { "حجم فایل پایگاه داده پشتیبان بیش از حد مجاز است." }
         FileInputStream(file).use { input ->
             val header = ByteArray(SQLITE_HEADER.size)
             require(input.read(header) == header.size && header.contentEquals(SQLITE_HEADER)) {
