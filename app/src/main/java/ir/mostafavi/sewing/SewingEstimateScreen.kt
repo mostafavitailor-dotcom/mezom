@@ -1,0 +1,224 @@
+package ir.mostafavi.sewing
+
+import android.content.ClipData
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import ir.mostafavi.sewing.data.*
+import java.text.NumberFormat
+import java.util.Locale
+
+@Composable
+fun SewingEstimateScreen(
+    customers: List<Customer>,
+    rates: List<SewingRate>,
+    activeSheet: RateSheet?,
+    estimates: List<SewingEstimate>,
+    modifier: Modifier = Modifier,
+    onSave: (SewingEstimate) -> Unit,
+    onUpdate: (SewingEstimate) -> Unit,
+    onDelete: (SewingEstimate) -> Unit
+) {
+    val context = LocalContext.current
+    val money = remember { NumberFormat.getNumberInstance(Locale("fa", "IR")) }
+    var editing by remember { mutableStateOf<SewingEstimate?>(null) }
+    var customerId by remember { mutableStateOf<Long?>(null) }
+    var customerMenu by remember { mutableStateOf(false) }
+    var categoryMenu by remember { mutableStateOf(false) }
+    var modelMenu by remember { mutableStateOf(false) }
+    var category by remember { mutableStateOf(rates.firstOrNull()?.category.orEmpty()) }
+    var rateId by remember { mutableStateOf(rates.firstOrNull()?.id) }
+    var photoUri by remember { mutableStateOf<String?>(null) }
+    var pendingCamera by remember { mutableStateOf<Uri?>(null) }
+    var fabric by remember { mutableStateOf("") }
+    var collar by remember { mutableStateOf("") }; var sleeve by remember { mutableStateOf("") }
+    var lining by remember { mutableStateOf("") }; var pockets by remember { mutableStateOf("") }
+    var cutting by remember { mutableStateOf("") }; var decoration by remember { mutableStateOf("") }
+    var other by remember { mutableStateOf("") }
+    var collarFee by remember { mutableStateOf("0") }; var sleeveFee by remember { mutableStateOf("0") }
+    var liningFee by remember { mutableStateOf("0") }; var pocketFee by remember { mutableStateOf("0") }
+    var cuttingFee by remember { mutableStateOf("0") }; var decorationFee by remember { mutableStateOf("0") }
+    var otherFee by remember { mutableStateOf("0") }; var approved by remember { mutableStateOf("") }
+
+    fun amount(s: String): Long = s.map { c -> when (c) { in '۰'..'۹' -> c - '۰'; in '٠'..'٩' -> c - '٠'; else -> c } }
+        .filter { it.isDigit() }.joinToString("").toLongOrNull() ?: 0L
+    fun digits(s: String) = s.filter { it.isDigit() || it in '۰'..'۹' || it in '٠'..'٩' }
+    val rate = rates.firstOrNull { it.id == rateId }
+    val base = rate?.basePriceToman ?: editing?.basePriceToman ?: 0L
+    val extras = amount(collarFee) + amount(sleeveFee) + amount(liningFee) + amount(pocketFee) + amount(cuttingFee) + amount(decorationFee) + amount(otherFee)
+    val total = base + extras
+    val selectedCustomer = customers.firstOrNull { it.id == customerId }
+    val categoryOptions = rates.map { it.category }.distinct()
+    val modelOptions = rates.filter { it.category == category }
+
+    fun report(item: SewingEstimate): String = buildString {
+        appendLine("✂️ مزون مصطفوی | گزارش تفصیلی برآورد اجرت")
+        appendLine("تاریخ: ${item.estimateDateJalali}")
+        appendLine("مشتری: ${customers.firstOrNull { it.id == item.customerId }?.fullName ?: "ثبت نشده"}")
+        appendLine("مدل: ${item.category} • ${item.model}")
+        if (item.fabric.isNotBlank()) appendLine("پارچه: ${item.fabric}")
+        appendLine("اجرت پایه: ${money.format(item.basePriceToman)} تومان")
+        appendLine("یقه: ${item.collarDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.collarExtraToman)}")
+        appendLine("آستین: ${item.sleeveDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.sleeveExtraToman)}")
+        appendLine("آستر: ${item.liningDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.liningExtraToman)}")
+        appendLine("جیب: ${item.pocketDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.pocketExtraToman)}")
+        appendLine("برش و پیلی: ${item.cuttingDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.cuttingExtraToman)}")
+        appendLine("تزئینات: ${item.decorationDetail.ifBlank { "ذکر نشده" }} | اضافه: ${money.format(item.decorationExtraToman)}")
+        if (item.otherDetails.isNotBlank()) appendLine("سایر: ${item.otherDetails} | اضافه: ${money.format(item.otherExtraToman)}")
+        appendLine("جمع اجرت پیشنهادی: ${money.format(item.totalToman)} تومان")
+        item.approvedPriceToman?.let { appendLine("مبلغ نهایی تأییدشده: ${money.format(it)} تومان") }
+        appendLine("نرخ‌نامه: ${item.rateSheetTitle} | اعتبار از ${item.rateEffectiveFromJalali}")
+        appendLine("این برآورد پیشنهادی است و مبلغ نهایی با تأیید مزون معتبر می‌شود.")
+    }
+
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            photoUri = uri.toString()
+        }
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        if (saved) photoUri = pendingCamera?.toString()
+    }
+    LaunchedEffect(editing?.id) {
+        val item = editing
+        if (item == null) {
+            customerId = null; category = rates.firstOrNull()?.category.orEmpty(); rateId = rates.firstOrNull()?.id
+            photoUri = null; fabric = ""; collar = ""; sleeve = ""; lining = ""; pockets = ""; cutting = ""; decoration = ""; other = ""
+            collarFee = "0"; sleeveFee = "0"; liningFee = "0"; pocketFee = "0"; cuttingFee = "0"; decorationFee = "0"; otherFee = "0"; approved = ""
+        } else {
+            customerId = item.customerId; category = item.category
+            rateId = rates.firstOrNull { it.category == item.category && it.model == item.model }?.id
+            photoUri = item.photoUri; fabric = item.fabric
+            collar = item.collarDetail; sleeve = item.sleeveDetail; lining = item.liningDetail; pockets = item.pocketDetail
+            cutting = item.cuttingDetail; decoration = item.decorationDetail; other = item.otherDetails
+            collarFee = item.collarExtraToman.toString(); sleeveFee = item.sleeveExtraToman.toString()
+            liningFee = item.liningExtraToman.toString(); pocketFee = item.pocketExtraToman.toString()
+            cuttingFee = item.cuttingExtraToman.toString(); decorationFee = item.decorationExtraToman.toString()
+            otherFee = item.otherExtraToman.toString(); approved = item.approvedPriceToman?.toString().orEmpty()
+        }
+    }
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("برآورد تفصیلی اجرت دوخت", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("روش فعلی بدون هزینه API است؛ عکس برای پرونده و ارسال نگهداری می‌شود، اما تحلیل خودکار هوش مصنوعی انجام نمی‌شود. مشخصات را وارد کن تا اجرت بر اساس نرخ‌نامه محاسبه شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("عکس و مشتری", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { gallery.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) { Text("انتخاب از گالری") }
+                OutlinedButton(onClick = { val uri = createPhotoCaptureUri(context, "estimate_"); pendingCamera = uri; camera.launch(uri) }, modifier = Modifier.weight(1f)) { Text("گرفتن عکس") }
+            }
+            Text(if (photoUri == null) "عکسی انتخاب نشده" else "عکس مدل انتخاب شده است")
+            Box {
+                OutlinedButton(onClick = { customerMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(selectedCustomer?.let { "مشتری: ${it.fullName}" } ?: "اتصال به پرونده مشتری (اختیاری)") }
+                DropdownMenu(expanded = customerMenu, onDismissRequest = { customerMenu = false }) {
+                    DropdownMenuItem(text = { Text("بدون اتصال به مشتری") }, onClick = { customerId = null; customerMenu = false })
+                    customers.forEach { c -> DropdownMenuItem(text = { Text("${c.fullName} • ${c.phone}") }, onClick = { customerId = c.id; customerMenu = false }) }
+                }
+            }
+            OutlinedTextField(value = fabric, onValueChange = { fabric = it }, label = { Text("نوع پارچه") }, modifier = Modifier.fillMaxWidth())
+        } }
+        Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("انتخاب نرخ پایه", fontWeight = FontWeight.Bold)
+            Text("نرخ‌نامه: ${activeSheet?.title ?: "ثبت نشده"} • اعتبار از ${activeSheet?.effectiveFromJalali ?: "—"}", style = MaterialTheme.typography.bodySmall)
+            Box {
+                OutlinedButton(onClick = { categoryMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دسته لباس: ${category.ifBlank { "انتخاب نشده" }}") }
+                DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }) {
+                    categoryOptions.forEach { c -> DropdownMenuItem(text = { Text(c) }, onClick = { category = c; rateId = rates.firstOrNull { it.category == c }?.id; categoryMenu = false }) }
+                }
+            }
+            Box {
+                OutlinedButton(onClick = { modelMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(rate?.model ?: editing?.model ?: "انتخاب مدل") }
+                DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                    modelOptions.forEach { r -> DropdownMenuItem(text = { Text("${r.model} • ${money.format(r.basePriceToman)} تومان") }, onClick = { rateId = r.id; modelMenu = false }) }
+                }
+            }
+            Text("اجرت پایه: ${money.format(base)} تومان", fontWeight = FontWeight.SemiBold)
+        } }
+        Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("جزئیات دوخت و مبالغ تکمیلی", fontWeight = FontWeight.Bold)
+            EstimateDetailField("یقه", collar, { collar = it }, collarFee, { collarFee = digits(it) })
+            EstimateDetailField("آستین", sleeve, { sleeve = it }, sleeveFee, { sleeveFee = digits(it) })
+            EstimateDetailField("آستر", lining, { lining = it }, liningFee, { liningFee = digits(it) })
+            EstimateDetailField("جیب", pockets, { pockets = it }, pocketFee, { pocketFee = digits(it) })
+            EstimateDetailField("برش و پیلی", cutting, { cutting = it }, cuttingFee, { cuttingFee = digits(it) })
+            EstimateDetailField("تزئینات", decoration, { decoration = it }, decorationFee, { decorationFee = digits(it) })
+            EstimateDetailField("سایر موارد", other, { other = it }, otherFee, { otherFee = digits(it) })
+        } }
+        Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("جمع‌بندی", fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("اجرت پایه"); Text("${money.format(base)} تومان") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("مجموع موارد تکمیلی"); Text("${money.format(extras)} تومان") }
+            HorizontalDivider()
+            Text("اجرت پیشنهادی: ${money.format(total)} تومان", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            OutlinedTextField(value = approved, onValueChange = { approved = digits(it) }, label = { Text("مبلغ نهایی مورد تأیید شما (اختیاری)") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            Button(onClick = {
+                val item = SewingEstimate(
+                    id = editing?.id ?: 0, customerId = customerId, photoUri = photoUri,
+                    category = rate?.category ?: editing?.category.orEmpty(), model = rate?.model ?: editing?.model.orEmpty(),
+                    fabric = fabric, collarDetail = collar, sleeveDetail = sleeve, liningDetail = lining, pocketDetail = pockets,
+                    cuttingDetail = cutting, decorationDetail = decoration, otherDetails = other,
+                    basePriceToman = base, collarExtraToman = amount(collarFee), sleeveExtraToman = amount(sleeveFee),
+                    liningExtraToman = amount(liningFee), pocketExtraToman = amount(pocketFee), cuttingExtraToman = amount(cuttingFee),
+                    decorationExtraToman = amount(decorationFee), otherExtraToman = amount(otherFee), totalToman = total,
+                    approvedPriceToman = approved.takeIf { it.isNotBlank() }?.let { amount(it) },
+                    rateSheetId = activeSheet?.id ?: editing?.rateSheetId, rateSheetTitle = activeSheet?.title ?: editing?.rateSheetTitle.orEmpty(),
+                    rateEffectiveFromJalali = activeSheet?.effectiveFromJalali ?: editing?.rateEffectiveFromJalali.orEmpty(),
+                    estimateDateJalali = editing?.estimateDateJalali ?: JalaliDate.today(), createdAt = editing?.createdAt ?: System.currentTimeMillis()
+                )
+                if (item.model.isBlank() || item.basePriceToman <= 0) {
+                    android.widget.Toast.makeText(context, "ابتدا یک مدل دارای نرخ پایه انتخاب کن.", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    if (editing == null) onSave(item) else onUpdate(item)
+                    editing = null
+                    android.widget.Toast.makeText(context, "برآورد ذخیره شد.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text(if (editing == null) "ذخیره برآورد" else "ذخیره تغییرات") }
+            OutlinedButton(onClick = { editing = null }, modifier = Modifier.fillMaxWidth()) { Text("برآورد جدید") }
+        } }
+        Text("برآوردهای ذخیره‌شده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (estimates.isEmpty()) Text("هنوز برآوردی ثبت نشده است.")
+        estimates.forEach { item ->
+            Card { Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("${item.model} • ${item.estimateDateJalali}", fontWeight = FontWeight.Bold)
+                Text("مشتری: ${customers.firstOrNull { it.id == item.customerId }?.fullName ?: "بدون اتصال"}")
+                Text("اجرت پیشنهادی: ${money.format(item.totalToman)} تومان")
+                item.approvedPriceToman?.let { Text("مبلغ تأییدشده: ${money.format(it)} تومان", color = MaterialTheme.colorScheme.primary) }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { editing = item }) { Text("ویرایش") }
+                    TextButton(onClick = {
+                        val uri = item.photoUri?.let(Uri::parse)
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = if (uri == null) "text/plain" else "image/*"
+                            putExtra(Intent.EXTRA_SUBJECT, "برآورد اجرت دوخت - مزون مصطفوی")
+                            putExtra(Intent.EXTRA_TEXT, report(item))
+                            if (uri != null) { putExtra(Intent.EXTRA_STREAM, uri); clipData = ClipData.newUri(context.contentResolver, "تصویر مدل", uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(intent, "ارسال گزارش برای مشتری")) }
+                    }) { Text("ارسال گزارش") }
+                    TextButton(onClick = { onDelete(item) }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                }
+            } }
+        }
+    }
+}
+
+@Composable
+private fun EstimateDetailField(title: String, detail: String, onDetail: (String) -> Unit, amount: String, onAmount: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(value = detail, onValueChange = onDetail, label = { Text("جزئیات $title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        OutlinedTextField(value = amount, onValueChange = onAmount, label = { Text("اجرت اضافه $title (تومان)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+    }
+}
