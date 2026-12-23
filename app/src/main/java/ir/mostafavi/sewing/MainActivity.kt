@@ -441,7 +441,7 @@ class MainActivity : ComponentActivity() {
                                     GarmentWorkflowStages.ordered.forEach { stage -> db.garmentStageCheckDao().upsert(GarmentStageCheck(garmentId = garmentId, stage = stage, isCompleted = true, completedAtMillis = selectedLegacyDate)) }
                                 }
                             } },
-                            onUpdate = { order, drafts, advance -> lifecycleScope.launch {
+                            onUpdate = { order, drafts, advance, advanceDate, advanceMethod -> lifecycleScope.launch {
                                 db.withTransaction {
                                     val previous = db.orderDao().getById(order.id)
                                     val cleanDrafts = drafts.filter { it.name.isNotBlank() }
@@ -452,6 +452,16 @@ class MainActivity : ComponentActivity() {
                                     }
                                     db.orderDao().update(updatedOrder)
                                     val existingGarments = db.garmentDao().getForOrderOnce(order.id)
+                                    val retainedGarmentIds = cleanDrafts.mapNotNull { it.garmentId }.toSet()
+                                    existingGarments.filter { it.id !in retainedGarmentIds }.forEach { removed ->
+                                        db.garmentCorrectionDao().deleteForGarment(removed.id)
+                                        db.garmentStageCheckDao().deleteForGarment(removed.id)
+                                        db.garmentStageHistoryDao().deleteForGarment(removed.id)
+                                        db.staffCommissionDao().deleteForGarment(removed.id)
+                                        db.staffPaymentDao().deleteForGarment(removed.id)
+                                        db.orderMeasurementSnapshotDao().deleteForGarment(removed.id)
+                                        db.garmentDao().deleteById(removed.id)
+                                    }
                                     val orderPatternUseNote = "انتخاب‌شده هنگام ثبت سفارش #${order.id}"
                                     val previousAutoPatternUses = db.patternUseDao().getAutoUsesForOrder(orderPatternUseNote)
                                     val previousPatternUseDates = previousAutoPatternUses.groupBy { it.patternId }
@@ -462,11 +472,18 @@ class MainActivity : ComponentActivity() {
                                         if (draft.garmentId != null) {
                                             val oldGarment = existingGarments.firstOrNull { it.id == draft.garmentId }
                                             if (oldGarment != null) {
-                                                db.garmentDao().update(oldGarment.copy(garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), wageToman = wage, suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L, laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L, suppliesCostDescription = draft.suppliesCostDescription.trim(), extraWageDescription = draft.extraWageDescription.trim(), otherCostDescription = draft.otherCostDescription.trim(), photoUri = draft.photoUri, patternId = draft.patternId))
+                                                db.garmentDao().update(oldGarment.copy(garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), stage = draft.stage, deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) (oldGarment.deliveredAtMillis ?: System.currentTimeMillis()) else null, wageToman = wage, sewingAssignedStaffId = draft.sewingAssignedStaffId, sewingAssignedToSelf = draft.sewingAssignedToSelf, sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) (MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0,100.0)) else null, suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L, laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L, suppliesCostDescription = draft.suppliesCostDescription.trim(), extraWageDescription = draft.extraWageDescription.trim(), otherCostDescription = draft.otherCostDescription.trim(), photoUri = draft.photoUri, patternId = draft.patternId))
+                                                if (oldGarment.stage != draft.stage) {
+                                                    db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = oldGarment.id, fromStage = oldGarment.stage, toStage = draft.stage))
+                                                    val stageIndex = GarmentWorkflowStages.indexOf(draft.stage)
+                                                    GarmentWorkflowStages.ordered.forEachIndexed { stageIndexItem, stageItem ->
+                                                        db.garmentStageCheckDao().upsert(GarmentStageCheck(garmentId = oldGarment.id, stage = stageItem, isCompleted = stageIndexItem <= stageIndex, completedAtMillis = if (stageIndexItem <= stageIndex) System.currentTimeMillis() else null))
+                                                    }
+                                                }
                                                 updatedGarments += oldGarment.id to draft
                                             }
                                         } else {
-                                            val id = db.garmentDao().insert(Garment(orderId = order.id, garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), stage = draft.stage, deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) System.currentTimeMillis() else null, wageToman = wage, suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L, laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L, suppliesCostDescription = draft.suppliesCostDescription.trim(), otherCostDescription = draft.otherCostDescription.trim(), patternId = draft.patternId))
+                                            val id = db.garmentDao().insert(Garment(orderId = order.id, garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), stage = draft.stage, deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) System.currentTimeMillis() else null, wageToman = wage, sewingAssignedStaffId = draft.sewingAssignedStaffId, sewingAssignedToSelf = draft.sewingAssignedToSelf, sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) (MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0,100.0)) else null, photoUri = draft.photoUri, suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L, laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L, suppliesCostDescription = draft.suppliesCostDescription.trim(), otherCostDescription = draft.otherCostDescription.trim(), patternId = draft.patternId))
                                             updatedGarments += id to draft
                                             db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = id, fromStage = "—", toStage = draft.stage))
                                             val stageIndex = GarmentWorkflowStages.indexOf(draft.stage)
@@ -477,6 +494,14 @@ class MainActivity : ComponentActivity() {
                                     }
                                     db.patternUseDao().deleteAutoUsesForOrder(orderPatternUseNote)
                                     updatedGarments.forEach { (garmentId, draft) ->
+                                        if (draft.sewingAssignedStaffId != null && (MoneyInput.parseNonNegative(draft.sewingWorkerPaidToman) ?: 0L) > 0L) {
+                                            val paidAmount = MoneyInput.parseNonNegative(draft.sewingWorkerPaidToman) ?: 0L
+                                            val existingWorkerPayment = staffPayments.firstOrNull { it.garmentId == garmentId }
+                                            if (existingWorkerPayment == null) db.staffPaymentDao().insert(StaffPayment(staffId = draft.sewingAssignedStaffId, amountToman = paidAmount, paymentDateJalali = JalaliDate.dateOf(order.createdAt), note = "پرداخت چرخکاری: ${draft.name.trim()} • سفارش #${order.id}", garmentId = garmentId))
+                                            else if (existingWorkerPayment.staffId != draft.sewingAssignedStaffId || existingWorkerPayment.amountToman != paidAmount) db.staffPaymentDao().update(existingWorkerPayment.copy(staffId = draft.sewingAssignedStaffId, amountToman = paidAmount, note = "پرداخت چرخکاری: ${draft.name.trim()} • سفارش #${order.id}"))
+                                        } else {
+                                            staffPayments.filter { it.garmentId == garmentId }.forEach { db.staffPaymentDao().deleteById(it.id) }
+                                        }
                                         draft.patternId?.let { patternId ->
                                             val remainingUses = previousPatternUseDates[patternId]
                                             val previousUse = if (remainingUses.isNullOrEmpty()) null else remainingUses.removeAt(0)
@@ -492,12 +517,11 @@ class MainActivity : ComponentActivity() {
                                     }
                                     val initial = payments.firstOrNull { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }
                                     if (initial == null && advance > 0L) {
-                                        val today = JalaliDate.today()
-                                        val id = db.paymentDao().insert(Payment(orderId = order.id, amountToman = advance, paymentDateJalali = today, note = "بیعانه هنگام ثبت سفارش"))
-                                        db.paymentHistoryDao().insert(PaymentHistory(paymentId = id, orderId = order.id, action = "ثبت بیعانه از ویرایش سفارش", newAmountToman = advance, newPaymentDateJalali = today, newNote = "بیعانه هنگام ثبت سفارش"))
-                                    } else if (initial != null && initial.amountToman != advance) {
+                                        val id = db.paymentDao().insert(Payment(orderId = order.id, amountToman = advance, paymentDateJalali = advanceDate, note = "بیعانه هنگام ثبت سفارش", paymentMethod = advanceMethod))
+                                        db.paymentHistoryDao().insert(PaymentHistory(paymentId = id, orderId = order.id, action = "ثبت بیعانه از ویرایش سفارش", newAmountToman = advance, newPaymentDateJalali = advanceDate, newNote = "بیعانه هنگام ثبت سفارش"))
+                                    } else if (initial != null && (initial.amountToman != advance || initial.paymentDateJalali != advanceDate || initial.paymentMethod != advanceMethod)) {
                                         db.paymentHistoryDao().insert(PaymentHistory(paymentId = initial.id, orderId = order.id, action = "ویرایش بیعانه از ویرایش سفارش", oldAmountToman = initial.amountToman, newAmountToman = advance, oldPaymentDateJalali = initial.paymentDateJalali, newPaymentDateJalali = initial.paymentDateJalali, oldNote = initial.note, newNote = initial.note))
-                                        if (advance > 0L) db.paymentDao().update(initial.copy(amountToman = advance)) else db.paymentDao().deleteById(initial.id)
+                                        if (advance > 0L) db.paymentDao().update(initial.copy(amountToman = advance, paymentDateJalali = advanceDate, paymentMethod = advanceMethod)) else db.paymentDao().deleteById(initial.id)
                                     }
                                 }
                             } },
