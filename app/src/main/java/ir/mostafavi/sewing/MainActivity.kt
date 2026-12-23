@@ -323,7 +323,7 @@ class MainActivity : ComponentActivity() {
                             onOpenMeasurements = { tab = 10 }
                         )
                         1 -> OrderScreen(
-                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, staffCommissions, staffMembers, activeRates, activeRateSheet, Modifier.padding(padding),
+                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, staffPayments, staffCommissions, staffMembers, activeRates, activeRateSheet, Modifier.padding(padding),
                             onSave = { customerId, garmentDrafts, description, due, advance, advanceMethod, initialStage, orderDate, advanceDate, deliveredDate ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
@@ -2121,6 +2121,7 @@ private fun OrderScreen(
     orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
     patternCovers: List<PatternCover>,
     sewingPatterns: List<SewingPattern>,
+    staffPayments: List<StaffPayment>,
     staffCommissions: List<StaffCommission>,
     staffMembers: List<StaffMember>,
     activeRates: List<SewingRate>,
