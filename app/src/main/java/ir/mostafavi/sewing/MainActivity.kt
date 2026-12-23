@@ -813,7 +813,7 @@ class MainActivity : ComponentActivity() {
                                             description = "تعمیر ${repair.garmentName} • تکمیل",
                                             baseAmountToman = repair.priceToman, percent = percent,
                                             amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong(),
-                                            createdAtMillis = previousAssignedCommission?.createdAtMillis ?: repair.createdAt
+                                            createdAtMillis = System.currentTimeMillis()
                                         ))
                                     } else if (status != "تکمیل‌شده") {
                                         db.staffCommissionDao().deleteByEventKey(eventKey)
