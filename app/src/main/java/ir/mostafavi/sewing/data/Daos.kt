@@ -243,6 +243,9 @@ interface GarmentStageCheckDao {
     @Query("SELECT * FROM garment_stage_checks WHERE garmentId = :garmentId AND stage = :stage LIMIT 1")
     suspend fun get(garmentId: Long, stage: String): GarmentStageCheck?
 
+    @Query("SELECT * FROM garment_stage_checks WHERE garmentId = :garmentId AND isCompleted = 1")
+    suspend fun getCompletedForGarment(garmentId: Long): List<GarmentStageCheck>
+
     @Query("DELETE FROM garment_stage_checks WHERE garmentId = :garmentId")
     suspend fun deleteForGarment(garmentId: Long)
 
@@ -331,6 +334,8 @@ interface StaffCommissionDao {
     suspend fun deleteForStaff(staffId: Long)
     @Query("DELETE FROM staff_commissions WHERE garmentId = :garmentId")
     suspend fun deleteForGarment(garmentId: Long)
+    @Query("DELETE FROM staff_commissions WHERE garmentId = :garmentId AND eventKey != :assignedEventKey")
+    suspend fun deleteStageCommissionsForGarment(garmentId: Long, assignedEventKey: String)
     @Query("DELETE FROM staff_commissions WHERE garmentId IN (SELECT id FROM garments WHERE orderId = :orderId)")
     suspend fun deleteForOrder(orderId: Long)
     @Query("SELECT * FROM staff_commissions ORDER BY createdAtMillis DESC, id DESC")
