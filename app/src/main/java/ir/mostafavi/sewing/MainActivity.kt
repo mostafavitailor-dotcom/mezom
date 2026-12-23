@@ -3959,7 +3959,6 @@ private fun GarmentWorkflowScreen(
                     }
                     Text("مسئول دوخت را انتخاب کن:", style = MaterialTheme.typography.labelLarge)
                     TextButton(
-                        enabled = validPercent,
                         onClick = {
                             onUpdateGarment(target.copy(
                                 sewingAssignedToSelf = true,
