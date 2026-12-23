@@ -2030,7 +2030,7 @@ private fun OrderScreen(
                     )
                     if (draft.rateBaseWageToman.isNotBlank()) Text("نرخ پایه: ${draft.rateBaseWageToman} تومان + مبلغ اضافه = اجرت نهایی", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value = draft.suppliesCostToman, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("هزینه خرج‌کار و لوازم این لباس (تومان)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(value = draft.laborCostToman, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(laborCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("دستمزد خیاط یا همکار (تومان)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = draft.laborCostToman, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(laborCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("هزینه نیروی کمکی دیگر (تومان؛ سهم خیاط درصدی را اینجا وارد نکن)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Text("واگذاری دوخت این لباس", style = MaterialTheme.typography.titleSmall)
                     Box {
                         OutlinedButton(onClick = { workerMenuIndex = index }, modifier = Modifier.fillMaxWidth()) {
