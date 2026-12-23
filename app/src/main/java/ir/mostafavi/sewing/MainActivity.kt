@@ -655,6 +655,10 @@ class MainActivity : ComponentActivity() {
                                         previous.wageToman != garment.wageToman
                                     )) {
                                         val eventKey = "garment:${garment.id}:assigned"
+                                        val previousAssignedCommission = db.staffCommissionDao().getByEventKey(eventKey)
+                                        val commissionDate = previousAssignedCommission?.createdAtMillis
+                                            ?: db.orderDao().getById(garment.orderId)?.createdAt
+                                            ?: System.currentTimeMillis()
                                         db.staffCommissionDao().deleteByEventKey(eventKey)
                                         db.staffCommissionDao().deleteStageCommissionsForGarment(garment.id, eventKey)
                                         val workerId = garment.sewingAssignedStaffId.takeIf { !garment.sewingAssignedToSelf }
@@ -667,7 +671,8 @@ class MainActivity : ComponentActivity() {
                                                 description = "${garment.garmentName} • سهم خیاط",
                                                 baseAmountToman = garment.wageToman,
                                                 percent = percent,
-                                                amountToman = kotlin.math.round(garment.wageToman * percent / 100.0).toLong()
+                                                amountToman = kotlin.math.round(garment.wageToman * percent / 100.0).toLong(),
+                                                createdAtMillis = commissionDate
                                             ))
                                         } else if (workerId != null) {
                                             val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
@@ -807,7 +812,8 @@ class MainActivity : ComponentActivity() {
                                             staffId = repair.sewingStaffId, repairOrderId = repair.id, eventKey = eventKey,
                                             description = "تعمیر ${repair.garmentName} • تکمیل",
                                             baseAmountToman = repair.priceToman, percent = percent,
-                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong()
+                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong(),
+                                            createdAtMillis = previousAssignedCommission?.createdAtMillis ?: repair.createdAt
                                         ))
                                     } else if (status != "تکمیل‌شده") {
                                         db.staffCommissionDao().deleteByEventKey(eventKey)
@@ -819,6 +825,8 @@ class MainActivity : ComponentActivity() {
                                 db.withTransaction {
                                     val assignedKey = "repair:${repair.id}:assigned"
                                     val completedKey = "repair:${repair.id}:completed"
+                                    val previousAssignedCommission = db.staffCommissionDao().getByEventKey(assignedKey)
+                                    val previousCompletedCommission = db.staffCommissionDao().getByEventKey(completedKey)
                                     db.staffCommissionDao().deleteByEventKey(assignedKey)
                                     db.staffCommissionDao().deleteByEventKey(completedKey)
                                     if (repair.sewingStaffId != null && repair.repairWorkerPercent != null) {
@@ -838,7 +846,8 @@ class MainActivity : ComponentActivity() {
                                             eventKey = completedKey,
                                             description = "تعمیر ${repair.garmentName} • تکمیل",
                                             baseAmountToman = repair.priceToman, percent = percent,
-                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong()
+                                            amountToman = kotlin.math.round(repair.priceToman * percent / 100.0).toLong(),
+                                            createdAtMillis = previousCompletedCommission?.createdAtMillis ?: System.currentTimeMillis()
                                         ))
                                     }
                                     db.repairOrderDao().update(repair)
