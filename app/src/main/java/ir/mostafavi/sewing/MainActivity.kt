@@ -1915,14 +1915,12 @@ private fun MeasurementScreen(
     var newValue by remember { mutableStateOf("") }
     var newUnit by remember { mutableStateOf("سانتی‌متر") }
     var templateValues by remember(selectedCustomerId, garmentType) { mutableStateOf(emptyMap<Long, String>()) }
-    var analysisSelection by remember(selectedCustomerId, measurements) {
-        mutableStateOf(
-            measurements.filter { it.customerId == selectedCustomerId && it.garmentType == "آنالیز اندام" && it.measurementValue == "دارای ایراد" }
-                .map { it.measurementName }.toSet()
-        )
-    }
+    var analysisSelectionOverride by remember(selectedCustomerId) { mutableStateOf<Set<String>?>(null) }
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
     val customerMeasurements = measurements.filter { it.customerId == selectedCustomerId }
+    val analysisSelection = analysisSelectionOverride ?: customerMeasurements
+        .filter { it.garmentType == "آنالیز اندام" && it.measurementValue == "دارای ایراد" }
+        .map { it.measurementName }.toSet()
     val regularMeasurements = customerMeasurements.filter { it.garmentType != "آنالیز اندام" && it.measurementValue.isNotBlank() }
     val matchingTemplates = templates.filter { it.garmentType.equals(garmentType.trim(), ignoreCase = true) }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1976,10 +1974,10 @@ private fun MeasurementScreen(
                     Text("برجستگی اندام", fontWeight = FontWeight.SemiBold)
                     bodyAnalysisOptions.take(5).forEach { option ->
                         Row(Modifier.fillMaxWidth().clickable {
-                            analysisSelection = if (option in analysisSelection) analysisSelection - option else analysisSelection + option
+                            analysisSelectionOverride = if (option in analysisSelection) analysisSelection - option else analysisSelection + option
                         }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = option in analysisSelection, onCheckedChange = { checked ->
-                                analysisSelection = if (checked) analysisSelection + option else analysisSelection - option
+                                analysisSelectionOverride = if (checked) analysisSelection + option else analysisSelection - option
                             })
                             Text(option)
                         }
@@ -2045,7 +2043,7 @@ private fun MeasurementScreen(
                     val selected = option in analysisSelection
                     if (previous == null && selected) {
                         onAddMeasurement(CustomerMeasurement(customerId = customerId, garmentType = "آنالیز اندام", measurementName = option, measurementValue = "دارای ایراد", unit = ""))
-                    } else if (previous != null && previous.measurementValue != if (selected) "دارای ایراد" else "") {
+                    } else if (previous != null && previous.measurementValue != (if (selected) "دارای ایراد" else "")) {
                         onUpdateMeasurement(previous.copy(measurementValue = if (selected) "دارای ایراد" else ""))
                     }
                 }
