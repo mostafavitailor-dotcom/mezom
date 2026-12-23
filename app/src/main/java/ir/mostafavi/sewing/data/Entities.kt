@@ -193,6 +193,7 @@ data class GarmentDraft(
     val sewingAssignedStaffId: Long? = null,
     val sewingAssignedToSelf: Boolean = false,
     val sewingWorkerPercent: String = "",
+    val sewingWorkerPaidToman: String = "",
     val photoUri: String? = null,
     val patternId: Long? = null,
     val garmentId: Long? = null
@@ -333,7 +334,9 @@ data class StaffPayment(
     val paymentDateJalali: String,
     val periodMonth: String = "",
     val note: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** Links a sewing-worker payout entered from an order to its garment. */
+    val garmentId: Long? = null
 )
 
 
