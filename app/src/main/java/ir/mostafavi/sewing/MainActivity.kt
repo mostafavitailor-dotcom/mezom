@@ -129,7 +129,7 @@ fun createPhotoCaptureUri(context: Context, prefix: String): Uri {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
@@ -2695,7 +2695,11 @@ private fun OrderScreen(
                             }
                         } else Text("برای این سفارش نسخه‌ای از اندازه‌ها ذخیره نشده است.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("اجرت: ${"%,d".format(order.wageToman)} تومان")
-                        Row {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Start,
+                            verticalArrangement = Arrangement.Center
+                        ) {
                             TextButton(onClick = {
                                 val receiptHtml = buildString {
                                     append("<h1>رسید سفارش مزون مصطفوی</h1><h2>شماره سفارش: ${order.id}</h2>")
