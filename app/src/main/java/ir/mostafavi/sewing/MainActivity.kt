@@ -3651,8 +3651,8 @@ private fun RepairScreen(
                 if (!repairReportValid) Text("بازه تاریخ معتبر نیست؛ تاریخ‌ها را به قالب سال/ماه/روز وارد کن.", color = MaterialTheme.colorScheme.error)
                 else {
                     ReportLine("تعداد تعمیرات ثبت‌شده در بازه", periodRepairs.size.toLong())
-                    ReportLine("تعمیرات تکمیل‌شده", repairs.count { it.status == "تکمیل‌شده" }.toLong())
-                    ReportLine("تعمیرات در انتظار", repairs.count { it.status != "تکمیل‌شده" }.toLong())
+                    ReportLine("تعمیرات تکمیل‌شده در بازه", periodRepairs.count { it.status == "تکمیل‌شده" }.toLong())
+                    ReportLine("تعمیرات در انتظار در بازه", periodRepairs.count { it.status != "تکمیل‌شده" }.toLong())
                     ReportLine("مجموع اجرت تعمیرات ثبت‌شده در بازه", repairWagesInPeriod)
                     ReportLine("دریافتی در بازه", repairReceivedInPeriod, emphasize = true)
                     ReportLine("هزینه تعمیرات در بازه", repairCostsInPeriod)
@@ -3662,9 +3662,9 @@ private fun RepairScreen(
                         val reportText = buildString {
                             append("گزارش تعمیرات مزون مصطفوی\n")
                             append("بازه مالی: $repairFrom تا $repairTo\n\n")
-                            append("تعداد کل تعمیرات: ${repairs.size}\n")
-                            append("تکمیل‌شده: ${repairs.count { it.status == "تکمیل‌شده" }}\n")
-                            append("در انتظار: ${repairs.count { it.status != "تکمیل‌شده" }}\n")
+                            append("تعداد تعمیرات ثبت‌شده در بازه: ${periodRepairs.size}\n")
+                            append("تکمیل‌شده در بازه: ${periodRepairs.count { it.status == "تکمیل‌شده" }}\n")
+                            append("در انتظار در بازه: ${periodRepairs.count { it.status != "تکمیل‌شده" }}\n")
                             append("مجموع اجرت ثبت‌شده: ${"%,d".format(repairs.sumOf { it.priceToman })} تومان\n")
                             append("دریافتی بازه: ${"%,d".format(repairReceivedInPeriod)} تومان\n")
                             append("هزینه بازه: ${"%,d".format(repairCostsInPeriod)} تومان\n")
