@@ -5550,8 +5550,19 @@ private fun CustomerAccountSection(
     val accountRows = customers.map { customer ->
         customer to AccountCalculator.forCustomer(customer, orders, payments)
     }
-    val receivables = accountRows.filter { it.second.balanceToman > 0L }.sumOf { it.second.balanceToman }
-    val customerCredits = accountRows.filter { it.second.balanceToman < 0L }.sumOf { -it.second.balanceToman }
+    val receivables = accountRows.asSequence()
+        .map { it.second.balanceToman }
+        .filter { it > 0L }
+        .fold(0L) { total, amount ->
+            if (Long.MAX_VALUE - total < amount) Long.MAX_VALUE else total + amount
+        }
+    val customerCredits = accountRows.asSequence()
+        .map { it.second.balanceToman }
+        .filter { it < 0L }
+        .fold(0L) { total, balance ->
+            val credit = if (balance == Long.MIN_VALUE) Long.MAX_VALUE else -balance
+            if (Long.MAX_VALUE - total < credit) Long.MAX_VALUE else total + credit
+        }
     val settledCount = accountRows.count { it.second.balanceToman == 0L && it.second.orderCount > 0 }
     val debtorCount = accountRows.count { it.second.balanceToman > 0L }
     val creditCount = accountRows.count { it.second.balanceToman < 0L }
