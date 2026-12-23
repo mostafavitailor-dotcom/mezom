@@ -5155,7 +5155,7 @@ private fun ReportsScreen(
     val expenseCategories = ExpenseCalculator.byCategory(expenses).toList().sortedByDescending { it.second }
     val fixedExpenses = ExpenseCalculator.totalByType(expenses, ExpenseCalculator.FIXED)
     val variableExpenses = ExpenseCalculator.totalByType(expenses, ExpenseCalculator.VARIABLE)
-    val monthlyCashSummary = ExpenseCalculator.monthlyCashSummary(payments, expenses)
+    val monthlyCashSummary = ExpenseCalculator.monthlyCashSummary(payments, expenses, repairPayments, repairExpenses, staffPayments)
     val ready = garments.count { it.stage == GarmentWorkflowStages.READY_FOR_DELIVERY }
     val delivered = garments.count { GarmentWorkflowStages.isDelivered(it.stage) }
     val active = garments.size - ready - delivered
@@ -5302,9 +5302,12 @@ private fun ReportsScreen(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(summary.month, style = MaterialTheme.typography.titleSmall)
-                    ReportLine("دریافتی", summary.received)
-                    ReportLine("هزینه ثابت", summary.fixedExpenses)
-                    ReportLine("هزینه متغیر", summary.variableExpenses)
+                    ReportLine("دریافتی دوخت", summary.received)
+                    ReportLine("دریافتی تعمیرات", summary.repairReceived)
+                    ReportLine("هزینه ثابت مزون", summary.fixedExpenses)
+                    ReportLine("هزینه متغیر مزون", summary.variableExpenses)
+                    ReportLine("هزینه تعمیرات", summary.repairExpenses)
+                    ReportLine("حقوق پرداختی", summary.payrollExpenses)
                     ReportLine("خالص جریان نقدی", summary.netCash, emphasize = true)
                 }
             }
