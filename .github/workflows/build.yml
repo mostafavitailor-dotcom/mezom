@@ -39,7 +39,7 @@ jobs:
         run: gradle lintDebug
 
       - name: Build debug APK
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: gradle assembleDebug
 
       - name: Upload APK
