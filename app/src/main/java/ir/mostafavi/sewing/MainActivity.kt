@@ -68,6 +68,12 @@ private fun safeTomanTotal(values: Iterable<Long>): Long = values.fold(0L) { tot
     }
 }
 
+private fun safeTomanSubtract(left: Long, right: Long): Long = when {
+    right < 0L && left > Long.MAX_VALUE + right -> Long.MAX_VALUE
+    right > 0L && left < Long.MIN_VALUE + right -> Long.MIN_VALUE
+    else -> left - right
+}
+
 private fun createRateCategoryImage(context: Context, category: String, lines: List<String>, validity: String): Uri {
     val body = buildString {
         append("مزون مصطفوی\n")
@@ -1529,11 +1535,13 @@ private fun CustomerScreen(
                             val customerOrderIds = history.map { it.id }.toSet()
                             val customerRepairs = repairs.filter { it.customerId == c.id }
                             val customerRepairIds = customerRepairs.map { it.id }.toSet()
-                            val customerReceived = payments.filter { it.orderId in customerOrderIds }.sumOf { it.amountToman } +
-                                repairPayments.filter { it.repairOrderId in customerRepairIds }.sumOf { it.amountToman }
+                            val customerReceived = safeTomanTotal(listOf(
+                                safeTomanTotal(payments.filter { it.orderId in customerOrderIds }.map { it.amountToman }),
+                                safeTomanTotal(repairPayments.filter { it.repairOrderId in customerRepairIds }.map { it.amountToman })
+                            ))
                             val customerGarments = garments.filter { it.orderId in customerOrderIds }
                             val totalOrderWage = safeTomanTotal(listOf(safeTomanTotal(history.map { it.wageToman }), safeTomanTotal(customerRepairs.map { it.priceToman })))
-                            val remainingCustomerBalance = (totalOrderWage - customerReceived).coerceAtLeast(0L)
+                            val remainingCustomerBalance = safeTomanSubtract(totalOrderWage, customerReceived).coerceAtLeast(0L)
                             val moneyFmt = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
                             Text("خلاصه مالی مشتری", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Card(Modifier.fillMaxWidth()) {
@@ -1667,8 +1675,10 @@ private fun CustomerScreen(
                     val fullOrderIds = fullCustomerOrders.map { it.id }.toSet()
                     val fullCustomerRepairs = repairs.filter { it.customerId == customer.id }
                     val fullRepairIds = fullCustomerRepairs.map { it.id }.toSet()
-                    val fullReceived = payments.filter { it.orderId in fullOrderIds }.sumOf { it.amountToman } +
-                        repairPayments.filter { it.repairOrderId in fullRepairIds }.sumOf { it.amountToman }
+                    val fullReceived = safeTomanTotal(listOf(
+                        safeTomanTotal(payments.filter { it.orderId in fullOrderIds }.map { it.amountToman }),
+                        safeTomanTotal(repairPayments.filter { it.repairOrderId in fullRepairIds }.map { it.amountToman })
+                    ))
                     val fullTotal = safeTomanTotal(listOf(safeTomanTotal(fullCustomerOrders.map { it.wageToman }), safeTomanTotal(fullCustomerRepairs.map { it.priceToman })))
                     val fullMoneyFmt = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
                     val customerEstimates = sewingEstimates.filter { it.customerId == customer.id }.sortedByDescending { it.createdAt }
@@ -3094,7 +3104,7 @@ private fun PaymentScreen(
                 Text("هزینه‌های مزون: %,d تومان".format(dailyGeneralExpenses))
                 Text("هزینه تعمیرات: %,d تومان".format(dailyRepairExpenses))
                 Text("حقوق پرداختی: %,d تومان".format(dailyPayroll))
-                Text("خالص امروز: %,d تومان".format(dailyIncome - dailyCosts), style = MaterialTheme.typography.titleSmall)
+                Text("خالص امروز: %,d تومان".format(safeTomanSubtract(dailyIncome, dailyCosts)), style = MaterialTheme.typography.titleSmall)
             }
         }
 
