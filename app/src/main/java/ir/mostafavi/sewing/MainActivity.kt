@@ -23,6 +23,7 @@ import android.webkit.WebViewClient
 import android.print.PrintAttributes
 import android.print.PrintManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -130,6 +131,20 @@ class MainActivity : ComponentActivity() {
             var db by remember { mutableStateOf(AppDatabase.get(this@MainActivity)) }
             MaterialTheme {
                 var tab by remember { mutableStateOf(11) }
+                var lastBackPressedAt by remember { mutableLongStateOf(0L) }
+                BackHandler {
+                    if (tab != 11) {
+                        tab = 11
+                    } else {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastBackPressedAt <= 2000L) {
+                            finish()
+                        } else {
+                            lastBackPressedAt = now
+                            android.widget.Toast.makeText(this@MainActivity, "برای خروج، یک‌بار دیگر دکمه برگشت را بزنید", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
                 var customers by remember { mutableStateOf(emptyList<Customer>()) }
                 var orders by remember { mutableStateOf(emptyList<SewingOrder>()) }
                 var garments by remember { mutableStateOf(emptyList<Garment>()) }
