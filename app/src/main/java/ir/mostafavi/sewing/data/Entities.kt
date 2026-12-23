@@ -59,6 +59,7 @@ data class Payment(
     val amountToman: Long,
     val paymentDateJalali: String,
     val note: String = "",
+    @ColumnInfo(defaultValue = "'نقدی'") val paymentMethod: String = "نقدی",
     val createdAt: Long = System.currentTimeMillis()
 )
 
