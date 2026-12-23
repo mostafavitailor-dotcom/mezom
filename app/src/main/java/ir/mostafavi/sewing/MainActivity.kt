@@ -4938,7 +4938,7 @@ private fun StaffScreen(
         }
         val reportEarned = reportCommissions.sumOf { it.amountToman }
         val reportPaid = reportPayments.sumOf { it.amountToman }
-        val reportBalance = (reportEarned - reportPaid).coerceAtLeast(0L)
+        val reportBalance = reportEarned - reportPaid
         Text("گزارش حقوق و دستمزد", style = MaterialTheme.typography.titleMedium)
         Text("بازه گزارش را به تاریخ شمسی مشخص کن؛ می‌توانی گزارش یک کارمند یا همه کارکنان را تهیه کنی.", style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4956,7 +4956,7 @@ private fun StaffScreen(
         else {
             ReportLine("مجموع دستمزد محاسبه‌شده در بازه", reportEarned)
             ReportLine("مجموع حقوق پرداخت‌شده در بازه", reportPaid)
-            ReportLine("مانده دستمزد همین بازه", reportBalance)
+            ReportLine(if (reportBalance >= 0L) "مانده دستمزد همین بازه" else "اضافه‌پرداخت در همین بازه", kotlin.math.abs(reportBalance))
             Button(onClick = {
                 val rows = staffMembers.filter { reportStaffId == null || it.id == reportStaffId }
                 val reportText = buildString {
@@ -4966,7 +4966,7 @@ private fun StaffScreen(
                         val periodEarned = reportCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
                         val periodRows = reportPayments.filter { it.staffId == member.id }
                         val periodPaid = periodRows.sumOf { it.amountToman }
-                        val periodBalance = (periodEarned - periodPaid).coerceAtLeast(0L)
+                        val periodBalance = periodEarned - periodPaid
                         val allEarned = staffCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
                         val allPaid = staffPayments.filter { it.staffId == member.id }.sumOf { it.amountToman }
                         append("کارمند: ${member.fullName}\\n")
@@ -4974,8 +4974,8 @@ private fun StaffScreen(
                         append("دستمزد محاسبه‌شده در بازه: ${"%,d".format(periodEarned)} تومان\\n")
                         append("دستمزد کل سوابق: ${"%,d".format(allEarned)} تومان\\n")
                         append("پرداخت کل ثبت‌شده: ${"%,d".format(allPaid)} تومان\\n")
-                        append("مانده همین بازه: ${"%,d".format(periodBalance)} تومان\\n")
-                        append("مانده کل سوابق: ${"%,d".format((allEarned - allPaid).coerceAtLeast(0L))} تومان\\n")
+                        append((if (periodBalance >= 0L) "مانده همین بازه: " else "اضافه‌پرداخت همین بازه: ") + "${"%,d".format(kotlin.math.abs(periodBalance))} تومان\\n")
+                        val lifetimeBalance = allEarned - allPaid\n                        append((if (lifetimeBalance >= 0L) "مانده کل سوابق: " else "اضافه‌پرداخت کل سوابق: ") + "${"%,d".format(kotlin.math.abs(lifetimeBalance))} تومان\\n")
                         append("پرداخت‌های این بازه: ${"%,d".format(periodRows.sumOf { it.amountToman })} تومان\\n")
                         periodRows.forEach { append("  ${it.paymentDateJalali} | ${it.periodMonth} | ${"%,d".format(it.amountToman)} تومان | ${it.note}\\n") }
                         append("--------------------\\n")
