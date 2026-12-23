@@ -5566,6 +5566,14 @@ private fun RateManagementScreen(
 ) {
     var editing by remember { mutableStateOf<SewingRate?>(null) }
     var amountText by remember(editing?.id) { mutableStateOf(editing?.basePriceToman?.toString() ?: "") }
+    var collarExtra by remember(editing?.id) { mutableStateOf(editing?.collarExtraToman?.toString() ?: "0") }
+    var sleeveExtra by remember(editing?.id) { mutableStateOf(editing?.sleeveExtraToman?.toString() ?: "0") }
+    var liningExtra by remember(editing?.id) { mutableStateOf(editing?.liningExtraToman?.toString() ?: "0") }
+    var pocketExtra by remember(editing?.id) { mutableStateOf(editing?.pocketExtraToman?.toString() ?: "0") }
+    var cuttingExtra by remember(editing?.id) { mutableStateOf(editing?.cuttingExtraToman?.toString() ?: "0") }
+    var decorationExtra by remember(editing?.id) { mutableStateOf(editing?.decorationExtraToman?.toString() ?: "0") }
+    var otherExtra by remember(editing?.id) { mutableStateOf(editing?.otherExtraToman?.toString() ?: "0") }
+    fun parseRateAmount(value: String): Long = value.map { c -> when (c) { in '۰'..'۹' -> c - '۰'; in '٠'..'٩' -> c - '٠'; else -> c } }.filter { it.isDigit() }.joinToString("").toLongOrNull() ?: 0L
     var newVersion by remember { mutableStateOf(false) }
     var effectiveDate by remember { mutableStateOf("1405/09/01") }
     val money = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
@@ -5642,15 +5650,41 @@ private fun RateManagementScreen(
                 }
             }
         }
-        Text("برای ویرایش هر نرخ، ردیف آن را لمس کن. نسخه‌های قبلی جداگانه حفظ می‌شوند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("برای ویرایش نرخ پایه و مبالغ تکمیلی هر مدل، ردیف آن را لمس کن. نسخه‌های قبلی جداگانه حفظ می‌شوند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (editing != null) {
         AlertDialog(onDismissRequest = { editing = null }, title = { Text("ویرایش اجرت شروع") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            text = { Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(editing?.model.orEmpty())
-                OutlinedTextField(value = amountText, onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' } }, label = { Text("مبلغ به تومان") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(value = amountText, onValueChange = { amountText = it }, label = { Text("اجرت پایه (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                Text("مبالغ اضافه برای جزئیات دوخت", fontWeight = FontWeight.SemiBold)
+                @Composable fun extraField(label: String, value: String, change: (String) -> Unit) {
+                    OutlinedTextField(value = value, onValueChange = change, label = { Text("$label (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                }
+                extraField("یقه", collarExtra) { collarExtra = it }
+                extraField("آستین", sleeveExtra) { sleeveExtra = it }
+                extraField("آستر", liningExtra) { liningExtra = it }
+                extraField("جیب", pocketExtra) { pocketExtra = it }
+                extraField("برش و پیلی", cuttingExtra) { cuttingExtra = it }
+                extraField("تزئینات", decorationExtra) { decorationExtra = it }
+                extraField("سایر موارد", otherExtra) { otherExtra = it }
             } },
-            confirmButton = { TextButton(onClick = { val amount = amountText.replace(",", "").replace("٬", "").toLongOrNull(); if (amount != null && amount >= 0) { editing?.let { onUpdateRate(it.copy(basePriceToman = amount)) }; editing = null } }) { Text("ذخیره") } },
+            confirmButton = { TextButton(onClick = {
+                val amount = parseRateAmount(amountText)
+                if (amount > 0) {
+                    editing?.let { onUpdateRate(it.copy(
+                        basePriceToman = amount,
+                        collarExtraToman = parseRateAmount(collarExtra),
+                        sleeveExtraToman = parseRateAmount(sleeveExtra),
+                        liningExtraToman = parseRateAmount(liningExtra),
+                        pocketExtraToman = parseRateAmount(pocketExtra),
+                        cuttingExtraToman = parseRateAmount(cuttingExtra),
+                        decorationExtraToman = parseRateAmount(decorationExtra),
+                        otherExtraToman = parseRateAmount(otherExtra)
+                    )) }
+                    editing = null
+                }
+            }) { Text("ذخیره") } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text("انصراف") } })
     }
     if (newVersion) {
