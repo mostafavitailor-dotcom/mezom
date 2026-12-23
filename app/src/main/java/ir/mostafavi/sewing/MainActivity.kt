@@ -501,11 +501,24 @@ class MainActivity : ComponentActivity() {
                                         val workerId = draft.sewingAssignedStaffId.takeIf { !draft.sewingAssignedToSelf }
                                         val workerPercent = MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0, 100.0)
                                         if (workerId != null && workerPercent != null) db.staffCommissionDao().insertIfAbsent(StaffCommission(staffId = workerId, garmentId = garmentId, eventKey = assignedEventKey, description = "${draft.name.trim()} • سهم خیاط", baseAmountToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L, percent = workerPercent, amountToman = kotlin.math.round((MoneyInput.parseNonNegative(draft.wageToman) ?: 0L) * workerPercent / 100.0).toLong(), createdAtMillis = priorAssignedCommission?.createdAtMillis ?: order.createdAt))
+                                        else if (workerId != null) {
+                                            val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
+                                            db.garmentStageCheckDao().getCompletedForGarment(garmentId).forEach { check ->
+                                                val percent = when (check.stage) {
+                                                    GarmentWorkflowStages.FIRST_FITTING -> policy.firstFittingPercent
+                                                    GarmentWorkflowStages.SECOND_FITTING -> policy.secondFittingPercent
+                                                    GarmentWorkflowStages.THIRD_FITTING -> policy.thirdFittingPercent
+                                                    GarmentWorkflowStages.READY_FOR_DELIVERY -> policy.completionPercent
+                                                    else -> 0.0
+                                                }.coerceIn(0.0, 100.0)
+                                                if (percent > 0.0) db.staffCommissionDao().insertIfAbsent(StaffCommission(staffId = workerId, garmentId = garmentId, eventKey = "garment:$garmentId:${check.stage}", description = "${draft.name.trim()} • ${check.stage}", baseAmountToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L, percent = percent, amountToman = kotlin.math.round((MoneyInput.parseNonNegative(draft.wageToman) ?: 0L) * percent / 100.0).toLong(), createdAtMillis = check.completedAtMillis ?: order.createdAt))
+                                            }
+                                        }
                                         if (draft.sewingAssignedStaffId != null && (MoneyInput.parseNonNegative(draft.sewingWorkerPaidToman) ?: 0L) > 0L) {
                                             val paidAmount = MoneyInput.parseNonNegative(draft.sewingWorkerPaidToman) ?: 0L
                                             val existingWorkerPayment = staffPayments.firstOrNull { it.garmentId == garmentId }
                                             if (existingWorkerPayment == null) db.staffPaymentDao().insert(StaffPayment(staffId = draft.sewingAssignedStaffId, amountToman = paidAmount, paymentDateJalali = JalaliDate.dateOf(order.createdAt), note = "پرداخت چرخکاری: ${draft.name.trim()} • سفارش #${order.id}", garmentId = garmentId))
-                                            else if (existingWorkerPayment.staffId != draft.sewingAssignedStaffId || existingWorkerPayment.amountToman != paidAmount) db.staffPaymentDao().update(existingWorkerPayment.copy(staffId = draft.sewingAssignedStaffId, amountToman = paidAmount, note = "پرداخت چرخکاری: ${draft.name.trim()} • سفارش #${order.id}"))
+                                            else if (existingWorkerPayment.staffId != draft.sewingAssignedStaffId || existingWorkerPayment.amountToman != paidAmount) db.staffPaymentDao().update(existingWorkerPayment.copy(staffId = draft.sewingAssignedStaffId, amountToman = paidAmount, paymentDateJalali = JalaliDate.dateOf(order.createdAt), note = "پرداخت چرخکاری: ${draft.name.trim()} • سفارش #${order.id}"))
                                         } else {
                                             staffPayments.filter { it.garmentId == garmentId }.forEach { db.staffPaymentDao().deleteById(it.id) }
                                         }
@@ -527,7 +540,7 @@ class MainActivity : ComponentActivity() {
                                         val id = db.paymentDao().insert(Payment(orderId = order.id, amountToman = advance, paymentDateJalali = advanceDate, note = "بیعانه هنگام ثبت سفارش", paymentMethod = advanceMethod))
                                         db.paymentHistoryDao().insert(PaymentHistory(paymentId = id, orderId = order.id, action = "ثبت بیعانه از ویرایش سفارش", newAmountToman = advance, newPaymentDateJalali = advanceDate, newNote = "بیعانه هنگام ثبت سفارش"))
                                     } else if (initial != null && (initial.amountToman != advance || initial.paymentDateJalali != advanceDate || initial.paymentMethod != advanceMethod)) {
-                                        db.paymentHistoryDao().insert(PaymentHistory(paymentId = initial.id, orderId = order.id, action = "ویرایش بیعانه از ویرایش سفارش", oldAmountToman = initial.amountToman, newAmountToman = advance, oldPaymentDateJalali = initial.paymentDateJalali, newPaymentDateJalali = initial.paymentDateJalali, oldNote = initial.note, newNote = initial.note))
+                                        db.paymentHistoryDao().insert(PaymentHistory(paymentId = initial.id, orderId = order.id, action = "ویرایش بیعانه از ویرایش سفارش", oldAmountToman = initial.amountToman, newAmountToman = advance, oldPaymentDateJalali = initial.paymentDateJalali, newPaymentDateJalali = advanceDate, oldNote = initial.note, newNote = initial.note))
                                         if (advance > 0L) db.paymentDao().update(initial.copy(amountToman = advance, paymentDateJalali = advanceDate, paymentMethod = advanceMethod)) else db.paymentDao().deleteById(initial.id)
                                     }
                                 }
