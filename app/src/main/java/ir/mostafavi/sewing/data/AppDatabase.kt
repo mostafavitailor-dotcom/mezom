@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Customer::class, SewingOrder::class, Garment::class, Payment::class, Expense::class, GarmentStageHistory::class, OrderChangeHistory::class, PaymentHistory::class, RepairOrder::class, RepairPayment::class, RepairPaymentHistory::class, RepairExpense::class, CustomerMeasurement::class, OrderMeasurementSnapshot::class, GarmentCorrection::class, MeasurementTemplate::class, GarmentStageCheck::class, PatternCover::class, SewingPattern::class, PatternUse::class, StaffMember::class, StaffPayment::class, RateSheet::class, SewingRate::class, CommissionSettings::class, StaffCommission::class],
-    version = 32,
+    entities = [Customer::class, SewingOrder::class, Garment::class, Payment::class, Expense::class, GarmentStageHistory::class, OrderChangeHistory::class, PaymentHistory::class, RepairOrder::class, RepairPayment::class, RepairPaymentHistory::class, RepairExpense::class, CustomerMeasurement::class, OrderMeasurementSnapshot::class, GarmentCorrection::class, MeasurementTemplate::class, GarmentStageCheck::class, PatternCover::class, SewingPattern::class, PatternUse::class, StaffMember::class, StaffPayment::class, RateSheet::class, SewingRate::class, CommissionSettings::class, StaffCommission::class, SewingEstimate::class],
+    version = 33,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -38,7 +38,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun rateSheetDao(): RateSheetDao
     abstract fun sewingRateDao(): SewingRateDao
     abstract fun commissionSettingsDao(): CommissionSettingsDao
-    abstract fun staffCommissionDao(): StaffCommissionDao\n    abstract fun sewingEstimateDao(): SewingEstimateDao
+    abstract fun staffCommissionDao(): StaffCommissionDao
+    abstract fun sewingEstimateDao(): SewingEstimateDao
 
 
     companion object {
@@ -434,7 +435,8 @@ abstract class AppDatabase : RoomDatabase() {
                 database.execSQL("CREATE INDEX IF NOT EXISTS index_sewing_estimates_customerId ON sewing_estimates(customerId)")
             }
         }
-\n        @Volatile private var INSTANCE: AppDatabase? = null
+
+        @Volatile private var INSTANCE: AppDatabase? = null
         fun get(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
