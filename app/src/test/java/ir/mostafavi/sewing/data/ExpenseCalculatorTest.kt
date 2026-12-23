@@ -36,6 +36,27 @@ class ExpenseCalculatorTest {
         assertEquals(2_000L, ExpenseCalculator.totalByType(rows, ExpenseCalculator.VARIABLE))
     }
 
+    @Test fun financialTotalsSaturateInsteadOfWrappingOnOverflow() {
+        val expenses = listOf(
+            Expense(id = 1, title = "اول", amountToman = Long.MAX_VALUE, expenseDateJalali = "1405/01/01", category = "سایر", expenseType = ExpenseCalculator.FIXED),
+            Expense(id = 2, title = "دوم", amountToman = 1L, expenseDateJalali = "1405/01/02", category = "سایر", expenseType = ExpenseCalculator.FIXED)
+        )
+        val payments = listOf(
+            Payment(id = 1, orderId = 1, amountToman = Long.MAX_VALUE, paymentDateJalali = "1405/01/01"),
+            Payment(id = 2, orderId = 1, amountToman = 1L, paymentDateJalali = "1405/01/02")
+        )
+
+        assertEquals(Long.MAX_VALUE, ExpenseCalculator.total(expenses))
+        assertEquals(Long.MAX_VALUE, ExpenseCalculator.totalByType(expenses, ExpenseCalculator.FIXED))
+        assertEquals(Long.MAX_VALUE, ExpenseCalculator.byMonth(expenses).getValue("1405/01"))
+        assertEquals(Long.MAX_VALUE, ExpenseCalculator.byCategory(expenses).getValue("سایر"))
+
+        val monthly = ExpenseCalculator.monthlyCashSummary(payments, expenses).single()
+        assertEquals(Long.MAX_VALUE, monthly.received)
+        assertEquals(Long.MAX_VALUE, monthly.fixedExpenses)
+        assertEquals(0L, monthly.netCash)
+    }
+
     @Test fun monthlyCashSummaryIncludesRepairReceiptsExpensesAndPayroll() {
         val rows = ExpenseCalculator.monthlyCashSummary(
             payments = listOf(Payment(orderId = 1, amountToman = 1_000, paymentDateJalali = "1405/01/03")),
