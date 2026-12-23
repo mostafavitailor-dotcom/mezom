@@ -913,6 +913,7 @@ private fun MainMenuDashboard(
     val items = listOf(
         Triple("مشتریان", "👥", 0),
         Triple("سفارش‌ها", "✂️", 1),
+        Triple("برآورد اجرت دوخت", "🧮", 15),
         Triple("پرداخت‌ها", "💰", 2),
         Triple("مراحل دوخت", "🧵", 3),
         Triple("گزارش", "📊", 4),
@@ -925,7 +926,6 @@ private fun MainMenuDashboard(
         Triple("آرشیو الگوها", "📐", 12),
         Triple("کارکنان و حقوق", "👩‍💼", 13),
         Triple("نرخ‌نامه و اجرت", "💵", 14),
-        Triple("برآورد اجرت لباس", "🧮", 15)
     )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
