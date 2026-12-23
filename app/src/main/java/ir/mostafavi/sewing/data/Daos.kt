@@ -266,6 +266,7 @@ interface SewingPatternDao {
     @Update suspend fun update(item: SewingPattern)
     @Query("DELETE FROM sewing_patterns WHERE id = :id") suspend fun deleteById(id: Long)
     @Query("DELETE FROM sewing_patterns WHERE coverId = :coverId") suspend fun deleteForCover(coverId: Long)
+    @Query("SELECT COUNT(*) FROM garments WHERE patternId = :patternId") suspend fun countGarmentsUsingPattern(patternId: Long): Int
     @Query("SELECT * FROM sewing_patterns ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<SewingPattern>>
 }
@@ -276,6 +277,7 @@ interface PatternUseDao {
     @Update suspend fun update(item: PatternUse)
     @Query("DELETE FROM pattern_uses WHERE id = :id") suspend fun deleteById(id: Long)
     @Query("DELETE FROM pattern_uses WHERE patternId = :patternId") suspend fun deleteForPattern(patternId: Long)
+    @Query("SELECT COUNT(*) FROM pattern_uses WHERE patternId = :patternId") suspend fun countForPattern(patternId: Long): Int
     @Query("DELETE FROM pattern_uses WHERE customerId = :customerId") suspend fun deleteForCustomer(customerId: Long)
     @Query("SELECT * FROM pattern_uses ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<PatternUse>>
