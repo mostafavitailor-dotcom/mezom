@@ -3405,6 +3405,71 @@ private fun RepairScreen(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
+        var repairReportFrom by remember { mutableStateOf(JalaliDate.today().take(7) + "/01") }
+        var repairReportTo by remember { mutableStateOf(JalaliDate.today()) }
+        val repairFrom = JalaliDate.normalize(repairReportFrom).orEmpty()
+        val repairTo = JalaliDate.normalize(repairReportTo).orEmpty()
+        val repairReportValid = repairFrom.isNotBlank() && repairTo.isNotBlank() && repairFrom <= repairTo
+        val periodRepairPayments = repairPayments.filter { val d = JalaliDate.normalize(it.paymentDateJalali).orEmpty(); repairReportValid && d >= repairFrom && d <= repairTo }
+        val periodRepairExpenses = repairExpenses.filter { val d = JalaliDate.normalize(it.expenseDateJalali).orEmpty(); repairReportValid && d >= repairFrom && d <= repairTo }
+        val repairReceivedInPeriod = periodRepairPayments.sumOf { it.amountToman }
+        val repairCostsInPeriod = periodRepairExpenses.sumOf { it.amountToman }
+        val repairOutstanding = repairs.sumOf { repair ->
+            val received = repairPayments.filter { it.repairOrderId == repair.id }.sumOf { it.amountToman }
+            (repair.priceToman - received).coerceAtLeast(0L)
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("گزارش تعمیرات", style = MaterialTheme.typography.titleMedium)
+                Text("گزارش مالی بر اساس تاریخ دریافت‌ها و هزینه‌ها؛ وضعیت و مانده شامل همه تعمیرات ثبت‌شده است.", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(repairReportFrom, { repairReportFrom = it }, modifier = Modifier.weight(1f), label = { Text("از تاریخ") }, singleLine = true)
+                    OutlinedTextField(repairReportTo, { repairReportTo = it }, modifier = Modifier.weight(1f), label = { Text("تا تاریخ") }, singleLine = true)
+                }
+                if (!repairReportValid) Text("بازه تاریخ معتبر نیست؛ تاریخ‌ها را به قالب سال/ماه/روز وارد کن.", color = MaterialTheme.colorScheme.error)
+                else {
+                    ReportLine("تعداد کل تعمیرات", repairs.size.toLong())
+                    ReportLine("تعمیرات تکمیل‌شده", repairs.count { it.status == "تکمیل‌شده" }.toLong())
+                    ReportLine("تعمیرات در انتظار", repairs.count { it.status != "تکمیل‌شده" }.toLong())
+                    ReportLine("مجموع اجرت تعمیرات ثبت‌شده", repairs.sumOf { it.priceToman })
+                    ReportLine("دریافتی در بازه", repairReceivedInPeriod, emphasize = true)
+                    ReportLine("هزینه تعمیرات در بازه", repairCostsInPeriod)
+                    ReportLine("خالص دریافتی پس از هزینه در بازه", repairReceivedInPeriod - repairCostsInPeriod, emphasize = true)
+                    ReportLine("مانده کل حساب تعمیرات", repairOutstanding)
+                    Button(onClick = {
+                        val reportText = buildString {
+                            append("گزارش تعمیرات مزون مصطفوی\n")
+                            append("بازه مالی: $repairFrom تا $repairTo\n\n")
+                            append("تعداد کل تعمیرات: ${repairs.size}\n")
+                            append("تکمیل‌شده: ${repairs.count { it.status == "تکمیل‌شده" }}\n")
+                            append("در انتظار: ${repairs.count { it.status != "تکمیل‌شده" }}\n")
+                            append("مجموع اجرت ثبت‌شده: ${"%,d".format(repairs.sumOf { it.priceToman })} تومان\n")
+                            append("دریافتی بازه: ${"%,d".format(repairReceivedInPeriod)} تومان\n")
+                            append("هزینه بازه: ${"%,d".format(repairCostsInPeriod)} تومان\n")
+                            append("خالص بازه: ${"%,d".format(repairReceivedInPeriod - repairCostsInPeriod)} تومان\n")
+                            append("مانده کل حساب تعمیرات: ${"%,d".format(repairOutstanding)} تومان\n\n")
+                            append("جزئیات دریافت‌ها:\n")
+                            periodRepairPayments.forEach { p ->
+                                val repair = repairs.firstOrNull { it.id == p.repairOrderId }
+                                val customer = customers.firstOrNull { it.id == repair?.customerId }
+                                append("${p.paymentDateJalali} | ${customer?.fullName.orEmpty()} | ${repair?.garmentName.orEmpty()} | ${"%,d".format(p.amountToman)} تومان | ${p.note}\n")
+                            }
+                            append("\nجزئیات هزینه‌ها:\n")
+                            periodRepairExpenses.forEach { e ->
+                                val repair = repairs.firstOrNull { it.id == e.repairOrderId }
+                                append("${e.expenseDateJalali} | ${e.title} | ${repair?.garmentName.orEmpty()} | ${"%,d".format(e.amountToman)} تومان | ${e.note}\n")
+                            }
+                        }
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "گزارش تعمیرات مزون مصطفوی")
+                            putExtra(Intent.EXTRA_TEXT, reportText)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "ارسال گزارش تعمیرات"))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("تهیه و ارسال گزارش تعمیرات") }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("فهرست تعمیرات (${visibleRepairs.size})", style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { showCompleted = !showCompleted }) { Text(if (showCompleted) "فقط در انتظار" else "نمایش همه") }
