@@ -78,6 +78,9 @@ object BackupManager {
             require(source.exists() && source.length() > SQLITE_HEADER.size) {
                 "فایل پایگاه داده پیدا نشد یا خالی است."
             }
+            require(source.length() <= MAX_BACKUP_BYTES) {
+                "حجم پایگاه داده از حد مجاز نسخه پشتیبان بیشتر است."
+            }
             context.contentResolver.openOutputStream(destination, "w").use { raw ->
                 requireNotNull(raw) { "امکان نوشتن فایل پشتیبان وجود ندارد." }
                 ZipOutputStream(raw).use { zip ->
