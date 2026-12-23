@@ -3587,8 +3587,13 @@ private fun RepairScreen(
         val repairFrom = JalaliDate.normalize(repairReportFrom).orEmpty()
         val repairTo = JalaliDate.normalize(repairReportTo).orEmpty()
         val repairReportValid = repairFrom.isNotBlank() && repairTo.isNotBlank() && repairFrom <= repairTo
+        val periodRepairs = repairs.filter { repair ->
+            val createdDate = JalaliDate.dateOf(repair.createdAt)
+            repairReportValid && createdDate >= repairFrom && createdDate <= repairTo
+        }
         val periodRepairPayments = repairPayments.filter { val d = JalaliDate.normalize(it.paymentDateJalali).orEmpty(); repairReportValid && d >= repairFrom && d <= repairTo }
         val periodRepairExpenses = repairExpenses.filter { val d = JalaliDate.normalize(it.expenseDateJalali).orEmpty(); repairReportValid && d >= repairFrom && d <= repairTo }
+        val repairWagesInPeriod = periodRepairs.sumOf { it.priceToman }
         val repairReceivedInPeriod = periodRepairPayments.sumOf { it.amountToman }
         val repairCostsInPeriod = periodRepairExpenses.sumOf { it.amountToman }
         val repairOutstanding = repairs.sumOf { repair ->
@@ -3605,10 +3610,10 @@ private fun RepairScreen(
                 }
                 if (!repairReportValid) Text("بازه تاریخ معتبر نیست؛ تاریخ‌ها را به قالب سال/ماه/روز وارد کن.", color = MaterialTheme.colorScheme.error)
                 else {
-                    ReportLine("تعداد کل تعمیرات", repairs.size.toLong())
+                    ReportLine("تعداد تعمیرات ثبت‌شده در بازه", periodRepairs.size.toLong())
                     ReportLine("تعمیرات تکمیل‌شده", repairs.count { it.status == "تکمیل‌شده" }.toLong())
                     ReportLine("تعمیرات در انتظار", repairs.count { it.status != "تکمیل‌شده" }.toLong())
-                    ReportLine("مجموع اجرت تعمیرات ثبت‌شده", repairs.sumOf { it.priceToman })
+                    ReportLine("مجموع اجرت تعمیرات ثبت‌شده در بازه", repairWagesInPeriod)
                     ReportLine("دریافتی در بازه", repairReceivedInPeriod, emphasize = true)
                     ReportLine("هزینه تعمیرات در بازه", repairCostsInPeriod)
                     ReportLine("خالص دریافتی پس از هزینه در بازه", repairReceivedInPeriod - repairCostsInPeriod, emphasize = true)
