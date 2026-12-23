@@ -74,6 +74,9 @@ private fun safeTomanSubtract(left: Long, right: Long): Long = when {
     else -> left - right
 }
 
+private fun safeTomanMagnitude(value: Long): Long =
+    if (value == Long.MIN_VALUE) Long.MAX_VALUE else kotlin.math.abs(value)
+
 private fun createRateCategoryImage(context: Context, category: String, lines: List<String>, validity: String): Uri {
     val body = buildString {
         append("مزون مصطفوی\n")
@@ -3665,7 +3668,7 @@ private fun RepairScreen(
         val repairCostsInPeriod = safeTomanTotal(periodRepairExpenses.map { it.amountToman })
         val repairOutstanding = safeTomanTotal(repairs.map { repair ->
             val received = safeTomanTotal(repairPayments.filter { it.repairOrderId == repair.id }.map { it.amountToman })
-            (repair.priceToman - received).coerceAtLeast(0L)
+            safeTomanSubtract(repair.priceToman, received).coerceAtLeast(0L)
         })
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3683,7 +3686,7 @@ private fun RepairScreen(
                     ReportLine("مجموع اجرت تعمیرات ثبت‌شده در بازه", repairWagesInPeriod)
                     ReportLine("دریافتی در بازه", repairReceivedInPeriod, emphasize = true)
                     ReportLine("هزینه تعمیرات در بازه", repairCostsInPeriod)
-                    ReportLine("خالص دریافتی پس از هزینه در بازه", repairReceivedInPeriod - repairCostsInPeriod, emphasize = true)
+                    ReportLine("خالص دریافتی پس از هزینه در بازه", safeTomanSubtract(repairReceivedInPeriod, repairCostsInPeriod), emphasize = true)
                     ReportLine("مانده کل حساب تعمیرات", repairOutstanding)
                     Button(onClick = {
                         val reportText = buildString {
@@ -3695,7 +3698,7 @@ private fun RepairScreen(
        append("مجموع اجرت تعمیرات ثبت‌شده در بازه: ${"%,d".format(safeTomanTotal(periodRepairs.map { it.priceToman }))} تومان\n")
                             append("دریافتی بازه: ${"%,d".format(repairReceivedInPeriod)} تومان\n")
                             append("هزینه بازه: ${"%,d".format(repairCostsInPeriod)} تومان\n")
-                            append("خالص بازه: ${"%,d".format(repairReceivedInPeriod - repairCostsInPeriod)} تومان\n")
+                            append("خالص بازه: ${"%,d".format(safeTomanSubtract(repairReceivedInPeriod, repairCostsInPeriod))} تومان\n")
                             append("مانده کل حساب تعمیرات: ${"%,d".format(repairOutstanding)} تومان\n\n")
                             append("جزئیات دریافت‌ها:\n")
                             periodRepairPayments.forEach { p ->
@@ -5003,7 +5006,7 @@ private fun StaffScreen(
         }
         val reportEarned = safeTomanTotal(reportCommissions.map { it.amountToman })
         val reportPaid = safeTomanTotal(reportPayments.map { it.amountToman })
-        val reportBalance = reportEarned - reportPaid
+        val reportBalance = safeTomanSubtract(reportEarned, reportPaid)
         Text("گزارش حقوق و دستمزد", style = MaterialTheme.typography.titleMedium)
         Text("بازه گزارش را به تاریخ شمسی مشخص کن؛ می‌توانی گزارش یک کارمند یا همه کارکنان را تهیه کنی.", style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -5021,7 +5024,7 @@ private fun StaffScreen(
         else {
             ReportLine("مجموع دستمزد محاسبه‌شده در بازه", reportEarned)
             ReportLine("مجموع حقوق پرداخت‌شده در بازه", reportPaid)
-            ReportLine(if (reportBalance >= 0L) "مانده دستمزد همین بازه" else "اضافه‌پرداخت در همین بازه", kotlin.math.abs(reportBalance))
+            ReportLine(if (reportBalance >= 0L) "مانده دستمزد همین بازه" else "اضافه‌پرداخت در همین بازه", safeTomanMagnitude(reportBalance))
             Button(onClick = {
                 val rows = staffMembers.filter { reportStaffId == null || it.id == reportStaffId }
                 val reportText = buildString {
@@ -5031,7 +5034,7 @@ private fun StaffScreen(
                         val periodEarned = safeTomanTotal(reportCommissions.filter { it.staffId == member.id }.map { it.amountToman })
                         val periodRows = reportPayments.filter { it.staffId == member.id }
                         val periodPaid = safeTomanTotal(periodRows.map { it.amountToman })
-                        val periodBalance = periodEarned - periodPaid
+                        val periodBalance = safeTomanSubtract(periodEarned, periodPaid)
                         val allEarned = safeTomanTotal(staffCommissions.filter { it.staffId == member.id }.map { it.amountToman })
                         val allPaid = safeTomanTotal(staffPayments.filter { it.staffId == member.id }.map { it.amountToman })
                         append("کارمند: ${member.fullName}\\n")
@@ -5039,9 +5042,9 @@ private fun StaffScreen(
                         append("دستمزد محاسبه‌شده در بازه: ${"%,d".format(periodEarned)} تومان\\n")
                         append("دستمزد کل سوابق: ${"%,d".format(allEarned)} تومان\\n")
                         append("پرداخت کل ثبت‌شده: ${"%,d".format(allPaid)} تومان\\n")
-                        append((if (periodBalance >= 0L) "مانده همین بازه: " else "اضافه‌پرداخت همین بازه: ") + "${"%,d".format(kotlin.math.abs(periodBalance))} تومان\\n")
-                        val lifetimeBalance = allEarned - allPaid
-                        append((if (lifetimeBalance >= 0L) "مانده کل سوابق: " else "اضافه‌پرداخت کل سوابق: ") + "${"%,d".format(kotlin.math.abs(lifetimeBalance))} تومان\\n")
+                        append((if (periodBalance >= 0L) "مانده همین بازه: " else "اضافه‌پرداخت همین بازه: ") + "${"%,d".format(safeTomanMagnitude(periodBalance))} تومان\\n")
+                        val lifetimeBalance = safeTomanSubtract(allEarned, allPaid)
+                        append((if (lifetimeBalance >= 0L) "مانده کل سوابق: " else "اضافه‌پرداخت کل سوابق: ") + "${"%,d".format(safeTomanMagnitude(lifetimeBalance))} تومان\\n")
                         append("پرداخت‌های این بازه: ${"%,d".format(periodRows.sumOf { it.amountToman })} تومان\\n")
                         periodRows.forEach { append("  ${it.paymentDateJalali} | ${it.periodMonth} | ${"%,d".format(it.amountToman)} تومان | ${it.note}\\n") }
                         append("--------------------\\n")
@@ -5066,7 +5069,7 @@ private fun StaffScreen(
                     Text(member.fullName, fontWeight = FontWeight.SemiBold)
                     ReportLine("دستمزد محاسبه‌شده", earned)
                     ReportLine("پرداخت‌شده", paid)
-                    ReportLine(if (earned >= paid) "مانده قابل پرداخت" else "اضافه‌پرداخت به کارمند", kotlin.math.abs(earned - paid))
+                    ReportLine(if (earned >= paid) "مانده قابل پرداخت" else "اضافه‌پرداخت به کارمند", safeTomanMagnitude(safeTomanSubtract(earned, paid)))
                     staffCommissions.filter { it.staffId == member.id }.forEach { entry ->
                         Text("${entry.description} • ${entry.percent}%")
                         Text("%,d تومان".format(entry.amountToman), style = MaterialTheme.typography.bodySmall)
@@ -5148,10 +5151,10 @@ private fun FinancialPeriodReport(
     val normalExpenses = safeTomanTotal(periodExpenses.map { it.amountToman })
     val periodRepairExpenses = repairExpenses.filter { inRange(it.expenseDateJalali) }
     val repairExpenseTotal = safeTomanTotal(periodRepairExpenses.map { it.amountToman })
-    val allOperatingExpenses = normalExpenses + repairExpenseTotal
+    val allOperatingExpenses = safeTomanTotal(listOf(normalExpenses, repairExpenseTotal))
     val payroll = staffPayments.filter { inRange(it.paymentDateJalali) }
     val payrollTotal = safeTomanTotal(payroll.map { it.amountToman })
-    val totalIncome = sewingIncome + repairIncome
+    val totalIncome = safeTomanTotal(listOf(sewingIncome, repairIncome))
     val categoryTotals = (periodExpenses.groupBy { it.category.ifBlank { "سایر" } }.mapValues { (_, rows) -> safeTomanTotal(rows.map { it.amountToman }) } + mapOf("هزینه تعمیرات" to repairExpenseTotal)).toList().sortedByDescending { it.second }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
