@@ -2716,8 +2716,6 @@ private fun OrderScreen(
             confirmButton = { TextButton(onClick = { patternPickerIndex = -1; patternPickerSearch = "" }) { Text("بستن") } }
         )
     }
-        }
-    }
     editTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { editTarget = null },
