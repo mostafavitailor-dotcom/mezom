@@ -69,7 +69,12 @@ fun SewingEstimateScreen(
         it.id != editing?.id && it.category == (rate?.category ?: editing?.category) &&
             it.model == (rate?.model ?: editing?.model) && it.approvedPriceToman != null
     }
-    val learnedDeltas = learnedExamples.map { it.approvedPriceToman!! - it.totalToman }.sorted()
+    val learnedDeltas = learnedExamples.map { example ->
+        val originalCalculated = example.basePriceToman + example.collarExtraToman + example.sleeveExtraToman +
+            example.liningExtraToman + example.pocketExtraToman + example.cuttingExtraToman +
+            example.decorationExtraToman + example.otherExtraToman
+        example.approvedPriceToman!! - originalCalculated
+    }.sorted()
     val learnedAdjustment = if (learnedDeltas.isEmpty()) 0L else learnedDeltas[learnedDeltas.size / 2]
     val learnedTotal = (total + learnedAdjustment).coerceAtLeast(0L)
 
