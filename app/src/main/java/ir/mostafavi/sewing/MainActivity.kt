@@ -5573,6 +5573,8 @@ private fun RateManagementScreen(
     var cuttingExtra by remember(editing?.id) { mutableStateOf(editing?.cuttingExtraToman?.toString() ?: "0") }
     var decorationExtra by remember(editing?.id) { mutableStateOf(editing?.decorationExtraToman?.toString() ?: "0") }
     var otherExtra by remember(editing?.id) { mutableStateOf(editing?.otherExtraToman?.toString() ?: "0") }
+    var moderateDifficultyExtra by remember(editing?.id) { mutableStateOf(editing?.moderateDifficultyExtraToman?.toString() ?: "0") }
+    var hardDifficultyExtra by remember(editing?.id) { mutableStateOf(editing?.hardDifficultyExtraToman?.toString() ?: "0") }
     fun parseRateAmount(value: String): Long = value.map { c -> when (c) { in '۰'..'۹' -> c - '۰'; in '٠'..'٩' -> c - '٠'; else -> c } }.filter { it.isDigit() }.joinToString("").toLongOrNull() ?: 0L
     var newVersion by remember { mutableStateOf(false) }
     var effectiveDate by remember { mutableStateOf("1405/09/01") }
@@ -5665,6 +5667,9 @@ private fun RateManagementScreen(
                 OutlinedTextField(value = cuttingExtra, onValueChange = { cuttingExtra = it }, label = { Text("برش و پیلی (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = decorationExtra, onValueChange = { decorationExtra = it }, label = { Text("تزئینات (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = otherExtra, onValueChange = { otherExtra = it }, label = { Text("سایر موارد (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                Text("اضافه اجرت سختی دوخت", fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(value = moderateDifficultyExtra, onValueChange = { moderateDifficultyExtra = it }, label = { Text("سختی متوسط (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = hardDifficultyExtra, onValueChange = { hardDifficultyExtra = it }, label = { Text("سختی دشوار (تومان)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             } },
             confirmButton = { TextButton(onClick = {
                 val amount = parseRateAmount(amountText)
@@ -5677,7 +5682,9 @@ private fun RateManagementScreen(
                         pocketExtraToman = parseRateAmount(pocketExtra),
                         cuttingExtraToman = parseRateAmount(cuttingExtra),
                         decorationExtraToman = parseRateAmount(decorationExtra),
-                        otherExtraToman = parseRateAmount(otherExtra)
+                        otherExtraToman = parseRateAmount(otherExtra),
+                        moderateDifficultyExtraToman = parseRateAmount(moderateDifficultyExtra),
+                        hardDifficultyExtraToman = parseRateAmount(hardDifficultyExtra)
                     )) }
                     editing = null
                 }
