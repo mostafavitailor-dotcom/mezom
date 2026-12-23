@@ -126,10 +126,14 @@ fun SewingEstimateScreen(
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             photoUri = uri.toString()
+            questionStep = 0
         }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
-        if (saved) photoUri = pendingCamera?.toString()
+        if (saved) {
+            photoUri = pendingCamera?.toString()
+            questionStep = 0
+        }
     }
     LaunchedEffect(editing?.id) {
         val item = editing
