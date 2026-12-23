@@ -707,14 +707,24 @@ class MainActivity : ComponentActivity() {
                             repairPaymentHistory = repairPaymentHistory,
                             repairExpenses = repairExpenses,
                             modifier = Modifier.padding(padding),
-                            onAdd = { customerId, garmentName, description, due, price, staffId -> lifecycleScope.launch {
-                                db.repairOrderDao().insert(RepairOrder(customerId = customerId, garmentName = garmentName,
-                                    repairDescription = description, dueDateJalali = due, priceToman = price, sewingStaffId = staffId))
+                            onAdd = { customerId, garmentName, description, due, price, staffId, percent -> lifecycleScope.launch {
+                                db.withTransaction {
+                                    val repairId = db.repairOrderDao().insert(RepairOrder(customerId = customerId, garmentName = garmentName,
+                                        repairDescription = description, dueDateJalali = due, priceToman = price, sewingStaffId = staffId, repairWorkerPercent = percent))
+                                    if (staffId != null && percent != null) {
+                                        db.staffCommissionDao().insertIfAbsent(StaffCommission(
+                                            staffId = staffId, repairOrderId = repairId, eventKey = "repair:$repairId:assigned",
+                                            description = "سهم تعمیر $garmentName",
+                                            baseAmountToman = price, percent = percent,
+                                            amountToman = kotlin.math.round(price * percent / 100.0).toLong()
+                                        ))
+                                    }
+                                }
                             } },
                             onStatus = { repair, status -> lifecycleScope.launch {
                                 db.withTransaction {
                                     val eventKey = "repair:${repair.id}:completed"
-                                    if (status == "تکمیل‌شده" && repair.sewingStaffId != null) {
+                                    if (status == "تکمیل‌شده" && repair.sewingStaffId != null && repair.repairWorkerPercent == null) {
                                         val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
                                         val percent = policy.repairPercent.coerceIn(0.0, 100.0)
                                         db.staffCommissionDao().insertIfAbsent(StaffCommission(
@@ -731,8 +741,16 @@ class MainActivity : ComponentActivity() {
                             } },
                             onUpdate = { repair -> lifecycleScope.launch {
                                 db.withTransaction {
-                                    // Keep the commission snapshot created when the repair was first marked complete.
-                                    // Editing the repair later must not silently rewrite historical worker earnings.
+                                    db.staffCommissionDao().deleteByEventKey("repair:${repair.id}:assigned")
+                                    if (repair.sewingStaffId != null && repair.repairWorkerPercent != null) {
+                                        db.staffCommissionDao().insertIfAbsent(StaffCommission(
+                                            staffId = repair.sewingStaffId, repairOrderId = repair.id,
+                                            eventKey = "repair:${repair.id}:assigned",
+                                            description = "سهم تعمیر ${repair.garmentName}",
+                                            baseAmountToman = repair.priceToman, percent = repair.repairWorkerPercent,
+                                            amountToman = kotlin.math.round(repair.priceToman * repair.repairWorkerPercent / 100.0).toLong()
+                                        ))
+                                    }
                                     db.repairOrderDao().update(repair)
                                 }
                             } },
@@ -742,6 +760,7 @@ class MainActivity : ComponentActivity() {
                                     db.repairPaymentDao().deleteForRepair(repair.id)
                                     db.repairExpenseDao().deleteForRepair(repair.id)
                                     db.staffCommissionDao().deleteByEventKey("repair:${repair.id}:completed")
+                                    db.staffCommissionDao().deleteByEventKey("repair:${repair.id}:assigned")
                                     db.repairOrderDao().deleteById(repair.id)
                                 }
                             } },
@@ -3233,7 +3252,7 @@ private fun RepairScreen(
     repairPaymentHistory: List<RepairPaymentHistory>,
     repairExpenses: List<RepairExpense>,
     modifier: Modifier = Modifier,
-    onAdd: (Long, String, String, String, Long, Long?) -> Unit,
+    onAdd: (Long, String, String, String, Long, Long?, Double?) -> Unit,
     onStatus: (RepairOrder, String) -> Unit,
     onUpdate: (RepairOrder) -> Unit,
     onDelete: (RepairOrder) -> Unit,
@@ -3250,6 +3269,7 @@ private fun RepairScreen(
     var due by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var repairStaffId by remember { mutableStateOf<Long?>(null) }
+    var repairPercentText by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<RepairOrder?>(null) }
     var deleteTarget by remember { mutableStateOf<RepairOrder?>(null) }
     var showCompleted by remember { mutableStateOf(true) }
@@ -3274,6 +3294,7 @@ private fun RepairScreen(
         due = ""
         price = ""
         repairStaffId = null
+        repairPercentText = ""
         editing = null
     }
 
@@ -3306,20 +3327,37 @@ private fun RepairScreen(
         OutlinedTextField(price, { price = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text("اجرت تعمیر به تومان") }, modifier = Modifier.fillMaxWidth())
         Text("مسئول انجام تعمیر", style = MaterialTheme.typography.labelLarge)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = repairStaffId == null, onClick = { repairStaffId = null }, label = { Text("خودم") })
+            FilterChip(selected = repairStaffId == null, onClick = { repairStaffId = null; repairPercentText = "" }, label = { Text("خودم") })
             staffMembers.filter { it.isActive }.forEach { member ->
                 FilterChip(selected = repairStaffId == member.id, onClick = { repairStaffId = member.id }, label = { Text(member.fullName) })
             }
         }
+        if (repairStaffId != null) {
+            OutlinedTextField(
+                value = repairPercentText,
+                onValueChange = { input -> repairPercentText = input.filter { it.isDigit() || it in "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩" }.take(3) },
+                label = { Text("درصد سهم چرخکار از اجرت تعمیر (۰ تا ۱۰۰)") },
+                supportingText = {
+                    val percent = MoneyInput.parseNonNegative(repairPercentText)?.toDouble()
+                    val amount = percent?.takeIf { it <= 100.0 }?.let { kotlin.math.round((MoneyInput.parseNonNegative(price) ?: 0L) * it / 100.0).toLong() }
+                    Text(if (amount != null) "سهم چرخکار: ${"%,d".format(amount)} تومان" else "درصدی بین ۰ تا ۱۰۰ وارد کن.")
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                enabled = customerId != null && garment.isNotBlank() && MoneyInput.parseNonNegative(price) != null,
+                enabled = customerId != null && garment.isNotBlank() && MoneyInput.parseNonNegative(price) != null &&
+                    (repairStaffId == null || (MoneyInput.parseNonNegative(repairPercentText)?.let { it <= 100L } == true)),
                 onClick = {
                     val amount = MoneyInput.parseNonNegative(price) ?: return@Button
                     val date = JalaliDate.normalize(due) ?: due.trim()
                     val current = editing
-                    if (current == null) onAdd(customerId!!, garment.trim(), description.trim(), date, amount, repairStaffId)
-                    else onUpdate(current.copy(customerId = customerId!!, garmentName = garment.trim(), repairDescription = description.trim(), dueDateJalali = date, priceToman = amount, sewingStaffId = repairStaffId))
+                    val percent = if (repairStaffId != null) MoneyInput.parseNonNegative(repairPercentText)?.toDouble() else null
+                    if (current == null) onAdd(customerId!!, garment.trim(), description.trim(), date, amount, repairStaffId, percent)
+                    else onUpdate(current.copy(customerId = customerId!!, garmentName = garment.trim(), repairDescription = description.trim(), dueDateJalali = date, priceToman = amount, sewingStaffId = repairStaffId, repairWorkerPercent = percent))
                     clearForm()
                 }, modifier = Modifier.weight(1f)
             ) { Text(if (editing == null) "ثبت تعمیر" else "ذخیره ویرایش") }
@@ -3365,6 +3403,7 @@ private fun RepairScreen(
                                 due = repair.dueDateJalali
                                 price = repair.priceToman.toString()
                                 repairStaffId = repair.sewingStaffId
+                                repairPercentText = repair.repairWorkerPercent?.toInt()?.toString() ?: ""
                             }) { Text("ویرایش") }
                             TextButton(onClick = { onStatus(repair, if (repair.status == "تکمیل‌شده") "ثبت‌شده" else "تکمیل‌شده") }) { Text(if (repair.status == "تکمیل‌شده") "بازگشایی" else "تکمیل شد") }
                             TextButton(onClick = { paymentTarget = repair }) { Text("پرداخت‌ها") }
