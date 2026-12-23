@@ -2346,11 +2346,11 @@ private fun OrderScreen(
             if (id != null && garmentDrafts.any { it.name.isNotBlank() }) {
                 val normalizedDue = if (due.isBlank()) "" else JalaliDate.normalize(due) ?: return@Button
                 val validWages = garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null }
-            val validWorkerPayments = garmentDrafts.filter { it.name.isNotBlank() }.all {
-                (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) &&
-                    ((MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) ?: 0L) == 0L || it.sewingAssignedStaffId != null)
-            }
-            if (!validWages || !validWorkerPayments) return@Button
+                val validWorkerPayments = garmentDrafts.filter { it.name.isNotBlank() }.all {
+                    (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) &&
+                        ((MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) ?: 0L) == 0L || it.sewingAssignedStaffId != null)
+                }
+                if (!validWages || !validWorkerPayments) return@Button
                 val advance = MoneyInput.parseNonNegative(advanceAmount) ?: 0L
                 val normalizedOrderDate = JalaliDate.normalize(orderDate) ?: return@Button
                 val normalizedAdvanceDate = JalaliDate.normalize(advanceDate) ?: return@Button
