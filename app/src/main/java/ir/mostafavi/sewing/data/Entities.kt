@@ -180,6 +180,7 @@ data class GarmentDraft(
     val name: String = "",
     val fabric: String = "",
     val details: String = "",
+    val stage: String = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC,
     val wageToman: String = "",
     val rateBaseWageToman: String = "",
     val extraWageToman: String = "",
