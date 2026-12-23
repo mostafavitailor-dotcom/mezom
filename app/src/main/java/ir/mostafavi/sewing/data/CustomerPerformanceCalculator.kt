@@ -12,10 +12,24 @@ data class CustomerPerformanceSummary(
     val totalWageToman: Long,
     val totalPaidToman: Long
 ) {
-    val balanceToman: Long get() = totalWageToman - totalPaidToman
+    val balanceToman: Long get() = CustomerPerformanceCalculator.safeSubtract(totalWageToman, totalPaidToman)
 }
 
 object CustomerPerformanceCalculator {
+    private fun safeAdd(left: Long, right: Long): Long = when {
+        right > 0L && left > Long.MAX_VALUE - right -> Long.MAX_VALUE
+        right < 0L && left < Long.MIN_VALUE - right -> Long.MIN_VALUE
+        else -> left + right
+    }
+
+    private fun safeSubtract(left: Long, right: Long): Long = when {
+        right < 0L && left > Long.MAX_VALUE + right -> Long.MAX_VALUE
+        right > 0L && left < Long.MIN_VALUE + right -> Long.MIN_VALUE
+        else -> left - right
+    }
+
+    private fun safeSum(values: Iterable<Long>): Long = values.fold(0L, ::safeAdd)
+
     fun build(
         customers: List<Customer>,
         orders: List<SewingOrder>,
@@ -35,8 +49,8 @@ object CustomerPerformanceCalculator {
                 garmentCount = customerGarments.size,
                 deliveredGarmentCount = customerGarments.count { GarmentWorkflowStages.isDelivered(it.stage) },
                 readyGarmentCount = customerGarments.count { it.stage == GarmentWorkflowStages.READY_FOR_DELIVERY },
-                totalWageToman = customerOrders.sumOf { it.wageToman },
-                totalPaidToman = customerPayments.sumOf { it.amountToman }
+                totalWageToman = safeSum(customerOrders.map { it.wageToman }),
+                totalPaidToman = safeSum(customerPayments.map { it.amountToman })
             )
         }
     }
