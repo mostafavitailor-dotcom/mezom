@@ -315,13 +315,13 @@ class MainActivity : ComponentActivity() {
                                                 wageToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
                                                 sewingAssignedStaffId = draft.sewingAssignedStaffId,
                                                 sewingAssignedToSelf = draft.sewingAssignedToSelf,
-                                                sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) (draft.sewingWorkerPercent.replace("٪", "").replace("٫", ".").toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0) else null,
+                                                sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) ((MoneyInput.parseNonNegative(draft.sewingWorkerPercent) ?: 0L).toDouble().coerceIn(0.0, 100.0)) else null,
                                                 suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L,
                                                 laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L,
                                                 otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L,
                                                 photoUri = draft.photoUri, patternId = draft.patternId
                                             ))
-                                            val workerPercent = if (draft.sewingAssignedStaffId != null) (draft.sewingWorkerPercent.replace("٪", "").replace("٫", ".").toDoubleOrNull()?.coerceIn(0.0, 100.0) ?: 0.0) else null
+                                            val workerPercent = if (draft.sewingAssignedStaffId != null) (MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0, 100.0) ?: 0.0) else null
                                             if (draft.sewingAssignedStaffId != null && workerPercent != null) {
                                                 val base = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
                                                 db.staffCommissionDao().insertIfAbsent(StaffCommission(
@@ -2057,7 +2057,7 @@ private fun OrderScreen(
                     if (draft.sewingAssignedStaffId != null) {
                         OutlinedTextField(
                             value = draft.sewingWorkerPercent,
-                            onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPercent = value.filter { ch -> ch.isDigit() || ch == '.' || ch == '٫' || ch == '٪' }) } },
+                            onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPercent = value.filter { ch -> ch.isDigit() || ch == ',' || ch == '/' || ch == '٬' }) } },
                             label = { Text("درصد سهم خیاط (۰ تا ۱۰۰)") },
                             modifier = Modifier.fillMaxWidth(), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
