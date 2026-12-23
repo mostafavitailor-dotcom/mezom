@@ -10,6 +10,9 @@ class AutoBackupWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
+        if (BackupManager.getAutoBackupFolder(applicationContext) == null) {
+            return Result.success()
+        }
         return try {
             BackupManager.exportAutomatic(applicationContext, AppDatabase.get(applicationContext))
             Result.success()
