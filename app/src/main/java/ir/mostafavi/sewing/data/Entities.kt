@@ -367,3 +367,37 @@ data class RateSheet(@PrimaryKey(autoGenerate = true) val id: Long = 0, val titl
 
 @Entity(tableName = "sewing_rates", indices = [Index(value = ["rateSheetId"])])
 data class SewingRate(@PrimaryKey(autoGenerate = true) val id: Long = 0, val rateSheetId: Long, val category: String, val model: String, val basePriceToman: Long, val note: String = "")
+
+
+/** Saved, customer-linked sewing wage estimate. Amounts are snapshots of the rate sheet used. */
+@Entity(tableName = "sewing_estimates", indices = [Index(value = ["customerId"])])
+data class SewingEstimate(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val customerId: Long? = null,
+    val photoUri: String? = null,
+    val category: String,
+    val model: String,
+    val fabric: String = "",
+    val collarDetail: String = "",
+    val sleeveDetail: String = "",
+    val liningDetail: String = "",
+    val pocketDetail: String = "",
+    val cuttingDetail: String = "",
+    val decorationDetail: String = "",
+    val otherDetails: String = "",
+    val basePriceToman: Long,
+    val collarExtraToman: Long = 0,
+    val sleeveExtraToman: Long = 0,
+    val liningExtraToman: Long = 0,
+    val pocketExtraToman: Long = 0,
+    val cuttingExtraToman: Long = 0,
+    val decorationExtraToman: Long = 0,
+    val otherExtraToman: Long = 0,
+    val totalToman: Long,
+    val approvedPriceToman: Long? = null,
+    val rateSheetId: Long? = null,
+    val rateSheetTitle: String = "",
+    val rateEffectiveFromJalali: String = "",
+    val estimateDateJalali: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
