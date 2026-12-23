@@ -40,6 +40,7 @@ data class Garment(
     val deliveredAtMillis: Long? = null,
     /** Individual sewing wage for this garment; order wage is the sum of its garments. */
     @ColumnInfo(defaultValue = "0") val wageToman: Long = 0,
+    @ColumnInfo(defaultValue = "''") val extraWageDescription: String = "",
     @ColumnInfo(defaultValue = "''") val firstFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val secondFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val thirdFittingDateJalali: String = "",
@@ -190,6 +191,7 @@ data class GarmentDraft(
     val wageToman: String = "",
     val rateBaseWageToman: String = "",
     val extraWageToman: String = "",
+    val extraWageDescription: String = "",
     val suppliesCostToman: String = "",
     val suppliesCostDescription: String = "",
     val laborCostToman: String = "",
