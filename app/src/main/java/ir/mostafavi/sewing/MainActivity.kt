@@ -2659,6 +2659,8 @@ private fun OrderScreen(
                         val orderItems = matchingOrderGarments.filter { it.first.id == order.id }.map { it.second }
                         val allOrderGarments = garments.filter { it.orderId == order.id }
                         val orderWages = safeTomanTotal(allOrderGarments.map { it.wageToman })
+                        val orderSupplies = safeTomanTotal(allOrderGarments.map { it.suppliesCostToman })
+                        val customerChargeTotal = safeTomanTotal(listOf(orderWages, orderSupplies))
                         val orderDirectCosts = safeTomanTotal(allOrderGarments.map { garment -> safeTomanTotal(listOf(garment.suppliesCostToman, garment.laborCostToman, garment.otherCostToman)) })
                         val orderCommissions = safeTomanTotal(staffCommissions.filter { commission -> commission.garmentId != null && allOrderGarments.any { it.id == commission.garmentId } }.map { it.amountToman })
                         val orderProfit = orderWages - orderDirectCosts - orderCommissions
@@ -2720,7 +2722,7 @@ private fun OrderScreen(
                             }) { Text("چاپ رسید") }
                             TextButton(onClick = {
                                 val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-                                val balance = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
+                                val balance = safeTomanSubtract(customerChargeTotal, paid).coerceAtLeast(0L)
                                 val receiptText = buildString {
                                     appendLine("رسید سفارش — مزون مصطفوی")
                                     appendLine("شماره سفارش: ${order.id}")
@@ -2730,7 +2732,9 @@ private fun OrderScreen(
                                     appendLine("موعد تحویل: ${order.dueDateJalali.ifBlank { "تعیین نشده" }}")
                                     appendLine("شرح لباس‌ها:")
                                     orderItems.forEach { item -> appendLine("• ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان") }
-                                    appendLine("جمع اجرت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("جمع اجرت دوخت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("خرج‌کار و لوازم قابل دریافت از مشتری: ${"%,d".format(orderSupplies)} تومان")
+                                    appendLine("جمع کل قابل دریافت از مشتری: ${"%,d".format(customerChargeTotal)} تومان")
                                     appendLine("پرداخت‌شده: ${"%,d".format(paid)} تومان")
                                     appendLine("مانده: ${"%,d".format(balance)} تومان")
                                     appendLine("پارچه توسط مشتری تهیه می‌شود.")
@@ -2740,7 +2744,7 @@ private fun OrderScreen(
                             }) { Text("ارسال رسید") }
                             TextButton(onClick = {
                                 val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-                                val balance = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
+                                val balance = safeTomanSubtract(customerChargeTotal, paid).coerceAtLeast(0L)
                                 val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
                                 val smsBody = buildString {
                                     appendLine("رسید سفارش — مزون مصطفوی")
@@ -2757,17 +2761,17 @@ private fun OrderScreen(
                             }) { Text("پیامک رسید") }
                             TextButton(onClick = {
                                 val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-                                val balance = (order.wageToman - paid).coerceAtLeast(0)
+                                val balance = safeTomanSubtract(customerChargeTotal, paid).coerceAtLeast(0L)
                                 val invoiceHtml = buildString {
-                                    append("<h1>فاکتور اجرت دوخت</h1><h2>مزون مصطفوی</h2>")
+                                    append("<h1>فاکتور خدمات و خرج‌کار</h1><h2>مزون مصطفوی</h2>")
                                     append("<p><b>شماره فاکتور:</b> ${order.id}</p>")
                                     append("<p><b>تاریخ:</b> ${htmlEscape(JalaliDate.today())}</p>")
                                     append("<p><b>مشتری:</b> ${htmlEscape(customer)}</p>")
                                     append("<h3>شرح خدمات</h3><table><tr><th>ردیف</th><th>شرح لباس</th><th>اجرت (تومان)</th></tr>")
                                     orderItems.forEachIndexed { index, item -> append("<tr><td>${index + 1}</td><td>${htmlEscape(item.garmentName)}</td><td>${item.wageToman}</td></tr>") }
-                                    append("</table><h3>خلاصه مالی</h3><p>جمع اجرت: ${order.wageToman} تومان</p>")
+                                    append("</table><h3>خلاصه مالی</h3><p>جمع اجرت دوخت: ${order.wageToman} تومان</p><p>خرج‌کار و لوازم قابل دریافت از مشتری: ${orderSupplies} تومان</p><h2>جمع کل قابل دریافت از مشتری: ${customerChargeTotal} تومان</h2>")
                                     append("<p>مبلغ پرداخت‌شده: $paid تومان</p><h2>مانده قابل پرداخت: $balance تومان</h2>")
-                                    append("<p>این فاکتور بابت خدمات و اجرت دوخت است؛ پارچه توسط مشتری تهیه شده است.</p><p>با سپاس — مزون مصطفوی</p>")
+                                    append("<p>این فاکتور شامل اجرت دوخت و خرج‌کار/لوازم مصرفی قابل دریافت از مشتری است؛ پارچه توسط مشتری تهیه شده است.</p><p>با سپاس — مزون مصطفوی</p>")
                                 }
                                 val web = WebView(context)
                                 web.settings.defaultTextEncodingName = "UTF-8"
@@ -2781,9 +2785,9 @@ private fun OrderScreen(
                             }) { Text("صدور فاکتور") }
                             TextButton(onClick = {
                                 val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-                                val balance = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
+                                val balance = safeTomanSubtract(customerChargeTotal, paid).coerceAtLeast(0L)
                                 val invoiceText = buildString {
-                                    appendLine("فاکتور اجرت دوخت — مزون مصطفوی")
+                                    appendLine("فاکتور خدمات و خرج‌کار — مزون مصطفوی")
                                     appendLine("شماره فاکتور: ${order.id}")
                                     appendLine("تاریخ: ${JalaliDate.today()}")
                                     appendLine("مشتری: $customer")
@@ -2791,7 +2795,9 @@ private fun OrderScreen(
                                     orderItems.forEachIndexed { index, item ->
                                         appendLine("${index + 1}. ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان")
                                     }
-                                    appendLine("جمع اجرت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("جمع اجرت دوخت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("خرج‌کار و لوازم قابل دریافت از مشتری: ${"%,d".format(orderSupplies)} تومان")
+                                    appendLine("جمع کل قابل دریافت از مشتری: ${"%,d".format(customerChargeTotal)} تومان")
                                     appendLine("مبلغ پرداخت‌شده: ${"%,d".format(paid)} تومان")
                                     appendLine("مانده قابل پرداخت: ${"%,d".format(balance)} تومان")
                                     appendLine("این فاکتور بابت خدمات و اجرت دوخت است؛ پارچه توسط مشتری تهیه شده است.")
@@ -2802,9 +2808,9 @@ private fun OrderScreen(
                             TextButton(onClick = {
                                 val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
                                 val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-                                val balance = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
+                                val balance = safeTomanSubtract(customerChargeTotal, paid).coerceAtLeast(0L)
                                 val invoiceSmsText = buildString {
-                                    appendLine("فاکتور اجرت دوخت — مزون مصطفوی")
+                                    appendLine("فاکتور خدمات و خرج‌کار — مزون مصطفوی")
                                     appendLine("شماره فاکتور: ${order.id}")
                                     appendLine("تاریخ: ${JalaliDate.today()}")
                                     appendLine("مشتری: $customer")
@@ -2812,7 +2818,9 @@ private fun OrderScreen(
                                     orderItems.forEachIndexed { index, item ->
                                         appendLine("${index + 1}. ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان")
                                     }
-                                    appendLine("جمع اجرت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("جمع اجرت دوخت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("خرج‌کار و لوازم قابل دریافت از مشتری: ${"%,d".format(orderSupplies)} تومان")
+                                    appendLine("جمع کل قابل دریافت از مشتری: ${"%,d".format(customerChargeTotal)} تومان")
                                     appendLine("مبلغ پرداخت‌شده: ${"%,d".format(paid)} تومان")
                                     appendLine("مانده قابل پرداخت: ${"%,d".format(balance)} تومان")
                                     appendLine("این فاکتور بابت خدمات و اجرت دوخت است؛ پارچه توسط مشتری تهیه شده است.")
@@ -5779,7 +5787,11 @@ private fun CustomerAccountSection(
     var searchText by remember { mutableStateOf("") }
     var accountFilter by remember { mutableStateOf("همه") }
     val accountRows = customers.map { customer ->
-        customer to AccountCalculator.forCustomer(customer, orders, payments)
+        val base = AccountCalculator.forCustomer(customer, orders, payments)
+        val customerGarments = garments.filter { garment -> orders.any { it.id == garment.orderId && it.customerId == customer.id } }
+        val supplies = safeTomanTotal(customerGarments.map { it.suppliesCostToman })
+        val totalCharge = safeTomanTotal(listOf(base.wageToman, supplies))
+        customer to base.copy(wageToman = totalCharge, balanceToman = safeTomanSubtract(totalCharge, base.paidToman))
     }
     val receivables = accountRows.asSequence()
         .map { it.second.balanceToman }
@@ -5799,7 +5811,7 @@ private fun CustomerAccountSection(
     val creditCount = accountRows.count { it.second.balanceToman < 0L }
     Text("داشبورد مالی و صورتحساب مشتریان", style = MaterialTheme.typography.titleMedium)
     Text(
-        "مانده هر مشتری از مجموع اجرت سفارش‌های او منهای تمام پرداخت‌های ثبت‌شده محاسبه می‌شود. عدد منفی به معنی بستانکاری مشتری است.",
+        "مانده هر مشتری از مجموع اجرت دوخت و خرج‌کار قابل دریافت از مشتری، منهای تمام پرداخت‌های ثبت‌شده محاسبه می‌شود. عدد منفی به معنی بستانکاری مشتری است.",
         style = MaterialTheme.typography.bodySmall
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -5868,7 +5880,7 @@ private fun CustomerAccountSection(
                 }
                 if (expanded) {
                     HorizontalDivider()
-                    ReportLine("مجموع اجرت", wage)
+                    ReportLine("مجموع اجرت و خرج‌کار قابل دریافت", wage)
                     ReportLine("مجموع پرداخت", paid)
                     ReportLine("مانده", remaining, emphasize = true)
                     if (customerOrders.isEmpty()) {
@@ -5879,11 +5891,15 @@ private fun CustomerAccountSection(
                             val orderAccount = AccountCalculator.forOrder(order, orderPayments)
                             val orderPaid = orderAccount.paidToman
                             val orderGarments = garments.filter { it.orderId == order.id }
-                            val orderBalance = orderAccount.balanceToman
+                            val orderSupplies = safeTomanTotal(orderGarments.map { it.suppliesCostToman })
+                            val orderChargeTotal = safeTomanTotal(listOf(order.wageToman, orderSupplies))
+                            val orderBalance = safeTomanSubtract(orderChargeTotal, orderPaid)
                             HorizontalDivider()
                             Text(order.title, style = MaterialTheme.typography.titleSmall)
                             Text("موعد: ${order.dueDateJalali.ifBlank { "ثبت نشده" }}")
-                            ReportLine("اجرت سفارش", order.wageToman)
+                            ReportLine("اجرت دوخت", order.wageToman)
+                            ReportLine("خرج‌کار قابل دریافت", orderSupplies)
+                            ReportLine("جمع قابل دریافت", orderChargeTotal, emphasize = true)
                             ReportLine("پرداخت‌شده", orderPaid)
                             ReportLine("مانده سفارش", orderBalance, emphasize = true)
                             if (orderGarments.isNotEmpty()) {
