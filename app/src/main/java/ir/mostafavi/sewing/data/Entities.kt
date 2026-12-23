@@ -24,7 +24,8 @@ data class SewingOrder(
     val description: String = "",
     val dueDateJalali: String = "",
     val wageToman: Long = 0,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val measurementNotebookPhotoUri: String? = null
 )
 
 @Entity(tableName = "garments")
