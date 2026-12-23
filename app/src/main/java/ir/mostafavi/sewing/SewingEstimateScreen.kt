@@ -163,6 +163,19 @@ fun SewingEstimateScreen(
             questionStep = 0
         }
     }
+    LaunchedEffect(rateId, editing?.id) {
+        if (editing == null) {
+            rate?.let { selected ->
+                collarFee = selected.collarExtraToman.toString()
+                sleeveFee = selected.sleeveExtraToman.toString()
+                liningFee = selected.liningExtraToman.toString()
+                pocketFee = selected.pocketExtraToman.toString()
+                cuttingFee = selected.cuttingExtraToman.toString()
+                decorationFee = selected.decorationExtraToman.toString()
+                otherFee = selected.otherExtraToman.toString()
+            }
+        }
+    }
     LaunchedEffect(editing?.id) {
         val item = editing
         if (item == null) {
