@@ -4866,6 +4866,7 @@ private fun StaffScreen(
     var paymentNote by remember { mutableStateOf("") }
     var editTarget by remember { mutableStateOf<StaffMember?>(null) }
     var deleteTarget by remember { mutableStateOf<StaffMember?>(null) }
+    val context = LocalContext.current
     val selectedStaff = staffMembers.firstOrNull { it.id == selectedStaffId }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -5727,7 +5728,7 @@ private fun RateManagementScreen(
     var otherExtra by remember(editing?.id) { mutableStateOf(editing?.otherExtraToman?.toString() ?: "0") }
     var moderateDifficultyExtra by remember(editing?.id) { mutableStateOf(editing?.moderateDifficultyExtraToman?.toString() ?: "0") }
     var hardDifficultyExtra by remember(editing?.id) { mutableStateOf(editing?.hardDifficultyExtraToman?.toString() ?: "0") }
-    fun parseRateAmount(value: String): Long = value.map { c -> when (c) { in '۰'..'۹' -> c - '۰'; in '٠'..'٩' -> c - '٠'; else -> c } }.filter { it.isDigit() }.joinToString("").toLongOrNull() ?: 0L
+    fun parseRateAmount(value: String): Long = MoneyInput.parseNonNegative(value) ?: 0L
     var newVersion by remember { mutableStateOf(false) }
     var effectiveDate by remember { mutableStateOf("1405/09/01") }
     val money = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
