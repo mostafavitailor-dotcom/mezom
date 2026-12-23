@@ -57,6 +57,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
     var pendingPhoto by remember { mutableStateOf("") }
     var enlargedPhoto by remember { mutableStateOf<String?>(null) }
     var cameraCaptureUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraCaptureFile by remember { mutableStateOf<File?>(null) }
     val categories = listOf("مانتو","کت","شومیز","شلوار","پیراهن مجلسی","پالتو","پانچ و شنل","جلیقه / وست","تاپ","سایر")
 
     LaunchedEffect(db) {
@@ -107,6 +108,11 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
                     db.patternUseDao().update(use.copy(fittingPhotoUris=photos.joinToString("\n")))
                 }
             }
+            cameraCaptureFile = null
+        } else {
+            cameraCaptureFile?.delete()
+            cameraCaptureFile = null
+            cameraCaptureUri = null
         }
     }
 
@@ -199,7 +205,7 @@ fun PatternArchiveScreen(db: AppDatabase, modifier: Modifier = Modifier) {
         "cover" -> AlertDialog(onDismissRequest={dialog=""},title={Text(if(editingCoverId==0L)"ثبت کاور جدید" else "ویرایش کاور")},text={Column(verticalArrangement=Arrangement.spacedBy(7.dp)){OutlinedTextField(coverName,{coverName=it},label={Text("نام یا شماره کاور")});OutlinedTextField(coverSize,{coverSize=it},label={Text("سایز")});OutlinedTextField(coverNote,{coverNote=it},label={Text("توضیحات")})}},confirmButton={TextButton(onClick={if(coverName.isNotBlank()){scope.launch{if(editingCoverId==0L){db.patternCoverDao().insert(PatternCover(name=coverName.trim(),size=coverSize.trim(),note=coverNote.trim()))}else{covers.firstOrNull{it.id==editingCoverId}?.let{db.patternCoverDao().update(it.copy(name=coverName.trim(),size=coverSize.trim(),note=coverNote.trim()))}}};dialog="";editingCoverId=0L}}){Text("ذخیره تغییرات")}},dismissButton={TextButton(onClick={dialog="";editingCoverId=0L}){Text("انصراف")}})
         "pattern" -> AlertDialog(onDismissRequest={dialog="";editingPatternId=0L},title={Text(if(editingPatternId==0L)"ثبت الگو" else "ویرایش الگو")},text={Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)){OutlinedTextField(patternName,{patternName=it},modifier=Modifier.fillMaxWidth(),label={Text("نام الگو")},singleLine=true);OutlinedTextField(patternNote,{patternNote=it},modifier=Modifier.fillMaxWidth(),label={Text("توضیحات")},minLines=3)}},confirmButton={TextButton(onClick={if(patternName.isNotBlank()){scope.launch{if(editingPatternId==0L){db.sewingPatternDao().insert(SewingPattern(coverId=selectedCover,name=patternName.trim(),category=category,method=method,description=patternNote.trim()))}else{patterns.firstOrNull{it.id==editingPatternId}?.let{db.sewingPatternDao().update(it.copy(name=patternName.trim(),category=category,method=method.trim(),description=patternNote.trim()))}}};dialog="";editingPatternId=0L}}){Text("ذخیره")}},dismissButton={TextButton(onClick={dialog="";editingPatternId=0L}){Text("انصراف")}})
         "use" -> AlertDialog(onDismissRequest={dialog=""},title={Text("ثبت استفاده از الگو")},text={Column(Modifier.heightIn(max=350.dp).verticalScroll(rememberScrollState())){if(customers.isEmpty())Text("ابتدا مشتری را در برنامه مزون ثبت کنید.") else customers.forEach{c->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=useCustomerId==c.id,onClick={useCustomerId=c.id});Text(c.fullName)}};OutlinedTextField(useDate,{useDate=it},label={Text("تاریخ استفاده یا پرو")});OutlinedTextField(useNote,{useNote=it},label={Text("اصلاحات انجام‌شده هنگام پرو")})}},confirmButton={TextButton(onClick={if(useCustomerId!=0L){scope.launch{db.patternUseDao().insert(PatternUse(patternId=selectedPattern,customerId=useCustomerId,dateJalali=useDate.trim(),note=useNote.trim()))};dialog=""}}){Text("ثبت")}},dismissButton={TextButton(onClick={dialog=""}){Text("انصراف")}})
-        "photo" -> AlertDialog(onDismissRequest={dialog=""},title={Text("افزودن عکس")},text={Text("عکس را از گالری انتخاب کنید یا با دوربین بگیرید. عکس‌ها در پوشه داخلی برنامه ذخیره می‌شوند.")},confirmButton={Row{TextButton(onClick={gallery.launch("image/*");dialog=""}){Text("گالری")};TextButton(onClick={val dir=File(context.filesDir,"captured_images").apply{mkdirs()};val file=File.createTempFile("pattern_archive_",".jpg",dir);val uri=FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",file);cameraCaptureUri=uri;camera.launch(uri);dialog=""}){Text("دوربین")}}},dismissButton={TextButton(onClick={dialog=""}){Text("بستن")}})
+        "photo" -> AlertDialog(onDismissRequest={dialog=""},title={Text("افزودن عکس")},text={Text("عکس را از گالری انتخاب کنید یا با دوربین بگیرید. عکس‌ها در پوشه داخلی برنامه ذخیره می‌شوند.")},confirmButton={Row{TextButton(onClick={gallery.launch("image/*");dialog=""}){Text("گالری")};TextButton(onClick={val dir=File(context.filesDir,"captured_images").apply{mkdirs()};val file=File.createTempFile("pattern_archive_",".jpg",dir);val uri=FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",file);cameraCaptureFile=file;cameraCaptureUri=uri;camera.launch(uri);dialog=""}){Text("دوربین")}}},dismissButton={TextButton(onClick={dialog=""}){Text("بستن")}})
     }
     enlargedPhoto?.let { uri -> AlertDialog(onDismissRequest={enlargedPhoto=null},confirmButton={TextButton(onClick={enlargedPhoto=null}){Text("بستن")}},text={ArchivePhoto(uri){}}) }
 }
