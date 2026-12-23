@@ -329,7 +329,7 @@ class MainActivity : ComponentActivity() {
                                     db.withTransaction {
                                         val cleanDrafts = garmentDrafts.filter { it.name.isNotBlank() }
                                         val orderTitle = cleanDrafts.joinToString("، ") { it.name.trim() }
-                                        val totalWage = cleanDrafts.sumOf { MoneyInput.parseNonNegative(it.wageToman) ?: 0L }
+                                        val totalWage = safeTomanTotal(cleanDrafts.map { MoneyInput.parseNonNegative(it.wageToman) ?: 0L })
                                         val historicalOrderMillis = JalaliDate.toEpochMillis(orderDate) ?: System.currentTimeMillis()
                                         val historicalDeliveryMillis = JalaliDate.toEpochMillis(deliveredDate) ?: historicalOrderMillis
                                         val orderId = db.orderDao().insert(SewingOrder(
@@ -442,7 +442,7 @@ class MainActivity : ComponentActivity() {
                                 db.withTransaction {
                                     val previous = db.orderDao().getById(order.id)
                                     val cleanDrafts = drafts.filter { it.name.isNotBlank() }
-                                    val totalWage = cleanDrafts.sumOf { MoneyInput.parseNonNegative(it.wageToman) ?: 0L }
+                                    val totalWage = safeTomanTotal(cleanDrafts.map { MoneyInput.parseNonNegative(it.wageToman) ?: 0L })
                                     val updatedOrder = order.copy(wageToman = totalWage)
                                     if (previous != null && (previous.title != updatedOrder.title || previous.description != updatedOrder.description || previous.dueDateJalali != updatedOrder.dueDateJalali || previous.wageToman != updatedOrder.wageToman)) {
                                         db.orderChangeHistoryDao().insert(OrderChangeHistory(orderId = order.id, oldTitle = previous.title, newTitle = updatedOrder.title, oldDescription = previous.description, newDescription = updatedOrder.description, oldDueDateJalali = previous.dueDateJalali, newDueDateJalali = updatedOrder.dueDateJalali, oldWageToman = previous.wageToman, newWageToman = updatedOrder.wageToman))
@@ -583,7 +583,7 @@ class MainActivity : ComponentActivity() {
                                         db.garmentStageHistoryDao().insert(GarmentStageHistory(
                                             garmentId = newId, fromStage = "—", toStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC
                                         ))
-                                        val total = db.garmentDao().getForOrderOnce(orderId).sumOf { it.wageToman }
+                                        val total = safeTomanTotal(db.garmentDao().getForOrderOnce(orderId).map { it.wageToman })
                                         db.orderDao().getById(orderId)?.let { order ->
                                             if (order.wageToman != total) {
                                                 db.orderChangeHistoryDao().insert(OrderChangeHistory(
@@ -737,7 +737,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    val total = db.garmentDao().getForOrderOnce(garment.orderId).sumOf { it.wageToman }
+                                    val total = safeTomanTotal(db.garmentDao().getForOrderOnce(garment.orderId).map { it.wageToman })
                                     db.orderDao().getById(garment.orderId)?.let { order ->
                                         if (order.wageToman != total) {
                                             db.orderChangeHistoryDao().insert(OrderChangeHistory(
@@ -760,7 +760,7 @@ class MainActivity : ComponentActivity() {
                                     db.staffPaymentDao().deleteForGarment(garment.id)
                                     db.orderMeasurementSnapshotDao().deleteForGarment(garment.id)
                                     db.garmentDao().deleteById(garment.id)
-                                    val total = db.garmentDao().getForOrderOnce(garment.orderId).sumOf { it.wageToman }
+                                    val total = safeTomanTotal(db.garmentDao().getForOrderOnce(garment.orderId).map { it.wageToman })
                                     db.orderDao().getById(garment.orderId)?.let { order ->
                                         if (order.wageToman != total) {
                                             db.orderChangeHistoryDao().insert(OrderChangeHistory(
@@ -1016,7 +1016,7 @@ private fun MainMenuDashboard(
     val received = safeTomanTotal(listOf(safeTomanTotal(payments.map { it.amountToman }), safeTomanTotal(repairPayments.map { it.amountToman })))
     val paidOut = safeTomanTotal(listOf(safeTomanTotal(expenses.map { it.amountToman }), safeTomanTotal(staffPayments.map { it.amountToman })))
     val garmentWages = safeTomanTotal(garments.map { it.wageToman })
-    val directGarmentCosts = garments.sumOf { it.suppliesCostToman + it.laborCostToman + it.otherCostToman }
+    val directGarmentCosts = safeTomanTotal(garments.map { garment -> safeTomanTotal(listOf(garment.suppliesCostToman, garment.laborCostToman, garment.otherCostToman)) })
     val garmentWorkerCommissions = safeTomanTotal(staffCommissions.filter { it.garmentId != null }.map { it.amountToman })
     val estimatedDirectProfit = garmentWages - directGarmentCosts - garmentWorkerCommissions
     val moneyFormat = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
@@ -2406,7 +2406,7 @@ private fun OrderScreen(
             label = { Text("دریافت بیعانه هنگام ثبت سفارش (تومان، اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         if (advanceAmount.isNotBlank() && MoneyInput.parseNonNegative(advanceAmount) == null) Text("مبلغ بیعانه معتبر نیست.", color = MaterialTheme.colorScheme.error)
         if (due.isNotBlank() && JalaliDate.normalize(due) == null) Text("تاریخ را به شکل سال/ماه/روز و با ماه ۱ تا ۱۲ وارد کن.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        val totalDraftWage = garmentDrafts.filter { it.name.isNotBlank() }.sumOf { MoneyInput.parseNonNegative(it.wageToman) ?: 0L }
+        val totalDraftWage = safeTomanTotal(garmentDrafts.filter { it.name.isNotBlank() }.map { MoneyInput.parseNonNegative(it.wageToman) ?: 0L })
         Text("جمع اجرت لباس‌ها: ${"%,d".format(totalDraftWage)} تومان", style = MaterialTheme.typography.titleMedium)
         Button(onClick = {
             val id = selectedId
@@ -2520,7 +2520,7 @@ private fun OrderScreen(
                         val orderItems = matchingOrderGarments.filter { it.first.id == order.id }.map { it.second }
                         val allOrderGarments = garments.filter { it.orderId == order.id }
                         val orderWages = safeTomanTotal(allOrderGarments.map { it.wageToman })
-                        val orderDirectCosts = allOrderGarments.sumOf { it.suppliesCostToman + it.laborCostToman + it.otherCostToman }
+                        val orderDirectCosts = safeTomanTotal(allOrderGarments.map { garment -> safeTomanTotal(listOf(garment.suppliesCostToman, garment.laborCostToman, garment.otherCostToman)) })
                         val orderCommissions = safeTomanTotal(staffCommissions.filter { commission -> commission.garmentId != null && allOrderGarments.any { it.id == commission.garmentId } }.map { it.amountToman })
                         val orderProfit = orderWages - orderDirectCosts - orderCommissions
                         Text("اجرت کل سفارش: ${"%,d".format(orderWages)} تومان")
@@ -2576,7 +2576,7 @@ private fun OrderScreen(
                                 web.loadDataWithBaseURL(null, "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><style>body{font-family:sans-serif;direction:rtl;text-align:right;line-height:1.9;margin:24px}h1{text-align:center}p{border-bottom:1px dotted #aaa;padding:4px}</style><body>$receiptHtml</body></html>", "text/html", "UTF-8", null)
                             }) { Text("چاپ رسید") }
                             TextButton(onClick = {
-                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
                                 val balance = (order.wageToman - paid).coerceAtLeast(0L)
                                 val receiptText = buildString {
                                     appendLine("رسید سفارش — مزون مصطفوی")
@@ -2596,7 +2596,7 @@ private fun OrderScreen(
                                 shareReceiptPdf(context, "رسید سفارش ${order.id} - مزون مصطفوی", receiptText)
                             }) { Text("ارسال رسید") }
                             TextButton(onClick = {
-                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
                                 val balance = (order.wageToman - paid).coerceAtLeast(0L)
                                 val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
                                 val smsBody = buildString {
@@ -2613,7 +2613,7 @@ private fun OrderScreen(
                                 })
                             }) { Text("پیامک رسید") }
                             TextButton(onClick = {
-                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
                                 val balance = (order.wageToman - paid).coerceAtLeast(0)
                                 val invoiceHtml = buildString {
                                     append("<h1>فاکتور اجرت دوخت</h1><h2>مزون مصطفوی</h2>")
@@ -2637,7 +2637,7 @@ private fun OrderScreen(
                                 web.loadDataWithBaseURL(null, "<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><style>body{font-family:sans-serif;direction:rtl;text-align:right;line-height:1.9;margin:28px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #777;padding:8px;text-align:right}</style><body>$invoiceHtml</body></html>", "text/html", "UTF-8", null)
                             }) { Text("صدور فاکتور") }
                             TextButton(onClick = {
-                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
                                 val balance = (order.wageToman - paid).coerceAtLeast(0L)
                                 val invoiceText = buildString {
                                     appendLine("فاکتور اجرت دوخت — مزون مصطفوی")
@@ -2658,7 +2658,7 @@ private fun OrderScreen(
                             }) { Text("ارسال فاکتور") }
                             TextButton(onClick = {
                                 val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
-                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
                                 val balance = (order.wageToman - paid).coerceAtLeast(0L)
                                 val invoiceSmsText = buildString {
                                     appendLine("فاکتور اجرت دوخت — مزون مصطفوی")
@@ -2683,7 +2683,7 @@ private fun OrderScreen(
                                 editTarget = order; editTitle = order.title; editDescription = order.description
                                 editDue = order.dueDateJalali
                                 editGarmentDrafts = garments.filter { it.orderId == order.id }.map { item -> GarmentDraft(name = item.garmentName, fabric = item.fabric, details = item.details, stage = item.stage, wageToman = item.wageToman.toString(), suppliesCostToman = item.suppliesCostToman.toString(), laborCostToman = item.laborCostToman.toString(), otherCostToman = item.otherCostToman.toString(), photoUri = item.photoUri, patternId = item.patternId, garmentId = item.id, sewingAssignedStaffId = item.sewingAssignedStaffId, sewingAssignedToSelf = item.sewingAssignedToSelf, sewingWorkerPercent = item.sewingWorkerPercent?.toString().orEmpty()) }
-                                editAdvanceAmount = payments.filter { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }.sumOf { it.amountToman }.toString()
+                                editAdvanceAmount = safeTomanTotal(payments.filter { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }.map { it.amountToman }).toString()
                             }) { Text("ویرایش") }
                             TextButton(onClick = { historyTarget = order }) { Text("تاریخچه تغییرات") }
                             TextButton(onClick = { deleteTarget = order }) { Text("حذف سفارش") }
@@ -5045,7 +5045,7 @@ private fun StaffScreen(
                         append((if (periodBalance >= 0L) "مانده همین بازه: " else "اضافه‌پرداخت همین بازه: ") + "${"%,d".format(safeTomanMagnitude(periodBalance))} تومان\\n")
                         val lifetimeBalance = safeTomanSubtract(allEarned, allPaid)
                         append((if (lifetimeBalance >= 0L) "مانده کل سوابق: " else "اضافه‌پرداخت کل سوابق: ") + "${"%,d".format(safeTomanMagnitude(lifetimeBalance))} تومان\\n")
-                        append("پرداخت‌های این بازه: ${"%,d".format(periodRows.sumOf { it.amountToman })} تومان\\n")
+                        append("پرداخت‌های این بازه: ${"%,d".format(safeTomanTotal(periodRows.map { it.amountToman }))} تومان\\n")
                         periodRows.forEach { append("  ${it.paymentDateJalali} | ${it.periodMonth} | ${"%,d".format(it.amountToman)} تومان | ${it.note}\\n") }
                         append("--------------------\\n")
                     }
@@ -5263,11 +5263,11 @@ private fun ReportsScreen(
     }
     val monthlyPayments = normalizedPayments
         .groupBy { it.second.substring(0, 7) }
-        .mapValues { (_, rows) -> rows.sumOf { it.first.amountToman } }
+        .mapValues { (_, rows) -> safeTomanTotal(rows.map { it.first.amountToman }) }
         .toList().sortedByDescending { it.first }
     val yearlyPayments = normalizedPayments
         .groupBy { it.second.substring(0, 4) }
-        .mapValues { (_, rows) -> rows.sumOf { it.first.amountToman } }
+        .mapValues { (_, rows) -> safeTomanTotal(rows.map { it.first.amountToman }) }
         .toList().sortedByDescending { it.first }
     val integrityIssues = remember(customers, orders, garments, payments, expenses) {
         DataIntegrityAudit.inspect(
@@ -5746,7 +5746,7 @@ private fun FittingDeliveryReminderScreen(
         orders.forEach { order ->
             val customer = customers.firstOrNull { it.id == order.customerId }
             val related = garments.filter { it.orderId == order.id }
-            val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+            val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
             val remaining = (order.wageToman - paid).coerceAtLeast(0L)
             if (remaining > 0L) {
                 add(FittingDeliveryReminderRow(
