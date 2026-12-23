@@ -71,13 +71,12 @@ fun SewingEstimateScreen(
     val selectedCustomer = customers.firstOrNull { it.id == customerId }
     val categoryOptions = rates.map { it.category }.distinct()
     val modelOptions = rates.filter { it.category == category }
-    // Learn only from approved estimates using the same model and the same rate-sheet
-    // version. When the current estimate has details, avoid applying corrections from
-    // examples whose recorded details do not match those answers.
+    // Reuse a correction only when the complete set of garment details matches.
+    // This prevents a correction for a different fabric/collar/sleeve from leaking
+    // into an estimate that happens to use the same model and rate-sheet version.
     val currentRateSheetId = activeSheet?.id ?: editing?.rateSheetId
     val currentDetails = listOf(fabric, collar, sleeve, lining, pockets, cutting, decoration, other)
         .map { it.trim() }
-    val hasCurrentDetails = currentDetails.any { it.isNotBlank() }
     val learnedExamples = estimates.filter { example ->
         if (example.id == editing?.id ||
             example.category != (rate?.category ?: editing?.category) ||
@@ -87,16 +86,12 @@ fun SewingEstimateScreen(
             example.difficultyLevel != difficultyLevel
         ) {
             false
-        } else if (!hasCurrentDetails) {
-            true
         } else {
             val previousDetails = listOf(
                 example.fabric, example.collarDetail, example.sleeveDetail, example.liningDetail,
                 example.pocketDetail, example.cuttingDetail, example.decorationDetail, example.otherDetails
             ).map { it.trim() }
-            currentDetails.indices.all { index ->
-                currentDetails[index].isBlank() || currentDetails[index] == previousDetails[index]
-            }
+            currentDetails == previousDetails
         }
     }
     val learnedDeltas = learnedExamples.map { example ->
