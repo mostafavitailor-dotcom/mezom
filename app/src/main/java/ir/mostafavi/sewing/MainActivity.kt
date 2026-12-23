@@ -3067,7 +3067,7 @@ private fun PaymentScreen(
     val customerName = customers.firstOrNull { it.id == selectedOrder?.customerId }?.fullName ?: ""
     LaunchedEffect(selectedOrderId) {
         val id = selectedOrderId
-        if (id != null) paymentDao.totalPaid(id).collect { paid = it }
+        if (id != null) paymentDao.totalPaid(id).collect { rows -> paid = safeTomanTotal(rows.map { it.amountToman }) }
         else paid = 0L
     }
     Column(
