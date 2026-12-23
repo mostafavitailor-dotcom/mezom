@@ -281,6 +281,8 @@ interface PatternUseDao {
     @Query("DELETE FROM pattern_uses WHERE id = :id") suspend fun deleteById(id: Long)
     @Query("DELETE FROM pattern_uses WHERE patternId = :patternId") suspend fun deleteForPattern(patternId: Long)
     @Query("SELECT COUNT(*) FROM pattern_uses WHERE patternId = :patternId") suspend fun countForPattern(patternId: Long): Int
+    @Query("SELECT * FROM pattern_uses WHERE note LIKE :orderNotePrefix ORDER BY createdAt ASC, id ASC") suspend fun getAutoUsesForOrder(orderNotePrefix: String): List<PatternUse>
+    @Query("DELETE FROM pattern_uses WHERE note LIKE :orderNotePrefix") suspend fun deleteAutoUsesForOrder(orderNotePrefix: String)
     @Query("DELETE FROM pattern_uses WHERE customerId = :customerId") suspend fun deleteForCustomer(customerId: Long)
     @Query("SELECT * FROM pattern_uses ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<PatternUse>>
