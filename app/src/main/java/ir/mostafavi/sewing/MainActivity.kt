@@ -3492,8 +3492,11 @@ private fun RepairScreen(
                         val directCosts = repairExpenses.filter { it.repairOrderId == repair.id }.fold(0L) { total, e -> if (Long.MAX_VALUE - total < e.amountToman.coerceAtLeast(0L)) Long.MAX_VALUE else total + e.amountToman.coerceAtLeast(0L) }
                         val workerCommission = staffCommissions.filter { it.repairOrderId == repair.id }.sumOf { it.amountToman }
                         Text("هزینه مستقیم: ${"%,d".format(directCosts)} تومان • سهم چرخکار: ${"%,d".format(workerCommission)} تومان | سود برآوردی: ${"%,d".format(repair.priceToman - directCosts - workerCommission)} تومان", style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("وضعیت: ${repair.status}", modifier = Modifier.weight(1f))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("وضعیت: ${repair.status}")
                             TextButton(onClick = {
                                 editing = repair
                                 customerId = repair.customerId
