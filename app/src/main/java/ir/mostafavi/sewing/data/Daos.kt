@@ -302,6 +302,10 @@ interface StaffPaymentDao {
     fun observeAll(): Flow<List<StaffPayment>>
     @Query("SELECT * FROM staff_payments WHERE staffId = :staffId ORDER BY paymentDateJalali DESC, id DESC")
     fun observeForStaff(staffId: Long): Flow<List<StaffPayment>>
+    @Query("DELETE FROM staff_payments WHERE garmentId = :garmentId")
+    suspend fun deleteForGarment(garmentId: Long)
+    @Query("DELETE FROM staff_payments WHERE garmentId IN (SELECT id FROM garments WHERE orderId = :orderId)")
+    suspend fun deleteForOrder(orderId: Long)
 }
 
 
