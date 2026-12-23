@@ -4974,7 +4974,8 @@ private fun StaffScreen(
                         append("دستمزد محاسبه‌شده در بازه: ${"%,d".format(periodEarned)} تومان\\n")
                         append("دستمزد کل سوابق: ${"%,d".format(allEarned)} تومان\\n")
                         append("پرداخت کل ثبت‌شده: ${"%,d".format(allPaid)} تومان\\n")
-                        append("مانده همین بازه: ${"%,d".format(periodBalance)} تومان\\n")\n                        append("مانده کل سوابق: ${"%,d".format((allEarned - allPaid).coerceAtLeast(0L))} تومان\\n")
+                        append("مانده همین بازه: ${"%,d".format(periodBalance)} تومان\\n")
+                        append("مانده کل سوابق: ${"%,d".format((allEarned - allPaid).coerceAtLeast(0L))} تومان\\n")
                         append("پرداخت‌های این بازه: ${"%,d".format(periodRows.sumOf { it.amountToman })} تومان\\n")
                         periodRows.forEach { append("  ${it.paymentDateJalali} | ${it.periodMonth} | ${"%,d".format(it.amountToman)} تومان | ${it.note}\\n") }
                         append("--------------------\\n")
