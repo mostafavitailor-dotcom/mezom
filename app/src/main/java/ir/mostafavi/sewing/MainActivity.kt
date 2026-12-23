@@ -594,7 +594,29 @@ class MainActivity : ComponentActivity() {
                             },
                             onUpdateGarment = { garment -> lifecycleScope.launch {
                                 db.withTransaction {
+                                    val previous = db.garmentDao().getForOrderOnce(garment.orderId).firstOrNull { it.id == garment.id }
                                     db.garmentDao().update(garment)
+                                    if (previous != null && (
+                                        previous.sewingAssignedStaffId != garment.sewingAssignedStaffId ||
+                                        previous.sewingAssignedToSelf != garment.sewingAssignedToSelf ||
+                                        previous.sewingWorkerPercent != garment.sewingWorkerPercent ||
+                                        previous.wageToman != garment.wageToman
+                                    )) {
+                                        val eventKey = "garment:${garment.id}:assigned"
+                                        db.staffCommissionDao().deleteByEventKey(eventKey)
+                                        if (garment.sewingAssignedStaffId != null && garment.sewingWorkerPercent != null) {
+                                            val percent = garment.sewingWorkerPercent.coerceIn(0.0, 100.0)
+                                            db.staffCommissionDao().insertIfAbsent(StaffCommission(
+                                                staffId = garment.sewingAssignedStaffId,
+                                                garmentId = garment.id,
+                                                eventKey = eventKey,
+                                                description = "${garment.garmentName} • سهم خیاط",
+                                                baseAmountToman = garment.wageToman,
+                                                percent = percent,
+                                                amountToman = kotlin.math.round(garment.wageToman * percent / 100.0).toLong()
+                                            ))
+                                        }
+                                    }
                                     val total = db.garmentDao().getForOrderOnce(garment.orderId).sumOf { it.wageToman }
                                     db.orderDao().getById(garment.orderId)?.let { order ->
                                         if (order.wageToman != total) {
@@ -3526,6 +3548,7 @@ private fun GarmentWorkflowScreen(
     var selectedStage by remember { mutableStateOf<String?>(null) }
     var selectedGarmentId by remember { mutableStateOf<Long?>(null) }
     var sewingAssignmentTarget by remember { mutableStateOf<Garment?>(null) }
+    var sewingAssignmentPercentText by remember { mutableStateOf("") }
     var stageMenus by remember { mutableStateOf(setOf<Long>()) }
     var deleteGarmentTarget by remember { mutableStateOf<Garment?>(null) }
     var editGarmentTarget by remember { mutableStateOf<Garment?>(null) }
@@ -3772,12 +3795,14 @@ private fun GarmentWorkflowScreen(
                         assignedStaff != null -> "مسئول دوخت: ${assignedStaff.fullName}"
                         else -> "هنوز مسئول دوخت مشخص نشده است."
                     })
-                    if (cuttingCompleted) {
-                        OutlinedButton(onClick = { sewingAssignmentTarget = garment }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (garment.sewingAssignedToSelf || assignedStaff != null) "تغییر مسئول دوخت" else "تعیین مسئول دوخت")
-                        }
-                    } else {
-                        Text("پس از علامت‌زدن مرحله «برش پارچه»، مسئول دوخت این لباس را انتخاب کن.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = {
+                        sewingAssignmentPercentText = garment.sewingWorkerPercent?.let { it.toInt().toString() } ?: ""
+                        sewingAssignmentTarget = garment
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (garment.sewingAssignedToSelf || assignedStaff != null) "تغییر مسئول دوخت" else "تعیین مسئول دوخت")
+                    }
+                    if (!cuttingCompleted) {
+                        Text("می‌توانی مسئول دوخت را از همین‌جا، حتی پیش از علامت‌زدن مرحله برش، تعیین کنی.", style = MaterialTheme.typography.bodySmall)
                     }
                     HorizontalDivider()
                     Text("توضیحات و اصلاحات (${garmentNotes.size})", style = MaterialTheme.typography.titleMedium)
@@ -3909,21 +3934,55 @@ private fun GarmentWorkflowScreen(
     }
 
     sewingAssignmentTarget?.let { target ->
+        val percentValue = MoneyInput.parseNonNegative(sewingAssignmentPercentText)
+        val validPercent = percentValue != null && percentValue <= 100L
+        val shareAmount = if (validPercent) kotlin.math.round(target.wageToman * (percentValue ?: 0L) / 100.0).toLong() else 0L
         AlertDialog(
             onDismissRequest = { sewingAssignmentTarget = null },
-            title = { Text("تعیین مسئول دوخت") },
+            title = { Text("تعیین مسئول و سهم دوخت") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("لباس: ${target.garmentName}")
-                    TextButton(onClick = {
-                        onUpdateGarment(target.copy(sewingAssignedToSelf = true, sewingAssignedStaffId = null))
-                        sewingAssignmentTarget = null
-                    }, modifier = Modifier.fillMaxWidth()) { Text("خودم می‌دوزم") }
-                    staffMembers.filter { it.isActive }.forEach { member ->
-                        TextButton(onClick = {
-                            onUpdateGarment(target.copy(sewingAssignedToSelf = false, sewingAssignedStaffId = member.id))
+                    OutlinedTextField(
+                        value = sewingAssignmentPercentText,
+                        onValueChange = { value -> sewingAssignmentPercentText = value.filter { it.isDigit() || it == ',' || it == '/' || it == '٬' } },
+                        label = { Text("درصد سهم خیاط") },
+                        supportingText = { Text("عددی بین صفر تا ۱۰۰ وارد کن.") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (validPercent) {
+                        Text("سهم خیاط: ${"%,d".format(shareAmount)} تومان", style = MaterialTheme.typography.titleSmall)
+                    } else if (sewingAssignmentPercentText.isNotBlank()) {
+                        Text("درصد واردشده معتبر نیست.", color = MaterialTheme.colorScheme.error)
+                    }
+                    Text("مسئول دوخت را انتخاب کن:", style = MaterialTheme.typography.labelLarge)
+                    TextButton(
+                        enabled = validPercent,
+                        onClick = {
+                            onUpdateGarment(target.copy(
+                                sewingAssignedToSelf = true,
+                                sewingAssignedStaffId = null,
+                                sewingWorkerPercent = null
+                            ))
                             sewingAssignmentTarget = null
-                        }, modifier = Modifier.fillMaxWidth()) { Text(member.fullName) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("خودم می‌دوزم (بدون سهم خیاط)") }
+                    staffMembers.filter { it.isActive }.forEach { member ->
+                        TextButton(
+                            enabled = validPercent,
+                            onClick = {
+                                onUpdateGarment(target.copy(
+                                    sewingAssignedToSelf = false,
+                                    sewingAssignedStaffId = member.id,
+                                    sewingWorkerPercent = (percentValue ?: 0L).toDouble()
+                                ))
+                                sewingAssignmentTarget = null
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(member.fullName) }
                     }
                     if (staffMembers.none { it.isActive }) Text("برای انتخاب چرخکار، ابتدا او را در بخش کارکنان ثبت کن.")
                 }
