@@ -132,7 +132,8 @@ data class RepairOrder(
     val priceToman: Long = 0,
     val status: String = "ثبت‌شده",
     val createdAt: Long = System.currentTimeMillis(),
-    val sewingStaffId: Long? = null
+    val sewingStaffId: Long? = null,
+    val repairWorkerPercent: Double? = null
 )
 
 
