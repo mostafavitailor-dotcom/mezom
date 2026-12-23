@@ -15,5 +15,9 @@ object RepairProfitCalculator {
     }
 
     fun summarize(repair: RepairOrder, payments: List<RepairPayment>, expenses: List<RepairExpense>): Summary =
-        Summary(repair.priceToman.coerceAtLeast(0L), safeTotal(payments.map { it.amountToman }), safeTotal(expenses.map { it.amountToman }))
+        Summary(
+            agreedPrice = repair.priceToman.coerceAtLeast(0L),
+            received = safeTotal(payments.asSequence().filter { it.repairOrderId == repair.id }.map { it.amountToman }.asIterable()),
+            directCosts = safeTotal(expenses.asSequence().filter { it.repairOrderId == repair.id }.map { it.amountToman }.asIterable())
+        )
 }
