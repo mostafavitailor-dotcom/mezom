@@ -4662,6 +4662,67 @@ private fun StaffScreen(
             }, enabled = (MoneyInput.parseNonNegative(amountText) ?: 0L) > 0L && JalaliDate.normalize(paymentDate) != null, modifier = Modifier.fillMaxWidth()) { Text("ثبت پرداخت حقوق") }
         }
         HorizontalDivider()
+        var reportFrom by remember { mutableStateOf(JalaliDate.today().take(7) + "/01") }
+        var reportTo by remember { mutableStateOf(JalaliDate.today()) }
+        var reportStaffId by remember { mutableStateOf<Long?>(null) }
+        val normalizedFrom = JalaliDate.normalize(reportFrom).orEmpty()
+        val normalizedTo = JalaliDate.normalize(reportTo).orEmpty()
+        val validReportRange = normalizedFrom.isNotBlank() && normalizedTo.isNotBlank() && normalizedFrom <= normalizedTo
+        val reportPayments = staffPayments.filter { payment ->
+            val date = JalaliDate.normalize(payment.paymentDateJalali).orEmpty()
+            validReportRange && date >= normalizedFrom && date <= normalizedTo &&
+                (reportStaffId == null || payment.staffId == reportStaffId)
+        }
+        val reportCommissions = staffCommissions.filter { reportStaffId == null || it.staffId == reportStaffId }
+        val reportEarned = reportCommissions.sumOf { it.amountToman }
+        val reportPaid = reportPayments.sumOf { it.amountToman }
+        Text("گزارش حقوق و دستمزد", style = MaterialTheme.typography.titleMedium)
+        Text("بازه گزارش را به تاریخ شمسی مشخص کن؛ می‌توانی گزارش یک کارمند یا همه کارکنان را تهیه کنی.", style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(reportFrom, { reportFrom = it }, modifier = Modifier.weight(1f), label = { Text("از تاریخ") }, singleLine = true)
+            OutlinedTextField(reportTo, { reportTo = it }, modifier = Modifier.weight(1f), label = { Text("تا تاریخ") }, singleLine = true)
+        }
+        Text("کارمند موردنظر", style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = reportStaffId == null, onClick = { reportStaffId = null }, label = { Text("همه کارکنان") })
+            staffMembers.forEach { member ->
+                FilterChip(selected = reportStaffId == member.id, onClick = { reportStaffId = member.id }, label = { Text(member.fullName) })
+            }
+        }
+        if (!validReportRange) Text("بازه تاریخ معتبر نیست؛ تاریخ‌ها را به قالب سال/ماه/روز وارد کن.", color = MaterialTheme.colorScheme.error)
+        else {
+            ReportLine("مجموع دستمزد محاسبه‌شده (سوابق ثبت‌شده)", reportEarned)
+            ReportLine("مجموع حقوق پرداخت‌شده در بازه", reportPaid)
+            ReportLine("مانده بر اساس کل سوابق دستمزد و پرداخت", (reportEarned - staffPayments.filter { reportStaffId == null || it.staffId == reportStaffId }.sumOf { it.amountToman }).coerceAtLeast(0L))
+            Button(onClick = {
+                val rows = staffMembers.filter { reportStaffId == null || it.id == reportStaffId }
+                val reportText = buildString {
+                    append("گزارش حقوق و دستمزد مزون مصطفوی\\n")
+                    append("از $normalizedFrom تا $normalizedTo\\n\\n")
+                    rows.forEach { member ->
+                        val earned = staffCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
+                        val allPaid = staffPayments.filter { it.staffId == member.id }.sumOf { it.amountToman }
+                        val periodRows = reportPayments.filter { it.staffId == member.id }
+                        append("کارمند: ${member.fullName}\\n")
+                        append("سمت: ${member.jobTitle.ifBlank { "ثبت نشده" }}\\n")
+                        append("دستمزد محاسبه‌شده: ${"%,d".format(earned)} تومان\\n")
+                        append("پرداخت کل ثبت‌شده: ${"%,d".format(allPaid)} تومان\\n")
+                        append("مانده: ${"%,d".format((earned - allPaid).coerceAtLeast(0L))} تومان\\n")
+                        append("پرداخت‌های این بازه: ${"%,d".format(periodRows.sumOf { it.amountToman })} تومان\\n")
+                        periodRows.forEach { append("  ${it.paymentDateJalali} | ${it.periodMonth} | ${"%,d".format(it.amountToman)} تومان | ${it.note}\\n") }
+                        append("--------------------\\n")
+                    }
+                    append("جمع پرداخت این بازه: ${"%,d".format(reportPaid)} تومان")
+                }
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "گزارش حقوق و دستمزد مزون مصطفوی")
+                    putExtra(Intent.EXTRA_TEXT, reportText)
+                }
+                context.startActivity(Intent.createChooser(intent, "ارسال گزارش حقوق"))
+            }, enabled = validReportRange && staffMembers.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("تهیه و ارسال گزارش حقوق") }
+        }
+        HorizontalDivider()
         Text("گزارش دستمزد محاسبه‌شده", style = MaterialTheme.typography.titleMedium)
         staffMembers.forEach { member ->
             val earned = staffCommissions.filter { it.staffId == member.id }.sumOf { it.amountToman }
