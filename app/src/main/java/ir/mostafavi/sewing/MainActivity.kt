@@ -463,9 +463,9 @@ class MainActivity : ComponentActivity() {
                                             db.patternUseDao().insert(PatternUse(
                                                 patternId = patternId,
                                                 customerId = order.customerId,
-                                                dateJalali = previousUse?.dateJalali ?: JalaliDate.today(),
+                                                dateJalali = previousUse?.dateJalali ?: JalaliDate.dateOf(order.createdAt),
                                                 note = orderPatternUseNote,
-                                                createdAt = previousUse?.createdAt ?: System.currentTimeMillis()
+                                                createdAt = previousUse?.createdAt ?: order.createdAt
                                             ))
                                         }
                                     }
