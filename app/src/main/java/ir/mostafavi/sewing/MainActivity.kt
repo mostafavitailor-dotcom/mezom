@@ -2418,7 +2418,7 @@ private fun OrderScreen(
                     OutlinedTextField(keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), 
                         value = draft.wageToman,
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } },
-                        label = { Text("اجرت نهایی همین لباس به تومان") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                        label = { Text("قیمت پایه نرخنامه مزون") }, modifier = Modifier.fillMaxWidth(), singleLine = true
                     )
                     OutlinedTextField(
                         value = draft.extraWageToman,
