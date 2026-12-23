@@ -2344,6 +2344,8 @@ private fun OrderScreen(
                                 shareReceiptPdf(context, "رسید سفارش ${order.id} - مزون مصطفوی", receiptText)
                             }) { Text("ارسال رسید") }
                             TextButton(onClick = {
+                                val paid = payments.filter { it.orderId == order.id }.sumOf { it.amountToman }
+                                val balance = (order.wageToman - paid).coerceAtLeast(0L)
                                 val phone = customers.firstOrNull { it.id == order.customerId }?.phone.orEmpty()
                                 val smsBody = buildString {
                                     appendLine("رسید سفارش — مزون مصطفوی")
