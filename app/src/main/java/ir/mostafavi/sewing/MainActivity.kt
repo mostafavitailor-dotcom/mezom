@@ -1904,18 +1904,26 @@ private fun MeasurementScreen(
     onAddMeasurement: (CustomerMeasurement) -> Unit,
     onUpdateMeasurement: (CustomerMeasurement) -> Unit
 ) {
+    val bodyAnalysisOptions = listOf(
+        "کتف", "سینه", "شکم", "پهلو", "باسن",
+        "فرم کلی بدن — روبه‌جلو", "فرم کلی بدن — روبه‌پشت"
+    )
     var selectedCustomerId by remember(customers) { mutableStateOf(customers.firstOrNull()?.id) }
     var customerSearchText by remember { mutableStateOf("") }
     var garmentType by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
     var newValue by remember { mutableStateOf("") }
     var newUnit by remember { mutableStateOf("سانتی‌متر") }
-    var newNote by remember { mutableStateOf("") }
-    var newNotebookName by remember { mutableStateOf("") }
-    var newNotebookPage by remember { mutableStateOf("") }
     var templateValues by remember(selectedCustomerId, garmentType) { mutableStateOf(emptyMap<Long, String>()) }
+    var analysisSelection by remember(selectedCustomerId, measurements) {
+        mutableStateOf(
+            measurements.filter { it.customerId == selectedCustomerId && it.garmentType == "آنالیز اندام" && it.measurementValue == "دارای ایراد" }
+                .map { it.measurementName }.toSet()
+        )
+    }
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
     val customerMeasurements = measurements.filter { it.customerId == selectedCustomerId }
+    val regularMeasurements = customerMeasurements.filter { it.garmentType != "آنالیز اندام" && it.measurementValue.isNotBlank() }
     val matchingTemplates = templates.filter { it.garmentType.equals(garmentType.trim(), ignoreCase = true) }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1933,9 +1941,7 @@ private fun MeasurementScreen(
                 placeholder = { Text(selectedCustomer?.let { "انتخاب‌شده: ${it.fullName}" } ?: "نام یا شماره مشتری را بنویسید") },
                 singleLine = true,
                 trailingIcon = {
-                    if (customerSearchText.isNotBlank()) {
-                        TextButton(onClick = { customerSearchText = "" }) { Text("پاک") }
-                    }
+                    if (customerSearchText.isNotBlank()) TextButton(onClick = { customerSearchText = "" }) { Text("پاک") }
                 }
             )
             if (customerSearchText.isNotBlank()) {
@@ -1943,33 +1949,51 @@ private fun MeasurementScreen(
                 val normalizedQuery = query.filter(Char::isDigit)
                 val matchingCustomers = customers.filter { customer ->
                     customer.fullName.contains(query, ignoreCase = true) ||
-                        (normalizedQuery.isNotBlank() &&
-                            customer.phone.filter(Char::isDigit).contains(normalizedQuery))
+                        (normalizedQuery.isNotBlank() && customer.phone.filter(Char::isDigit).contains(normalizedQuery))
                 }.take(30)
                 Card(Modifier.fillMaxWidth()) {
                     if (matchingCustomers.isEmpty()) {
                         Text("مشتری‌ای با این نام یا شماره پیدا نشد.", Modifier.padding(12.dp))
                     } else {
-                        Column(
-                            Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())
-                        ) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                             matchingCustomers.forEach { customer ->
-                                TextButton(
-                                    onClick = {
-                                        selectedCustomerId = customer.id
-                                        customerSearchText = ""
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
+                                TextButton(onClick = { selectedCustomerId = customer.id; customerSearchText = "" }, modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.fillMaxWidth()) {
                                         Text(customer.fullName, style = MaterialTheme.typography.titleMedium)
-                                        if (customer.phone.isNotBlank()) {
-                                            Text(customer.phone, style = MaterialTheme.typography.bodySmall)
-                                        }
+                                        if (customer.phone.isNotBlank()) Text(customer.phone, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                                 if (customer != matchingCustomers.last()) HorizontalDivider()
                             }
+                        }
+                    }
+                }
+            }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("آنالیز اندام", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("با توجه به ایرادات اندام مشتری، یک یا چند مورد را انتخاب کن.")
+                    Text("برجستگی اندام", fontWeight = FontWeight.SemiBold)
+                    bodyAnalysisOptions.take(5).forEach { option ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            analysisSelection = if (option in analysisSelection) analysisSelection - option else analysisSelection + option
+                        }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = option in analysisSelection, onCheckedChange = { checked ->
+                                analysisSelection = if (checked) analysisSelection + option else analysisSelection - option
+                            })
+                            Text(option)
+                        }
+                    }
+                    HorizontalDivider()
+                    Text("فرم کلی بدن", fontWeight = FontWeight.SemiBold)
+                    bodyAnalysisOptions.drop(5).forEach { option ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            analysisSelection = if (option in analysisSelection) analysisSelection - option else analysisSelection + option
+                        }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = option in analysisSelection, onCheckedChange = { checked ->
+                                analysisSelection = if (checked) analysisSelection + option else analysisSelection - option
+                            })
+                            Text(option.removePrefix("فرم کلی بدن — "))
                         }
                     }
                 }
@@ -1995,34 +2019,59 @@ private fun MeasurementScreen(
                 OutlinedTextField(newValue, { newValue = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مقدار") }, modifier = Modifier.weight(1f), singleLine = true)
                 OutlinedTextField(newUnit, { newUnit = it }, label = { Text("واحد") }, modifier = Modifier.weight(1f), singleLine = true)
             }
-            OutlinedTextField(newNote, { newNote = it }, label = { Text("توضیحات (اختیاری)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(newNotebookName, { newNotebookName = it }, label = { Text("دفتر اندازه‌گیری") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(newNotebookPage, { newNotebookPage = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("شماره صفحه دفتر") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(onClick = {
                 val customerId = selectedCustomerId ?: return@Button
                 matchingTemplates.forEach { template ->
                     val previous = customerMeasurements.firstOrNull { it.garmentType.equals(template.garmentType, true) && it.measurementName.equals(template.measurementName, true) }
                     val value = templateValues[template.id] ?: previous?.measurementValue.orEmpty()
                     if (previous != null || value.isNotBlank()) {
-                        val item = CustomerMeasurement(id = previous?.id ?: 0, customerId = customerId, garmentType = template.garmentType, measurementName = template.measurementName, measurementValue = value.trim(), unit = template.unit, note = previous?.note.orEmpty(), notebookName = previous?.notebookName ?: selectedCustomer?.notebookName.orEmpty(), notebookPage = previous?.notebookPage ?: selectedCustomer?.notebookPage.orEmpty(), createdAt = previous?.createdAt ?: System.currentTimeMillis())
+                        val item = CustomerMeasurement(
+                            id = previous?.id ?: 0, customerId = customerId, garmentType = template.garmentType,
+                            measurementName = template.measurementName, measurementValue = value.trim(), unit = template.unit,
+                            note = previous?.note.orEmpty(), notebookName = previous?.notebookName.orEmpty(),
+                            notebookPage = previous?.notebookPage.orEmpty(), createdAt = previous?.createdAt ?: System.currentTimeMillis()
+                        )
                         if (previous == null) onAddMeasurement(item) else onUpdateMeasurement(item)
                     }
                 }
-                if (newName.isNotBlank()) onAddMeasurement(CustomerMeasurement(customerId = customerId, garmentType = garmentType.trim(), measurementName = newName.trim(), measurementValue = newValue.trim(), unit = newUnit.ifBlank { "سانتی‌متر" }, note = newNote.trim(), notebookName = newNotebookName.trim().ifBlank { selectedCustomer?.notebookName.orEmpty() }, notebookPage = newNotebookPage.trim().ifBlank { selectedCustomer?.notebookPage.orEmpty() }))
-                templateValues = emptyMap(); newName = ""; newValue = ""; newNote = ""; newNotebookName = ""; newNotebookPage = ""
-            }, enabled = selectedCustomerId != null && garmentType.isNotBlank() && (matchingTemplates.isNotEmpty() || newName.isNotBlank()), modifier = Modifier.fillMaxWidth()) {
-                Text("ذخیره همه اندازه‌ها و تغییرات")
+                if (newName.isNotBlank()) {
+                    onAddMeasurement(CustomerMeasurement(
+                        customerId = customerId, garmentType = garmentType.trim(), measurementName = newName.trim(),
+                        measurementValue = newValue.trim(), unit = newUnit.ifBlank { "سانتی‌متر" }
+                    ))
+                }
+                bodyAnalysisOptions.forEach { option ->
+                    val previous = customerMeasurements.firstOrNull { it.garmentType == "آنالیز اندام" && it.measurementName == option }
+                    val selected = option in analysisSelection
+                    if (previous == null && selected) {
+                        onAddMeasurement(CustomerMeasurement(customerId = customerId, garmentType = "آنالیز اندام", measurementName = option, measurementValue = "دارای ایراد", unit = ""))
+                    } else if (previous != null && previous.measurementValue != if (selected) "دارای ایراد" else "") {
+                        onUpdateMeasurement(previous.copy(measurementValue = if (selected) "دارای ایراد" else ""))
+                    }
+                }
+                templateValues = emptyMap(); newName = ""; newValue = ""
+            }, enabled = selectedCustomerId != null && (
+                (garmentType.isNotBlank() && (matchingTemplates.isNotEmpty() || newName.isNotBlank())) ||
+                    analysisSelection.isNotEmpty() || customerMeasurements.any { it.garmentType == "آنالیز اندام" && it.measurementValue.isNotBlank() }
+                ), modifier = Modifier.fillMaxWidth()) {
+                Text("ذخیره اندازه‌ها و آنالیز اندام")
             }
             HorizontalDivider()
             Text("سوابق اندازه‌گیری ${selectedCustomer?.fullName ?: "مشتری"}", style = MaterialTheme.typography.titleMedium)
-            if (customerMeasurements.isEmpty()) Text("هنوز اندازه‌ای برای این مشتری ثبت نشده است.")
-            customerMeasurements.sortedByDescending { it.createdAt }.forEach { item ->
+            if (regularMeasurements.isEmpty() && analysisSelection.isEmpty()) Text("هنوز اندازه یا آنالیزی برای این مشتری ثبت نشده است.")
+            if (analysisSelection.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("آنالیز اندام ثبت‌شده", fontWeight = FontWeight.SemiBold)
+                        Text(analysisSelection.joinToString("، "))
+                    }
+                }
+            }
+            regularMeasurements.sortedByDescending { it.createdAt }.forEach { item ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("${item.garmentType.ifBlank { "عمومی" }} — ${item.measurementName}: ${item.measurementValue} ${item.unit}")
                         Text("تاریخ ثبت: ${JalaliDate.dateOf(item.createdAt)}", style = MaterialTheme.typography.bodySmall)
-                        if (item.notebookName.isNotBlank() || item.notebookPage.isNotBlank()) Text("محل ثبت: دفتر ${item.notebookName.ifBlank { "—" }}، صفحه ${item.notebookPage.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
-                        if (item.note.isNotBlank()) Text(item.note, style = MaterialTheme.typography.bodySmall)
                         Text("برای ویرایش مقدار، نوع لباس را بالا انتخاب کن؛ فیلد مربوطه را تغییر بده و ذخیره را بزن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
