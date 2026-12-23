@@ -53,9 +53,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.room.withTransaction
 import ir.mostafavi.sewing.data.*
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
