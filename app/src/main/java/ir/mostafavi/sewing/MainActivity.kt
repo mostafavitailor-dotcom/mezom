@@ -2834,7 +2834,6 @@ OutlinedTextField(
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("انصراف") } }
         )
     }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
