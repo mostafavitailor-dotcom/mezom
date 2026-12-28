@@ -4350,6 +4350,7 @@ private fun GarmentWorkflowScreen(
     var editFabric by remember { mutableStateOf("") }
     var editDetails by remember { mutableStateOf("") }
     var editGarmentWage by remember { mutableStateOf("") }
+    var editCuttingDate by remember { mutableStateOf("") }
     var editFirstFittingDate by remember { mutableStateOf("") }
     var editSecondFittingDate by remember { mutableStateOf("") }
     var editThirdFittingDate by remember { mutableStateOf("") }
@@ -4653,6 +4654,7 @@ private fun GarmentWorkflowScreen(
                                 editDetails = garment.details
                                 editGarmentWage = garment.wageToman.toString()
                                 editGarmentPhoto = garment.photoUri
+                                editCuttingDate = garment.cuttingDateJalali
                                 editFirstFittingDate = garment.firstFittingDateJalali
                                 editSecondFittingDate = garment.secondFittingDateJalali
                                 editThirdFittingDate = garment.thirdFittingDateJalali
@@ -4810,8 +4812,8 @@ private fun GarmentWorkflowScreen(
                     Text("تغییر اجرت این لباس، جمع اجرت و مانده حساب سفارش را به‌روزرسانی می‌کند.", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(enabled = editGarmentName.isNotBlank() && MoneyInput.parseNonNegative(editGarmentWage) != null && (editFirstFittingDate.isBlank() || JalaliDate.normalize(editFirstFittingDate) != null) && (editSecondFittingDate.isBlank() || JalaliDate.normalize(editSecondFittingDate) != null) && (editThirdFittingDate.isBlank() || JalaliDate.normalize(editThirdFittingDate) != null), onClick = {
-                onUpdateGarment(target.copy(garmentName = editGarmentName.trim(), fabric = editFabric.trim(), details = editDetails.trim(), wageToman = MoneyInput.parseNonNegative(editGarmentWage)!!, firstFittingDateJalali = if (editFirstFittingDate.isBlank()) "" else JalaliDate.normalize(editFirstFittingDate).orEmpty(), secondFittingDateJalali = if (editSecondFittingDate.isBlank()) "" else JalaliDate.normalize(editSecondFittingDate).orEmpty(), thirdFittingDateJalali = if (editThirdFittingDate.isBlank()) "" else JalaliDate.normalize(editThirdFittingDate).orEmpty(), photoUri = editGarmentPhoto))
+            confirmButton = { TextButton(enabled = editGarmentName.isNotBlank() && MoneyInput.parseNonNegative(editGarmentWage) != null && (editCuttingDate.isBlank() || JalaliDate.normalize(editCuttingDate) != null) && (editFirstFittingDate.isBlank() || JalaliDate.normalize(editFirstFittingDate) != null) && (editSecondFittingDate.isBlank() || JalaliDate.normalize(editSecondFittingDate) != null) && (editThirdFittingDate.isBlank() || JalaliDate.normalize(editThirdFittingDate) != null), onClick = {
+                onUpdateGarment(target.copy(garmentName = editGarmentName.trim(), fabric = editFabric.trim(), details = editDetails.trim(), wageToman = MoneyInput.parseNonNegative(editGarmentWage)!!, firstFittingDateJalali = if (editFirstFittingDate.isBlank()) "" else JalaliDate.normalize(editFirstFittingDate).orEmpty(), secondFittingDateJalali = if (editSecondFittingDate.isBlank()) "" else JalaliDate.normalize(editSecondFittingDate).orEmpty(), thirdFittingDateJalali = if (editThirdFittingDate.isBlank()) "" else JalaliDate.normalize(editThirdFittingDate).orEmpty(), cuttingDateJalali = if (editCuttingDate.isBlank()) "" else JalaliDate.normalize(editCuttingDate).orEmpty(), photoUri = editGarmentPhoto))
                 editGarmentTarget = null
             }) { Text("ذخیره تغییرات") } },
             dismissButton = { TextButton(onClick = { editGarmentTarget = null }) { Text("انصراف") } }
@@ -6131,7 +6133,10 @@ private fun FittingDeliveryReminderScreen(
                 val customerLabel = "${customer?.fullName.orEmpty()} • ${garment.garmentName} • ${order.title}"
                 if (dueDate != null) {
                     fun suggested(offset: Int): String = (JalaliDate.shiftDays(dueDate, -offset) ?: dueDate).let { if (it < today) today else it }
-                    if (stageIndex in 0..3) add(FittingDeliveryReminderRow(suggested(14), "برش پیشنهادی", customerLabel, false))
+                    if (stageIndex in 0..3) {
+                        val cuttingDate = JalaliDate.normalize(garment.cuttingDateJalali) ?: suggested(14)
+                        add(FittingDeliveryReminderRow(cuttingDate, if (garment.cuttingDateJalali.isBlank()) "برش پیشنهادی" else "برش", customerLabel, cuttingDate < today))
+                    }
                     listOf(
                         Triple(garment.firstFittingDateJalali, "پرو اول", 4 to 10),
                         Triple(garment.secondFittingDateJalali, "پرو دوم", 5 to 7),
@@ -6160,7 +6165,7 @@ private fun FittingDeliveryReminderScreen(
                 fun suggested(offset: Int): String =
                     (JalaliDate.shiftDays(dueDate, -offset) ?: dueDate).let { if (it < today) today else it }
                 if (stageIndex in 0..3) {
-                    add(Triple(suggested(14), "برش", garment))
+                    add(Triple(JalaliDate.normalize(garment.cuttingDateJalali) ?: suggested(14), "برش", garment))
                 }
                 if (stageIndex in 0..4) {
                     add(Triple(JalaliDate.normalize(garment.firstFittingDateJalali) ?: suggested(10), "پرو اول", garment))
