@@ -2275,7 +2275,7 @@ private fun OrderScreen(
     var editPhotoTargetIndex by remember { mutableIntStateOf(-1) }
     var pendingEditGarmentCameraUri by remember { mutableStateOf<Uri?>(null) }
     var pendingGarmentCameraUri by remember { mutableStateOf<Uri?>(null) }
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             val targetIndex = photoTargetIndex
@@ -2583,7 +2583,7 @@ private fun OrderScreen(
                     }
                     OutlinedTextField(value = draft.otherCostDescription, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostDescription = value) } }, label = { Text("توضیحات هزینه‌های داخلی؛ بابت چه موردی؟") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { photoTargetIndex = index; photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { photoTargetIndex = index; photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f)) {
                             Text("انتخاب از گالری")
                         }
                         OutlinedButton(onClick = {
