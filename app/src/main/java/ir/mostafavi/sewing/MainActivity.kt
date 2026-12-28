@@ -1999,6 +1999,7 @@ private fun MeasurementScreen(
     var newValue by remember { mutableStateOf("") }
     var newUnit by remember { mutableStateOf("سانتی‌متر") }
     var templateValues by remember(selectedCustomerId, garmentType) { mutableStateOf(emptyMap<Long, String>()) }
+    val matchingTemplates = templates.filter { it.garmentType.equals(garmentType.trim(), ignoreCase = true) }
     var voiceTranscript by remember { mutableStateOf("") }
     var voiceMessage by remember { mutableStateOf("") }
     val voiceInputLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -2041,7 +2042,6 @@ private fun MeasurementScreen(
         .filter { it.garmentType == "آنالیز اندام" && it.measurementValue == "دارای ایراد" }
         .map { it.measurementName }.toSet()
     val regularMeasurements = customerMeasurements.filter { it.garmentType != "آنالیز اندام" && it.measurementValue.isNotBlank() }
-    val matchingTemplates = templates.filter { it.garmentType.equals(garmentType.trim(), ignoreCase = true) }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("اندازه‌گیری مشتری", style = MaterialTheme.typography.titleLarge)
