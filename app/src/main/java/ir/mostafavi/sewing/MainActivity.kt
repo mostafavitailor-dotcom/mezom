@@ -47,6 +47,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -1973,6 +1975,7 @@ private fun MeasurementScreen(
     var customerSearchText by remember { mutableStateOf("") }
     var garmentType by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
+    val newNameFocusRequester = remember { FocusRequester() }
     var newValue by remember { mutableStateOf("") }
     var newUnit by remember { mutableStateOf("سانتی‌متر") }
     var templateValues by remember(selectedCustomerId, garmentType) { mutableStateOf(emptyMap<Long, String>()) }
@@ -2073,7 +2076,7 @@ private fun MeasurementScreen(
                 }
             }
             Text("افزودن فیلد اندازه جدید", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(newName, { newName = it }, label = { Text("نام اندازه؛ مثلاً دور مچ") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(newName, { newName = it }, label = { Text("نام اندازه؛ مثلاً دور مچ") }, modifier = Modifier.fillMaxWidth().focusRequester(newNameFocusRequester), singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(newValue, { newValue = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مقدار") }, modifier = Modifier.weight(1f), singleLine = true)
                 OutlinedTextField(newUnit, { newUnit = it }, label = { Text("واحد") }, modifier = Modifier.weight(1f), singleLine = true)
@@ -2108,7 +2111,7 @@ private fun MeasurementScreen(
                         onUpdateMeasurement(previous.copy(measurementValue = if (selected) "دارای ایراد" else ""))
                     }
                 }
-                templateValues = emptyMap(); newName = ""; newValue = ""
+                templateValues = emptyMap(); newName = ""; newValue = ""; newNameFocusRequester.requestFocus()
             }, enabled = selectedCustomerId != null && (
                 (garmentType.isNotBlank() && (matchingTemplates.isNotEmpty() || newName.isNotBlank())) ||
                     analysisSelection.isNotEmpty() || customerMeasurements.any { it.garmentType == "آنالیز اندام" && it.measurementValue.isNotBlank() }
