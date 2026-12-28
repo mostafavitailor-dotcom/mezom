@@ -6150,7 +6150,7 @@ private fun FittingDeliveryReminderScreen(
     // Build a practical daily workload plan. Explicit fitting dates take priority;
     // missing dates are suggested backwards from the delivery deadline and never
     // silently saved over the user's data.
-    val plannedTasks = buildList {
+    val dailyStatus = buildList {
         orders.forEach { order ->
             val dueDate = JalaliDate.normalize(order.dueDateJalali) ?: return@forEach
             val orderGarments = garments.filter { it.orderId == order.id }
