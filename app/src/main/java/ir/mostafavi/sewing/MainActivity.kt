@@ -595,6 +595,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             payments = payments,
+                             garments = garments,
                             repairPayments = repairPayments,
                             repairs = repairs,
                             expenses = expenses,
@@ -1080,6 +1081,7 @@ private fun MainMenuDashboard(
     orders: List<SewingOrder>,
     garments: List<Garment>,
     payments: List<Payment>,
+     garments: List<Garment>,
     repairPayments: List<RepairPayment>,
     expenses: List<Expense>,
     staffPayments: List<StaffPayment>,
