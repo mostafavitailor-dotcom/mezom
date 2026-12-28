@@ -880,7 +880,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(padding)
                         )
                         5 -> FittingDeliveryReminderScreen(
-                            orders = orders, garments = garments, customers = customers, payments = payments,
+                            orders = orders, garments = garments, customers = customers,
                             modifier = Modifier.padding(padding)
                         )
                         9 -> WorkCalendarScreen(orders, garments, customers, Modifier.padding(padding))
@@ -3598,6 +3598,31 @@ private fun PaymentScreen(
             }
         }
 
+        val outstandingOrders = orders.mapNotNull { order ->
+            val customer = customers.firstOrNull { it.id == order.customerId }
+            val totalDue = safeTomanTotal(listOf(order.wageToman, order.suppliesCostToman))
+            val totalPaid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
+            val balance = safeTomanSubtract(totalDue, totalPaid)
+            if (balance > 0L) Triple(order, customer, balance) else null
+        }.sortedByDescending { it.third }
+        Text("پیگیری مانده حساب مشتریان", style = MaterialTheme.typography.titleMedium)
+        Text("این بخش سفارش‌هایی را نشان می‌دهد که هنوز مبلغی از آن‌ها دریافت نشده است.", style = MaterialTheme.typography.bodySmall)
+        if (outstandingOrders.isEmpty()) {
+            Text("در حال حاضر سفارش دارای مانده حساب وجود ندارد.")
+        } else {
+            outstandingOrders.forEach { (order, customer, balance) ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(customer?.fullName ?: "مشتری نامشخص", fontWeight = FontWeight.SemiBold)
+                            Text(order.title, style = MaterialTheme.typography.bodySmall)
+                            Text("مانده: ${"%,d".format(balance)} تومان", color = MaterialTheme.colorScheme.error)
+                        }
+                        OutlinedButton(onClick = { selectedOrderId = order.id; orderSearch = "" }) { Text("ثبت پرداخت") }
+                    }
+                }
+            }
+        }
         OutlinedTextField(
             value = orderSearch,
             onValueChange = { orderSearch = it },
@@ -6103,24 +6128,13 @@ private fun FittingDeliveryReminderScreen(
     orders: List<SewingOrder>,
     garments: List<Garment>,
     customers: List<Customer>,
-    payments: List<Payment>,
     modifier: Modifier = Modifier
 ) {
     val today = JalaliDate.today()
-    val context = LocalContext.current
     val rows = buildList {
         orders.forEach { order ->
             val customer = customers.firstOrNull { it.id == order.customerId }
             val related = garments.filter { it.orderId == order.id }
-            val paid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
-            val remaining = safeTomanSubtract(order.wageToman, paid).coerceAtLeast(0L)
-            if (remaining > 0L) {
-                add(FittingDeliveryReminderRow(
-                    today, "پیگیری مانده حساب",
-                    "${customer?.fullName.orEmpty()} • ${order.title} • مانده: ${"%,d".format(remaining)} تومان",
-                    false, customer?.phone.orEmpty(), remaining
-                ))
-            }
             val active = related.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }
             val due = JalaliDate.normalize(order.dueDateJalali)
             if (due != null && (related.isEmpty() || active.isNotEmpty())) {
@@ -6159,13 +6173,6 @@ private fun FittingDeliveryReminderScreen(
                             }
                             Text(item.detail)
                             Text("تاریخ: ${item.date}", color = if (item.overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                            if (item.title == "پیگیری مانده حساب" && item.phone.isNotBlank()) {
-                                OutlinedButton(onClick = {
-                                    val smsText = "سلام، یادآوری مانده حساب سفارش شما از مزون مصطفوی به مبلغ ${"%,d".format(item.debtAmountToman)} تومان. با سپاس"
-                                    val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${item.phone}")).apply { putExtra("sms_body", smsText) }
-                                    runCatching { context.startActivity(sms) }
-                                }) { Text("ارسال پیامک یادآوری بدهی") }
-                            }
                         }
                     }
                 }
