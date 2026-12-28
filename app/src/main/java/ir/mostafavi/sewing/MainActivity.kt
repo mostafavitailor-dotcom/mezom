@@ -2662,40 +2662,15 @@ private fun OrderScreen(
                 }
             }
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !orderHistoryLastMonthOnly,
-                onClick = { orderHistoryLastMonthOnly = false },
-                label = { Text("همه سفارش‌ها") }
-            )
-            FilterChip(
-                selected = orderHistoryLastMonthOnly,
-                onClick = { orderHistoryLastMonthOnly = true },
-                label = { Text("ماه گذشته") }
-            )
-        }
-        val nowForHistory = System.currentTimeMillis()
-        val currentMonthStart = java.util.Calendar.getInstance().apply {
-            timeInMillis = nowForHistory
-            set(java.util.Calendar.DAY_OF_MONTH, 1)
-            set(java.util.Calendar.HOUR_OF_DAY, 0)
-            set(java.util.Calendar.MINUTE, 0)
-            set(java.util.Calendar.SECOND, 0)
-            set(java.util.Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val previousMonthStart = java.util.Calendar.getInstance().apply {
-            timeInMillis = currentMonthStart
-            add(java.util.Calendar.MONTH, -1)
-        }.timeInMillis
+
+
         val historyQuery = orderHistorySearch.trim()
         val latestOrderId = orders.maxByOrNull { it.createdAt }?.id
         val matchingOrderGarments = orders.flatMap { order ->
             val customer = customers.firstOrNull { it.id == order.customerId }
             val customerNameForSearch = customer?.fullName.orEmpty()
             val customerPhoneForSearch = customer?.phone.orEmpty()
-            val dateMatches = !orderHistoryLastMonthOnly ||
-                (order.createdAt in previousMonthStart until currentMonthStart)
-            if (!dateMatches) emptyList() else garments
+            garments
                 .filter { it.orderId == order.id }
                 .filter { garment ->
                     if (historyQuery.isBlank()) order.id == latestOrderId
