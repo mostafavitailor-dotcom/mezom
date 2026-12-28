@@ -6127,40 +6127,61 @@ private fun FittingDeliveryReminderScreen(
             }
             active.forEach { garment ->
                 val stageIndex = GarmentWorkflowStages.indexOf(garment.stage)
-                val fittings = listOf(
-                    Triple(garment.firstFittingDateJalali, "پرو اول", 4),
-                    Triple(garment.secondFittingDateJalali, "پرو دوم", 5),
-                    Triple(garment.thirdFittingDateJalali, "پرو سوم", 6)
-                )
-                fittings.forEach { (raw, label, stage) ->
-                    val date = JalaliDate.normalize(raw)
-                    if (date != null && stageIndex <= stage) {
-                        add(FittingDeliveryReminderRow(date, label, "${customer?.fullName.orEmpty()} • ${garment.garmentName} • ${order.title}${customer?.phone?.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()}", date < today))
+                val dueDate = due
+                val customerLabel = "${customer?.fullName.orEmpty()} • ${garment.garmentName} • ${order.title}"
+                if (dueDate != null) {
+                    fun suggested(offset: Int): String = (JalaliDate.shiftDays(dueDate, -offset) ?: dueDate).let { if (it < today) today else it }
+                    if (stageIndex in 0..3) add(FittingDeliveryReminderRow(suggested(14), "برش پیشنهادی", customerLabel, false))
+                    listOf(
+                        Triple(garment.firstFittingDateJalali, "پرو اول", 4 to 10),
+                        Triple(garment.secondFittingDateJalali, "پرو دوم", 5 to 7),
+                        Triple(garment.thirdFittingDateJalali, "پرو سوم", 6 to 4)
+                    ).forEach { (raw, label, stageAndOffset) ->
+                        if (stageIndex <= stageAndOffset.first) {
+                            val date = JalaliDate.normalize(raw) ?: suggested(stageAndOffset.second)
+                            add(FittingDeliveryReminderRow(date, if (raw.isBlank()) "$label (پیشنهادی)" else label, customerLabel, date < today))
+                        }
                     }
+                    if (stageIndex in 0..7) add(FittingDeliveryReminderRow(suggested(1), "آماده‌سازی تحویل (پیشنهادی)", customerLabel, false))
                 }
             }
         }
     }.sortedWith(compareBy<FittingDeliveryReminderRow> { it.date }.thenBy { it.title })
-    val dailyStatus = orders.mapNotNull { order ->
-        val dueDate = JalaliDate.normalize(order.dueDateJalali) ?: return@mapNotNull null
-        if (dueDate < today) return@mapNotNull null
-        val orderGarments = garments.filter { it.orderId == order.id }
-        val activeGarments = orderGarments.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }
-        val stageIndexes = activeGarments.map { GarmentWorkflowStages.indexOf(it.stage) }
-        Triple(
-            dueDate,
-            order.id,
-            Triple(
-                1,
-                stageIndexes.count { it in 4..6 },
-                stageIndexes.count { it >= 3 }
-            )
-        )
-    }.groupBy { it.first }.toSortedMap().map { (date, entries) ->
-        val uniqueOrders = entries.map { it.second }.distinct().size
-        val fittingCount = entries.sumOf { it.third.second }
-        val cutCount = entries.sumOf { it.third.third }
-        Triple(date, uniqueOrders, fittingCount to cutCount)
+    // Build a practical daily workload plan. Explicit fitting dates take priority;
+    // missing dates are suggested backwards from the delivery deadline and never
+    // silently saved over the user's data.
+    val plannedTasks = buildList {
+        orders.forEach { order ->
+            val dueDate = JalaliDate.normalize(order.dueDateJalali) ?: return@forEach
+            val orderGarments = garments.filter { it.orderId == order.id }
+                .filterNot { GarmentWorkflowStages.isDelivered(it.stage) }
+            orderGarments.forEach { garment ->
+                val stageIndex = GarmentWorkflowStages.indexOf(garment.stage)
+                fun suggested(offset: Int): String =
+                    (JalaliDate.shiftDays(dueDate, -offset) ?: dueDate).let { if (it < today) today else it }
+                if (stageIndex in 0..3) {
+                    add(Triple(suggested(14), "برش", garment))
+                }
+                if (stageIndex in 0..4) {
+                    add(Triple(JalaliDate.normalize(garment.firstFittingDateJalali) ?: suggested(10), "پرو اول", garment))
+                }
+                if (stageIndex in 0..5) {
+                    add(Triple(JalaliDate.normalize(garment.secondFittingDateJalali) ?: suggested(7), "پرو دوم", garment))
+                }
+                if (stageIndex in 0..6) {
+                    add(Triple(JalaliDate.normalize(garment.thirdFittingDateJalali) ?: suggested(4), "پرو سوم", garment))
+                }
+                if (stageIndex in 0..7) {
+                    add(Triple(suggested(1), "آماده‌سازی تحویل", garment))
+                }
+            }
+        }
+    }.filter { it.first >= today }.groupBy { it.first }.toSortedMap().map { (date, tasks) ->
+        val relatedOrderIds = tasks.mapNotNull { task -> garments.firstOrNull { it.id == task.third.id }?.orderId }.distinct()
+        val cuttingCount = tasks.count { it.second == "برش" }
+        val fittingCount = tasks.count { it.second.startsWith("پرو") }
+        val readyCount = tasks.count { it.second == "آماده‌سازی تحویل" }
+        Triple(date, relatedOrderIds.size, listOf(cuttingCount, fittingCount, readyCount))
     }
     val todayRows = rows.filter { it.date == today }
     val overdueRows = rows.filter { it.date < today }
@@ -6180,17 +6201,19 @@ private fun FittingDeliveryReminderScreen(
                 Text("مجموع موارد ثبت‌شده: ${rows.size}")
             }
         }
-        Text("برنامه روزانه سفارش‌ها تا آخرین موعد تحویل", style = MaterialTheme.typography.titleMedium)
+        Text("برنامه پیشنهادی کارگاه تا آخرین موعد تحویل", style = MaterialTheme.typography.titleMedium)
+        Text("تاریخ‌های خالی به‌صورت پیشنهادی از موعد تحویل محاسبه می‌شوند؛ تاریخ‌های پروی ثبت‌شده بر پیشنهاد خودکار اولویت دارند. پیشنهادها خودکار ذخیره نمی‌شوند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (dailyStatus.isEmpty()) {
-            Text("برای روزهای آینده موعد تحویلی ثبت نشده است.")
+            Text("برای سفارش‌های فعال، موعد تحویل معتبر ثبت نشده است.")
         } else {
             dailyStatus.forEach { (date, orderCount, stageCounts) ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(date, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text("تعداد سفارش‌ها: $orderCount")
-                        Text("لباس‌های در مرحله پرو: ${stageCounts.first}")
-                        Text("لباس‌های رسیده به مرحله برش یا بعد از آن: ${stageCounts.second}")
+                        Text("کارهای برش برنامه‌ریزی‌شده: ${stageCounts[0]}")
+                        Text("کارهای پرو برنامه‌ریزی‌شده: ${stageCounts[1]}")
+                        Text("لباس‌های نیازمند آماده‌سازی تحویل: ${stageCounts[2]}")
                     }
                 }
             }
