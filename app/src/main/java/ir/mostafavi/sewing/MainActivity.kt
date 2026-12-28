@@ -6326,6 +6326,11 @@ private fun FittingDeliveryReminderScreen(
     val todayRows = rows.filter { it.date == today }
     val overdueRows = rows.filter { it.date < today }
     val upcomingRows = rows.filter { it.date > today }
+    val scheduledOrderCount = orders.count { order ->
+        val related = garments.filter { it.orderId == order.id }
+        JalaliDate.normalize(order.dueDateJalali) != null &&
+            (related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) })
+    }
     val lastReminderDate = rows.maxOfOrNull { it.date }
     val visibleRows = if (selectedReminderDate.isBlank()) rows else rows.filter { it.date == selectedReminderDate }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -6336,9 +6341,10 @@ private fun FittingDeliveryReminderScreen(
                 Text("خلاصه خودکار وضعیت سفارش‌ها", style = MaterialTheme.typography.titleMedium)
                 Text("بازه بررسی: از امروز تا آخرین موعد ثبت‌شده ${lastReminderDate ?: "—"}")
                 Text("موارد سررسید امروز: ${todayRows.size}")
-                Text("موارد آینده: ${upcomingRows.size}")
+                Text("یادآوری‌های آینده (مراحل و موعدها): ${upcomingRows.size}")
                 Text("موارد معوق: ${overdueRows.size}", color = if (overdueRows.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                Text("مجموع موارد ثبت‌شده: ${rows.size}")
+                Text("مجموع یادآوری‌های برنامه‌ریزی‌شده: ${rows.size}")
+                Text("تعداد سفارش‌های دارای یادآوری: $scheduledOrderCount")
             }
         }
         Text("برنامه پیشنهادی کارگاه تا آخرین موعد تحویل", style = MaterialTheme.typography.titleMedium)
