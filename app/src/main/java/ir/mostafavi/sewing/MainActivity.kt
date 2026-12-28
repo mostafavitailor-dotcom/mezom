@@ -2067,7 +2067,7 @@ private fun MeasurementScreen(
                     val value = templateValues[template.id] ?: previous?.measurementValue.orEmpty()
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            OutlinedTextField(value, { templateValues = templateValues + (template.id to it) }, label = { Text(template.measurementName) }, suffix = { Text(template.unit) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(value, { templateValues = templateValues + (template.id to it) }, label = { Text(template.measurementName) }, suffix = { Text(template.unit) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), singleLine = true)
                         }
                     }
                 }
