@@ -2072,7 +2072,7 @@ private fun MeasurementScreen(
         .filter { it.garmentType == "آنالیز اندام" && it.measurementValue == "دارای ایراد" }
         .map { it.measurementName }.toSet()
     val regularMeasurements = customerMeasurements.filter { it.garmentType != "آنالیز اندام" && it.measurementValue.isNotBlank() }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState(), enabled = true), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("اندازه‌گیری مشتری", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = onBack) { Text("بازگشت") }
