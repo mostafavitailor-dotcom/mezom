@@ -1971,7 +1971,7 @@ private fun MeasurementScreen(
         "کتف", "سینه", "شکم", "پهلو", "باسن",
         "فرم کلی بدن — روبه‌جلو", "فرم کلی بدن — روبه‌پشت"
     )
-    var selectedCustomerId by remember(customers) { mutableStateOf(customers.firstOrNull()?.id) }
+    var selectedCustomerId by remember(measurements, customers) { mutableStateOf(measurements.maxByOrNull { it.createdAt }?.customerId?.takeIf { id -> customers.any { it.id == id } }) }
     var customerSearchText by remember { mutableStateOf("") }
     var garmentType by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
@@ -2688,6 +2688,7 @@ private fun OrderScreen(
             add(java.util.Calendar.MONTH, -1)
         }.timeInMillis
         val historyQuery = orderHistorySearch.trim()
+        val latestOrderId = orders.maxByOrNull { it.createdAt }?.id
         val matchingOrderGarments = orders.flatMap { order ->
             val customer = customers.firstOrNull { it.id == order.customerId }
             val customerNameForSearch = customer?.fullName.orEmpty()
@@ -2697,8 +2698,8 @@ private fun OrderScreen(
             if (!dateMatches) emptyList() else garments
                 .filter { it.orderId == order.id }
                 .filter { garment ->
-                    historyQuery.isBlank() ||
-                        garment.garmentName.contains(historyQuery, ignoreCase = true) ||
+                    if (historyQuery.isBlank()) order.id == latestOrderId
+                    else garment.garmentName.contains(historyQuery, ignoreCase = true) ||
                         garment.fabric.contains(historyQuery, ignoreCase = true) ||
                         garment.details.contains(historyQuery, ignoreCase = true) ||
                         customerNameForSearch.contains(historyQuery, ignoreCase = true) ||
@@ -2711,9 +2712,10 @@ private fun OrderScreen(
         val matchingCustomerNames = matchingOrderGarments.mapNotNull { (order, _) ->
             customers.firstOrNull { it.id == order.customerId }?.fullName
         }.distinct()
-        if (historyQuery.isBlank()) {
-            Text("برای نمایش سوابق سفارش‌ها، نام مشتری یا مشخصات لباس را جست‌وجو کن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
+        if (historyQuery.isBlank() && latestOrderId != null) {
+            Text("آخرین سفارش ثبت‌شده", style = MaterialTheme.typography.titleMedium)
+        }
+        if (historyQuery.isNotBlank() || latestOrderId != null) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("تعداد لباس‌های پیدا‌شده: ${matchingOrderGarments.size}", style = MaterialTheme.typography.titleMedium)
