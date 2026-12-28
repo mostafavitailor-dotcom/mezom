@@ -44,6 +44,7 @@ data class Garment(
     @ColumnInfo(defaultValue = "''") val firstFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val secondFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val thirdFittingDateJalali: String = "",
+    @ColumnInfo(defaultValue = "''") val cuttingDateJalali: String = "",
     @ColumnInfo(defaultValue = "0") val suppliesCostToman: Long = 0,
     @ColumnInfo(defaultValue = "''") val suppliesCostDescription: String = "",
     @ColumnInfo(defaultValue = "0") val laborCostToman: Long = 0,
