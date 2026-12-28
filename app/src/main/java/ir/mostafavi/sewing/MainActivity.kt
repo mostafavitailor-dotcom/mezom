@@ -325,7 +325,7 @@ class MainActivity : ComponentActivity() {
                             onOpenMeasurements = { tab = 10 }
                         )
                         1 -> OrderScreen(
-                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, patternCovers, sewingPatterns, staffPayments, staffCommissions, staffMembers, activeRates, activeRateSheet, Modifier.padding(padding),
+                            customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, customerMeasurements, patternCovers, sewingPatterns, staffPayments, staffCommissions, staffMembers, activeRates, activeRateSheet, Modifier.padding(padding),
                             onSave = { customerId, garmentDrafts, description, due, advance, advanceMethod, initialStage, orderDate, advanceDate, deliveredDate ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
@@ -2205,6 +2205,7 @@ private fun OrderScreen(
     orderChangeHistory: List<OrderChangeHistory>,
     paymentHistory: List<PaymentHistory>,
     orderMeasurementSnapshots: List<OrderMeasurementSnapshot>,
+    customerMeasurements: List<CustomerMeasurement>,
     patternCovers: List<PatternCover>,
     sewingPatterns: List<SewingPattern>,
     staffPayments: List<StaffPayment>,
@@ -2416,6 +2417,22 @@ private fun OrderScreen(
         }
         if (selectedId != null) {
             Text("مشتری سفارش: $customerName", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            val savedMeasurements = customerMeasurements.filter { it.customerId == selectedId && it.measurementValue.isNotBlank() }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("پرونده اندازه‌های ذخیره‌شده مشتری", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    if (savedMeasurements.isEmpty()) {
+                        Text("هنوز اندازه‌ای برای این مشتری ثبت نشده است. می‌توانی از صفحه «اندازه‌گیری مشتری» اندازه‌ها را یک‌بار ثبت کنی.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("تعداد اندازه‌های ثبت‌شده: ${savedMeasurements.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        savedMeasurements.groupBy { it.garmentType.ifBlank { "عمومی" } }.forEach { (type, entries) ->
+                            Text(type, fontWeight = FontWeight.Medium)
+                            Text(entries.joinToString("، ") { "${it.measurementName}: ${it.measurementValue} ${it.unit}" }, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("این اندازه‌ها هنگام ذخیره سفارش، به‌صورت نسخه ثابت در پرونده همان سفارش ثبت می‌شوند؛ تغییر اندازه‌های مشتری در آینده، سفارش قبلی را تغییر نمی‌دهد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
         JalaliDatePickerField(value = orderDate, onValueChange = { orderDate = it }, label = "تاریخ واقعی ثبت سفارش")
         Text("برای سفارش‌های قدیمی، تاریخ نوشته‌شده در دفتر را وارد کن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
