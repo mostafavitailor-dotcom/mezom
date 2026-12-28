@@ -3,6 +3,7 @@ package ir.mostafavi.sewing
 import android.os.Bundle
 import android.net.Uri
 import android.content.Intent
+import android.speech.RecognizerIntent
 import android.provider.ContactsContract
 import android.widget.ImageView
 import android.graphics.BitmapFactory
@@ -1998,6 +1999,41 @@ private fun MeasurementScreen(
     var newValue by remember { mutableStateOf("") }
     var newUnit by remember { mutableStateOf("سانتی‌متر") }
     var templateValues by remember(selectedCustomerId, garmentType) { mutableStateOf(emptyMap<Long, String>()) }
+    var voiceTranscript by remember { mutableStateOf("") }
+    var voiceMessage by remember { mutableStateOf("") }
+    val voiceInputLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+        if (result.resultCode == android.app.Activity.RESULT_OK && spoken.isNotBlank()) {
+            voiceTranscript = spoken
+            val normalized = spoken
+                .replace('۰', '0').replace('۱', '1').replace('۲', '2').replace('۳', '3').replace('۴', '4')
+                .replace('۵', '5').replace('۶', '6').replace('۷', '7').replace('۸', '8').replace('۹', '9')
+                .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3').replace('٤', '4')
+                .replace('٥', '5').replace('٦', '6').replace('٧', '7').replace('٨', '8').replace('٩', '9')
+                .replace('،', ' ').replace(',', ' ').replace('؛', ' ')
+            val parsed = mutableMapOf<Long, String>()
+            matchingTemplates.forEach { template ->
+                val label = Regex.escape(template.measurementName.trim()).replace("\\ ", "\\s+")
+                val match = Regex("(?i)$label\\s*(?:به|:|=)?\\s*(\\d+(?:[./]\\d+)?)").find(normalized)
+                if (match != null) parsed[template.id] = match.groupValues[1].replace('/', '.')
+            }
+            if (parsed.isNotEmpty()) {
+                templateValues = templateValues + parsed
+                voiceMessage = "${parsed.size} اندازه شناسایی شد؛ قبل از ذخیره بررسی کنید."
+            } else {
+                val match = Regex("(.+?)\\s+(\\d+(?:[./]\\d+)?)").find(normalized)
+                if (match != null) {
+                    newName = match.groupValues[1].trim()
+                    newValue = match.groupValues[2].replace('/', '.')
+                    voiceMessage = "یک اندازه شناسایی شد؛ عنوان و مقدار را بررسی کنید."
+                } else {
+                    voiceMessage = "عدد و نام اندازه تشخیص داده نشد؛ دوباره واضح‌تر بگویید."
+                }
+            }
+        } else {
+            voiceMessage = "ورود صوتی انجام نشد؛ می‌توانید اندازه‌ها را دستی وارد کنید."
+        }
+    }
     var analysisSelectionOverride by remember(selectedCustomerId) { mutableStateOf<Set<String>?>(null) }
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
     val customerMeasurements = measurements.filter { it.customerId == selectedCustomerId }
@@ -2080,6 +2116,27 @@ private fun MeasurementScreen(
                 }
             }
             OutlinedTextField(garmentType, { garmentType = it }, label = { Text("نوع لباس؛ مثلاً شلوار، مانتو، شومیز") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "نام اندازه و عدد آن را بگویید؛ مثلاً دور کمر ۸۲")
+                            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                        }
+                        runCatching { voiceInputLauncher.launch(intent) }
+                            .onFailure { voiceMessage = "سرویس تشخیص گفتار روی گوشی در دسترس نیست؛ ورود دستی را استفاده کنید." }
+                    },
+                    enabled = selectedCustomerId != null
+                ) { Text("🎙 ورود صوتی اندازه‌ها") }
+            }
+            if (voiceTranscript.isNotBlank()) {
+                Text("متن شنیده‌شده: $voiceTranscript", style = MaterialTheme.typography.bodySmall)
+            }
+            if (voiceMessage.isNotBlank()) {
+                Text(voiceMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
             if (matchingTemplates.isNotEmpty()) {
                 Text("فیلدهای آماده این نوع لباس", style = MaterialTheme.typography.titleMedium)
                 matchingTemplates.forEach { template ->
