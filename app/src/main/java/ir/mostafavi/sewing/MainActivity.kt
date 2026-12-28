@@ -6138,6 +6138,27 @@ private fun FittingDeliveryReminderScreen(
             }
         }
     }.sortedWith(compareBy<FittingDeliveryReminderRow> { it.date }.thenBy { it.title })
+    val dailyStatus = orders.mapNotNull { order ->
+        val dueDate = JalaliDate.normalize(order.dueDateJalali) ?: return@mapNotNull null
+        if (dueDate < today) return@mapNotNull null
+        val orderGarments = garments.filter { it.orderId == order.id }
+        val activeGarments = orderGarments.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }
+        val stageIndexes = activeGarments.map { GarmentWorkflowStages.indexOf(it.stage) }
+        Triple(
+            dueDate,
+            order.id,
+            Triple(
+                1,
+                stageIndexes.count { it in 4..6 },
+                stageIndexes.count { it >= 3 }
+            )
+        )
+    }.groupBy { it.first }.toSortedMap().map { (date, entries) ->
+        val uniqueOrders = entries.map { it.second }.distinct().size
+        val fittingCount = entries.sumOf { it.third.second }
+        val cutCount = entries.sumOf { it.third.third }
+        Triple(date, uniqueOrders, fittingCount to cutCount)
+    }
     val todayRows = rows.filter { it.date == today }
     val overdueRows = rows.filter { it.date < today }
     val upcomingRows = rows.filter { it.date > today }
@@ -6154,6 +6175,21 @@ private fun FittingDeliveryReminderScreen(
                 Text("موارد آینده: ${upcomingRows.size}")
                 Text("موارد معوق: ${overdueRows.size}", color = if (overdueRows.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                 Text("مجموع موارد ثبت‌شده: ${rows.size}")
+            }
+        }
+        Text("برنامه روزانه سفارش‌ها تا آخرین موعد تحویل", style = MaterialTheme.typography.titleMedium)
+        if (dailyStatus.isEmpty()) {
+            Text("برای روزهای آینده موعد تحویلی ثبت نشده است.")
+        } else {
+            dailyStatus.forEach { (date, orderCount, stageCounts) ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(date, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("تعداد سفارش‌ها: $orderCount")
+                        Text("لباس‌های در مرحله پرو: ${stageCounts.first}")
+                        Text("لباس‌های رسیده به مرحله برش یا بعد از آن: ${stageCounts.second}")
+                    }
+                }
             }
         }
         Text("جست‌وجوی وضعیت در یک روز مشخص", style = MaterialTheme.typography.titleMedium)
