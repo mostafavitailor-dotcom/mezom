@@ -1969,6 +1969,35 @@ private fun buildCustomerReportHtml(
         </style></head><body>$body</body></html>"""
 }
 
+private fun parsePersianSpokenNumber(raw: String): String? {
+    val normalized = raw.trim()
+        .replace('۰', '0').replace('۱', '1').replace('۲', '2').replace('۳', '3').replace('۴', '4')
+        .replace('۵', '5').replace('۶', '6').replace('۷', '7').replace('۸', '8').replace('۹', '9')
+        .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3').replace('٤', '4')
+        .replace('٥', '5').replace('٦', '6').replace('٧', '7').replace('٨', '8').replace('٩', '9')
+        .replace("نیم", "نیم").replace("و", " و ")
+        .replace(Regex("\\s+"), " ").trim()
+    normalized.toDoubleOrNull()?.let { return normalized.replace('/', '.') }
+    val words = normalized.split(" ").filter { it.isNotBlank() && it != "و" }
+    if (words.isEmpty()) return null
+    val units = mapOf("صفر" to 0, "یک" to 1, "يک" to 1, "یه" to 1, "دو" to 2, "سه" to 3, "چهار" to 4, "پنج" to 5, "شش" to 6, "شیش" to 6, "هفت" to 7, "هشت" to 8, "نه" to 9)
+    val teens = mapOf("ده" to 10, "یازده" to 11, "دوازده" to 12, "سیزده" to 13, "چهارده" to 14, "پانزده" to 15, "شانزده" to 16, "هفده" to 17, "هجده" to 18, "هیجده" to 18, "نوزده" to 19)
+    val tens = mapOf("بیست" to 20, "سی" to 30, "چهل" to 40, "پنجاه" to 50, "شصت" to 60, "هفتاد" to 70, "هشتاد" to 80, "نود" to 90)
+    val hundreds = mapOf("صد" to 100, "یکصد" to 100, "يکصد" to 100, "دویست" to 200, "سیصد" to 300, "چهارصد" to 400, "پانصد" to 500, "ششصد" to 600, "هفتصد" to 700, "هشتصد" to 800, "نهصد" to 900)
+    var total = 0
+    for (word in words) {
+        val value = units[word] ?: teens[word] ?: tens[word] ?: hundreds[word] ?: return null
+        total += value
+    }
+    return total.takeIf { it in 0..999 }?.toString()
+}
+
+private fun normalizeMeasurementSpeechDigits(raw: String): String = raw
+    .replace('۰', '0').replace('۱', '1').replace('۲', '2').replace('۳', '3').replace('۴', '4')
+    .replace('۵', '5').replace('۶', '6').replace('۷', '7').replace('۸', '8').replace('۹', '9')
+    .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3').replace('٤', '4')
+    .replace('٥', '5').replace('٦', '6').replace('٧', '7').replace('٨', '8').replace('٩', '9')
+
 @Composable
 private fun MeasurementScreen(
     customers: List<Customer>,
@@ -2006,26 +2035,27 @@ private fun MeasurementScreen(
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
         if (result.resultCode == android.app.Activity.RESULT_OK && spoken.isNotBlank()) {
             voiceTranscript = spoken
-            val normalized = spoken
-                .replace('۰', '0').replace('۱', '1').replace('۲', '2').replace('۳', '3').replace('۴', '4')
-                .replace('۵', '5').replace('۶', '6').replace('۷', '7').replace('۸', '8').replace('۹', '9')
-                .replace('٠', '0').replace('١', '1').replace('٢', '2').replace('٣', '3').replace('٤', '4')
-                .replace('٥', '5').replace('٦', '6').replace('٧', '7').replace('٨', '8').replace('٩', '9')
+            val normalized = normalizeMeasurementSpeechDigits(spoken)
                 .replace('،', ' ').replace(',', ' ').replace('؛', ' ')
             val parsed = mutableMapOf<Long, String>()
             matchingTemplates.forEach { template ->
                 val label = Regex.escape(template.measurementName.trim()).replace("\\ ", "\\s+")
-                val match = Regex("(?i)$label\\s*(?:به|:|=)?\\s*(\\d+(?:[./]\\d+)?)").find(normalized)
-                if (match != null) parsed[template.id] = match.groupValues[1].replace('/', '.')
+                val match = Regex("(?i)$label\\s*(?:به|:|=)?\\s*([\\p{L}\\d\\s]+?)(?=\\s+(?:دور|قد|عرض|طول|کارور|به|و)\\s+|$)").find(normalized)
+                val value = match?.groupValues?.get(1)?.trim()?.let { candidate ->
+                    Regex("^(?:\\d+(?:[./]\\d+)?|[\\p{L}]+(?:\\s+و?\\s*[\\p{L}]+){0,4})$").matchEntire(candidate)
+                    parsePersianSpokenNumber(candidate)
+                }
+                if (value != null) parsed[template.id] = value
             }
             if (parsed.isNotEmpty()) {
                 templateValues = templateValues + parsed
                 voiceMessage = "${parsed.size} اندازه شناسایی شد؛ قبل از ذخیره بررسی کنید."
             } else {
-                val match = Regex("(.+?)\\s+(\\d+(?:[./]\\d+)?)").find(normalized)
-                if (match != null) {
+                val match = Regex("^(.+?)\\s+([\\p{L}\\d]+(?:\\s+و\\s*[\\p{L}]+){0,4})$").find(normalized)
+                val value = match?.groupValues?.get(2)?.let { parsePersianSpokenNumber(it) }
+                if (match != null && value != null) {
                     newName = match.groupValues[1].trim()
-                    newValue = match.groupValues[2].replace('/', '.')
+                    newValue = value
                     voiceMessage = "یک اندازه شناسایی شد؛ عنوان و مقدار را بررسی کنید."
                 } else {
                     voiceMessage = "عدد و نام اندازه تشخیص داده نشد؛ دوباره واضح‌تر بگویید."
