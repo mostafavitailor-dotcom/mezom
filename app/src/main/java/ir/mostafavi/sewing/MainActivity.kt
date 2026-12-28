@@ -6112,6 +6112,7 @@ private fun FittingDeliveryReminderScreen(
     modifier: Modifier = Modifier
 ) {
     val today = JalaliDate.today()
+    var selectedReminderDate by remember { mutableStateOf("") }
     val rows = buildList {
         orders.forEach { order ->
             val customer = customers.firstOrNull { it.id == order.customerId }
@@ -6137,15 +6138,39 @@ private fun FittingDeliveryReminderScreen(
             }
         }
     }.sortedWith(compareBy<FittingDeliveryReminderRow> { it.date }.thenBy { it.title })
+    val todayRows = rows.filter { it.date == today }
+    val overdueRows = rows.filter { it.date < today }
+    val upcomingRows = rows.filter { it.date > today }
+    val lastReminderDate = rows.maxOfOrNull { it.date }
+    val visibleRows = if (selectedReminderDate.isBlank()) rows else rows.filter { it.date == selectedReminderDate }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("یادآوری پرو و تحویل", style = MaterialTheme.typography.titleLarge)
         Text("تاریخ امروز: $today", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("تعداد موارد: ${rows.size}")
-        if (rows.isEmpty()) {
-            Text("در حال حاضر موعد پرو یا تحویل ثبت‌شده‌ای وجود ندارد.")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("خلاصه خودکار وضعیت سفارش‌ها", style = MaterialTheme.typography.titleMedium)
+                Text("بازه بررسی: از امروز تا آخرین موعد ثبت‌شده ${lastReminderDate ?: "—"}")
+                Text("موارد سررسید امروز: ${todayRows.size}")
+                Text("موارد آینده: ${upcomingRows.size}")
+                Text("موارد معوق: ${overdueRows.size}", color = if (overdueRows.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                Text("مجموع موارد ثبت‌شده: ${rows.size}")
+            }
+        }
+        Text("جست‌وجوی وضعیت در یک روز مشخص", style = MaterialTheme.typography.titleMedium)
+        JalaliDatePickerField(
+            value = selectedReminderDate,
+            onValueChange = { selectedReminderDate = it },
+            label = "انتخاب روز موردنظر"
+        )
+        if (selectedReminderDate.isNotBlank()) {
+            TextButton(onClick = { selectedReminderDate = "" }) { Text("نمایش همه روزها") }
+        }
+        Text(if (selectedReminderDate.isBlank()) "همه موعدهای ثبت‌شده" else "موعدهای تاریخ $selectedReminderDate")
+        if (visibleRows.isEmpty()) {
+            Text(if (selectedReminderDate.isBlank()) "در حال حاضر موعد پرو یا تحویل ثبت‌شده‌ای وجود ندارد." else "برای این تاریخ موردی ثبت نشده است.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(rows) { item ->
+                items(visibleRows) { item ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
