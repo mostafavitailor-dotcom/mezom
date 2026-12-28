@@ -6247,6 +6247,7 @@ private fun FittingDeliveryReminderScreen(
 ) {
     val today = JalaliDate.today()
     var selectedReminderDate by remember { mutableStateOf("") }
+    var reminderSearch by remember { mutableStateOf("") }
     // Show only dates explicitly entered by the user. Never invent or persist suggested dates.
     val rows = buildList {
         orders.forEach { order ->
@@ -6316,7 +6317,13 @@ private fun FittingDeliveryReminderScreen(
             (related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) })
     }
     val lastReminderDate = rows.maxOfOrNull { it.date }
-    val visibleRows = if (selectedReminderDate.isBlank()) rows else rows.filter { it.date == selectedReminderDate }
+    val dateFilteredRows = if (selectedReminderDate.isBlank()) rows else rows.filter { it.date == selectedReminderDate }
+    val visibleRows = dateFilteredRows.filter { item ->
+        reminderSearch.isBlank() ||
+            item.title.contains(reminderSearch.trim(), ignoreCase = true) ||
+            item.detail.contains(reminderSearch.trim(), ignoreCase = true) ||
+            item.date.contains(reminderSearch.trim(), ignoreCase = true)
+    }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("یادآوری پرو و تحویل", style = MaterialTheme.typography.titleLarge)
         Text("تاریخ امروز: $today", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -6349,6 +6356,14 @@ private fun FittingDeliveryReminderScreen(
                 }
             }
         }
+        Text("جست‌وجوی مشتری، مدل یا تاریخ", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = reminderSearch,
+            onValueChange = { reminderSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("نام مشتری، شماره تماس، مدل یا تاریخ") },
+            singleLine = true
+        )
         Text("جست‌وجوی وضعیت در یک روز مشخص", style = MaterialTheme.typography.titleMedium)
         JalaliDatePickerField(
             value = selectedReminderDate,
@@ -6359,6 +6374,7 @@ private fun FittingDeliveryReminderScreen(
             TextButton(onClick = { selectedReminderDate = "" }) { Text("نمایش همه روزها") }
         }
         Text(if (selectedReminderDate.isBlank()) "همه موعدهای ثبت‌شده" else "موعدهای تاریخ $selectedReminderDate")
+        Text("تعداد موارد مطابق جست‌وجو: ${visibleRows.size}", style = MaterialTheme.typography.bodySmall)
         if (visibleRows.isEmpty()) {
             Text(if (selectedReminderDate.isBlank()) "در حال حاضر موعد پرو یا تحویل ثبت‌شده‌ای وجود ندارد." else "برای این تاریخ موردی ثبت نشده است.")
         } else {
