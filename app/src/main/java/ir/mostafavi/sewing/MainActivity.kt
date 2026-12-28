@@ -2711,9 +2711,12 @@ private fun OrderScreen(
         val matchingCustomerNames = matchingOrderGarments.mapNotNull { (order, _) ->
             customers.firstOrNull { it.id == order.customerId }?.fullName
         }.distinct()
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("تعداد لباس‌های پیدا‌شده: ${matchingOrderGarments.size}", style = MaterialTheme.typography.titleMedium)
+        if (historyQuery.isBlank()) {
+            Text("برای نمایش سوابق سفارش‌ها، نام مشتری یا مشخصات لباس را جست‌وجو کن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("تعداد لباس‌های پیدا‌شده: ${matchingOrderGarments.size}", style = MaterialTheme.typography.titleMedium)
                 Text("تعداد مشتریان: ${matchingCustomerNames.size}")
                 if (matchingCustomerNames.isNotEmpty()) {
                     Text("مشتریان: ${matchingCustomerNames.joinToString("، ")}", style = MaterialTheme.typography.bodySmall)
@@ -2933,6 +2936,7 @@ private fun OrderScreen(
                     }
                 }
             }
+        }
         }
     }
     receivePaymentTarget?.let { target ->
