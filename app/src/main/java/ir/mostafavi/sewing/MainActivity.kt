@@ -2040,7 +2040,7 @@ private fun MeasurementScreen(
             val parsed = mutableMapOf<Long, String>()
             matchingTemplates.forEach { template ->
                 val label = Regex.escape(template.measurementName.trim()).replace("\\ ", "\\s+")
-                val match = Regex("(?i)$label\\s*(?:به|:|=)?\\s*([\\p{L}\\d\\s]+?)(?=\\s+(?:دور|قد|عرض|طول|کارور|به|و)\\s+|$)").find(normalized)
+                val match = Regex("(?i)$label\\s*(?:به|:|=)?\\s*([\\p{L}\\d\\s]+?)(?=\\s+(?:دور|قد|عرض|طول|کارور|به)\\s+|$)").find(normalized)
                 val value = match?.groupValues?.get(1)?.trim()?.let { candidate ->
                     Regex("^(?:\\d+(?:[./]\\d+)?|[\\p{L}]+(?:\\s+و?\\s*[\\p{L}]+){0,4})$").matchEntire(candidate)
                     parsePersianSpokenNumber(candidate)
