@@ -1079,7 +1079,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MainMenuDashboard(
     orders: List<SewingOrder>,
-    garments: List<Garment>,
     payments: List<Payment>,
      garments: List<Garment>,
     repairPayments: List<RepairPayment>,
@@ -3372,6 +3371,7 @@ private fun PaymentScreen(
     modifier: Modifier = Modifier,
     onAddPayment: (Long, Long, String, String, String) -> Unit,
     payments: List<Payment>,
+     garments: List<Garment>,
     repairPayments: List<RepairPayment>,
     repairs: List<RepairOrder>,
     expenses: List<Expense>,
