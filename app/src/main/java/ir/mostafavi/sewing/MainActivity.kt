@@ -2266,6 +2266,7 @@ private fun OrderScreen(
     var patternPickerSearch by remember { mutableStateOf("") }
     var ratePickerIndex by remember { mutableIntStateOf(-1) }
     var ratePickerEditing by remember { mutableStateOf(false) }
+    var ratePickerSearch by remember { mutableStateOf("") }
     val context = LocalContext.current
     var photoTargetIndex by remember { mutableIntStateOf(-1) }
     var editPhotoTargetIndex by remember { mutableIntStateOf(-1) }
@@ -2468,7 +2469,7 @@ private fun OrderScreen(
                             }
                         }
                     }
-                    OutlinedButton(onClick = { ratePickerEditing = false; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { ratePickerEditing = false; ratePickerSearch = ""; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) {
                         Text("برآورد اجرت از نرخ‌نامه فعال")
                     }
                     OutlinedTextField(
@@ -3000,14 +3001,34 @@ private fun OrderScreen(
     }
     if (ratePickerIndex >= 0 && (if (ratePickerEditing) ratePickerIndex in editGarmentDrafts.indices else ratePickerIndex in garmentDrafts.indices)) {
         AlertDialog(
-            onDismissRequest = { ratePickerIndex = -1 },
+            onDismissRequest = { ratePickerIndex = -1; ratePickerSearch = "" },
             title = { Text("برآورد اجرت از نرخ‌نامه") },
             text = {
-                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val rateQuery = ratePickerSearch.trim()
+                val filteredRates = activeRates.filter { rate ->
+                    rateQuery.isBlank() ||
+                        rate.model.contains(rateQuery, ignoreCase = true) ||
+                        rate.category.contains(rateQuery, ignoreCase = true) ||
+                        rate.basePriceToman.toString().contains(rateQuery.filter(Char::isDigit))
+                }
+                Column(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("نسخه فعال: ${activeRateSheet?.title ?: "بدون نرخ‌نامه"} • اعتبار از ${activeRateSheet?.effectiveFromJalali ?: "—"}")
                     Text("نرخ‌های زیر مبلغ پایه هستند. پس از انتخاب، با توجه به جنس پارچه، یقه، آستر، جیب، برش و میزان کار، مبلغ نهایی را در فیلد اجرت اصلاح کن.")
+                    OutlinedTextField(
+                        value = ratePickerSearch,
+                        onValueChange = { ratePickerSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("جست‌وجوی مدل یا دسته لباس") },
+                        placeholder = { Text("مثلاً شلوار، پیله‌دار، کت...") },
+                        singleLine = true,
+                        trailingIcon = {
+                            if (ratePickerSearch.isNotBlank()) TextButton(onClick = { ratePickerSearch = "" }) { Text("پاک") }
+                        }
+                    )
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (activeRates.isEmpty()) Text("برای نرخ‌نامه فعال قیمتی ثبت نشده است.", color = MaterialTheme.colorScheme.error)
-                    activeRates.groupBy { it.category }.forEach { (category, entries) ->
+                    else if (filteredRates.isEmpty()) Text("موردی با این عبارت پیدا نشد.")
+                    filteredRates.groupBy { it.category }.forEach { (category, entries) ->
                         Text(category, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         entries.forEach { rate ->
                             TextButton(onClick = {
@@ -3029,9 +3050,10 @@ private fun OrderScreen(
                             }
                         }
                     }
+                    }
                 }
             },
-            confirmButton = { TextButton(onClick = { ratePickerIndex = -1 }) { Text("بستن") } }
+            confirmButton = { TextButton(onClick = { ratePickerIndex = -1; ratePickerSearch = "" }) { Text("بستن") } }
         )
     }
     if (patternPickerIndex >= 0 && (if (patternPickerEditing) patternPickerIndex in editGarmentDrafts.indices else patternPickerIndex in garmentDrafts.indices)) {
@@ -3142,7 +3164,7 @@ private fun OrderScreen(
                                 }
                                 OutlinedTextField(draft.fabric, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(fabric = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("نوع پارچه") })
                                 OutlinedTextField(draft.details, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(details = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("مدل") }, minLines = 2)
-                                OutlinedButton(onClick = { ratePickerEditing = true; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) { Text("برآورد اجرت از نرخ‌نامه فعال") }
+                                OutlinedButton(onClick = { ratePickerEditing = true; ratePickerSearch = ""; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) { Text("برآورد اجرت از نرخ‌نامه فعال") }
                                 OutlinedTextField(
                                     value = draft.rateBaseWageToman.toLongOrNull()?.let { "%,d".format(it) } ?: draft.rateBaseWageToman,
                                     onValueChange = {},
