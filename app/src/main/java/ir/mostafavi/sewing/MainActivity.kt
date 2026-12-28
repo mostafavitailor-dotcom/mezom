@@ -6186,7 +6186,13 @@ private fun FittingDeliveryReminderScreen(
         val cuttingCount = tasks.count { it.second == "برش" }
         val fittingCount = tasks.count { it.second.startsWith("پرو") }
         val readyCount = tasks.count { it.second == "آماده‌سازی تحویل" }
-        Triple(date, relatedOrderIds.size, listOf(cuttingCount, fittingCount, readyCount))
+        val deliveryCount = orders.count { order ->
+            JalaliDate.normalize(order.dueDateJalali) == date &&
+                garments.filter { it.orderId == order.id }.let { related ->
+                    related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) }
+                }
+        }
+        Triple(date, relatedOrderIds.size, listOf(cuttingCount, fittingCount, readyCount, deliveryCount))
     }
     val todayRows = rows.filter { it.date == today }
     val overdueRows = rows.filter { it.date < today }
@@ -6207,7 +6213,7 @@ private fun FittingDeliveryReminderScreen(
             }
         }
         Text("برنامه پیشنهادی کارگاه تا آخرین موعد تحویل", style = MaterialTheme.typography.titleMedium)
-        Text("تاریخ‌های خالی به‌صورت پیشنهادی از موعد تحویل محاسبه می‌شوند؛ تاریخ‌های پروی ثبت‌شده بر پیشنهاد خودکار اولویت دارند. پیشنهادها خودکار ذخیره نمی‌شوند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("تاریخ‌های خالی به‌صورت پیشنهادی از موعد تحویل محاسبه می‌شوند؛ تاریخ‌های ثبت‌شده بر پیشنهاد خودکار اولویت دارند. پیشنهادها خودکار ذخیره نمی‌شوند. برای ویرایش تاریخ برش یا پرو، از «مراحل دوخت» و گزینه «ویرایش مشخصات لباس» استفاده کن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (dailyStatus.isEmpty()) {
             Text("برای سفارش‌های فعال، موعد تحویل معتبر ثبت نشده است.")
         } else {
@@ -6219,6 +6225,7 @@ private fun FittingDeliveryReminderScreen(
                         Text("کارهای برش برنامه‌ریزی‌شده: ${stageCounts[0]}")
                         Text("کارهای پرو برنامه‌ریزی‌شده: ${stageCounts[1]}")
                         Text("لباس‌های نیازمند آماده‌سازی تحویل: ${stageCounts[2]}")
+                        Text("سفارش‌های موعد تحویل: ${stageCounts[3]}")
                     }
                 }
             }
