@@ -2794,7 +2794,8 @@ private fun OrderScreen(
 
 
         val historyQuery = orderHistorySearch.trim()
-        val latestOrderId = orders.maxByOrNull { it.createdAt }?.id
+        // The newest inserted order is determined by the auto-generated ID, not the user-entered order date.
+        val latestOrderId = orders.maxByOrNull { it.id }?.id
         val matchingOrderGarments = orders.flatMap { order ->
             val customer = customers.firstOrNull { it.id == order.customerId }
             val customerNameForSearch = customer?.fullName.orEmpty()
