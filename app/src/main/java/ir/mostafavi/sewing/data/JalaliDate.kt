@@ -45,6 +45,29 @@ object JalaliDate {
         }.getOrNull()
     }
 
+    /** Adds calendar days to a Jalali date and returns yyyy/MM/dd. */
+    fun shiftDays(input: String, days: Int): String? {
+        val normalized = normalize(input) ?: return null
+        val parts = normalized.split("/").map { it.toInt() }
+        return runCatching {
+            PersianCalendar().apply {
+                clear()
+                set(Calendar.YEAR, parts[0])
+                set(Calendar.MONTH, parts[1] - 1)
+                set(Calendar.DAY_OF_MONTH, parts[2])
+                set(Calendar.HOUR_OF_DAY, 12)
+                add(Calendar.DATE, days)
+            }.let { calendar ->
+                String.format(
+                    Locale.ROOT, "%04d/%02d/%02d",
+                    calendar.get(Calendar.YEAR),
+                    calendar.get(Calendar.MONTH) + 1,
+                    calendar.get(Calendar.DAY_OF_MONTH)
+                )
+            }
+        }.getOrNull()
+    }
+
     /** Current device date, represented in the Persian calendar (yyyy/MM/dd). */
     fun today(): String {
         val calendar = PersianCalendar().apply { timeInMillis = System.currentTimeMillis() }
