@@ -326,7 +326,7 @@ class MainActivity : ComponentActivity() {
                         )
                         1 -> OrderScreen(
                             customers, orders, garments, payments, orderChangeHistory, paymentHistory, orderMeasurementSnapshots, customerMeasurements, patternCovers, sewingPatterns, staffPayments, staffCommissions, staffMembers, activeRates, activeRateSheet, Modifier.padding(padding),
-                            onSave = { customerId, garmentDrafts, description, due, advance, advanceMethod, initialStage, orderDate, advanceDate, deliveredDate ->
+                            onSave = { customerId, garmentDrafts, description, due, advance, advanceMethod, initialStage, orderDate, advanceDate, deliveredDate, copySavedMeasurements ->
                                 lifecycleScope.launch {
                                     db.withTransaction {
                                         val cleanDrafts = garmentDrafts.filter { it.name.isNotBlank() }
@@ -339,6 +339,24 @@ class MainActivity : ComponentActivity() {
                                             description = description, dueDateJalali = due, wageToman = totalWage,
                                             createdAt = historicalOrderMillis
                                         ))
+                                        if (copySavedMeasurements) {
+                                            val sourceMeasurements = db.customerMeasurementDao().getForCustomer(customerId)
+                                                .filter { it.measurementValue.isNotBlank() }
+                                            if (sourceMeasurements.isNotEmpty()) {
+                                                db.orderMeasurementSnapshotDao().insertAll(sourceMeasurements.map { measurement ->
+                                                    OrderMeasurementSnapshot(
+                                                        orderId = orderId,
+                                                        sourceMeasurementId = measurement.id,
+                                                        garmentType = measurement.garmentType,
+                                                        measurementName = measurement.measurementName,
+                                                        measurementValue = measurement.measurementValue,
+                                                        unit = measurement.unit,
+                                                        note = measurement.note,
+                                                        capturedAt = historicalOrderMillis
+                                                    )
+                                                })
+                                            }
+                                        }
                                         if (advance > 0L) {
                                             val today = JalaliDate.today()
                                             val paymentId = db.paymentDao().insert(Payment(
@@ -2214,13 +2232,14 @@ private fun OrderScreen(
     activeRates: List<SewingRate>,
     activeRateSheet: RateSheet?,
     modifier: Modifier = Modifier,
-    onSave: (Long, List<GarmentDraft>, String, String, Long, String, String, String, String, String) -> Unit,
+    onSave: (Long, List<GarmentDraft>, String, String, Long, String, String, String, String, String, Boolean) -> Unit,
     onSaveOld: (Long, String, String, Long, String, Long) -> Unit,
     onUpdate: (SewingOrder, List<GarmentDraft>, Long, String, String) -> Unit,
     onDelete: (Long) -> Unit,
     onAddCustomerPayment: (Long, Long, String, String, String) -> Unit
 ) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
+    var copySavedMeasurements by remember { mutableStateOf(false) }
     var oldOrderMode by remember { mutableStateOf(false) }
     var oldOrderYear by remember { mutableStateOf(JalaliDate.today().substringBefore("/")) }
     var oldOrderMonth by remember { mutableIntStateOf(JalaliDate.today().split("/")[1].toInt()) }
@@ -2339,7 +2358,7 @@ private fun OrderScreen(
                 Card(Modifier.fillMaxWidth()) {
                     if (matches.isEmpty()) Text("مشتری‌ای با این نام یا شماره پیدا نشد.", Modifier.padding(12.dp))
                     else Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                        matches.forEach { customer -> TextButton(onClick = { selectedId = customer.id; customerSearch = "" }, modifier = Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth()) { Text(customer.fullName); if (customer.phone.isNotBlank()) Text(customer.phone, style = MaterialTheme.typography.bodySmall) } } }
+                        matches.forEach { customer -> TextButton(onClick = { selectedId = customer.id; copySavedMeasurements = false; customerSearch = "" }, modifier = Modifier.fillMaxWidth()) { Column(Modifier.fillMaxWidth()) { Text(customer.fullName); if (customer.phone.isNotBlank()) Text(customer.phone, style = MaterialTheme.typography.bodySmall) } } }
                     }
                 }
             }
@@ -2395,6 +2414,7 @@ private fun OrderScreen(
                             TextButton(
                                 onClick = {
                                     selectedId = customer.id
+                                    copySavedMeasurements = false
                                     customerSearch = ""
                                 },
                                 modifier = Modifier.fillMaxWidth()
@@ -2425,6 +2445,10 @@ private fun OrderScreen(
                         Text("هنوز اندازه‌ای برای این مشتری ثبت نشده است. می‌توانی از صفحه «اندازه‌گیری مشتری» اندازه‌ها را یک‌بار ثبت کنی.", style = MaterialTheme.typography.bodySmall)
                     } else {
                         Text("تعداد اندازه‌های ثبت‌شده: ${savedMeasurements.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = copySavedMeasurements, onCheckedChange = { copySavedMeasurements = it })
+                            Text("کپی اندازه‌های ذخیره‌شده در این سفارش")
+                        }
                         savedMeasurements.groupBy { it.garmentType.ifBlank { "عمومی" } }.forEach { (type, entries) ->
                             Text(type, fontWeight = FontWeight.Medium)
                             Text(entries.joinToString("، ") { "${it.measurementName}: ${it.measurementValue} ${it.unit}" }, style = MaterialTheme.typography.bodySmall)
@@ -2659,7 +2683,7 @@ private fun OrderScreen(
                 val normalizedOrderDate = JalaliDate.normalize(orderDate) ?: return@Button
                 val normalizedAdvanceDate = JalaliDate.normalize(advanceDate) ?: return@Button
                 val normalizedDeliveredDate = if (garmentDrafts.any { it.name.isNotBlank() && it.stage == GarmentWorkflowStages.DELIVERED }) JalaliDate.normalize(deliveredDate) ?: return@Button else normalizedOrderDate
-                onSave(id, garmentDrafts.filter { it.name.isNotBlank() }, description.trim(), normalizedDue, advance, advancePaymentMethod, initialStage, normalizedOrderDate, normalizedAdvanceDate, normalizedDeliveredDate)
+                onSave(id, garmentDrafts.filter { it.name.isNotBlank() }, description.trim(), normalizedDue, advance, advancePaymentMethod, initialStage, normalizedOrderDate, normalizedAdvanceDate, normalizedDeliveredDate, copySavedMeasurements)
                 garmentDrafts = listOf(GarmentDraft()); description = ""; due = ""; advanceAmount = ""; advancePaymentMethod = "نقدی"; initialStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC; orderDate = JalaliDate.today(); advanceDate = JalaliDate.today(); deliveredDate = JalaliDate.today()
             }
         }, enabled = selectedId != null && garmentDrafts.any { it.name.isNotBlank() } && garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null && (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) && ((MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) ?: 0L) == 0L || it.sewingAssignedStaffId != null) } && (due.isBlank() || JalaliDate.normalize(due) != null) && JalaliDate.normalize(orderDate) != null && (advanceAmount.isBlank() || (MoneyInput.parseNonNegative(advanceAmount) != null && JalaliDate.normalize(advanceDate) != null)) && (garmentDrafts.none { it.name.isNotBlank() && it.stage == GarmentWorkflowStages.DELIVERED } || JalaliDate.normalize(deliveredDate) != null), modifier = Modifier.fillMaxWidth()) {
