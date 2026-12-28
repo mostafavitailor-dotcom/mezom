@@ -3581,7 +3581,8 @@ private fun PaymentScreen(
 
         val outstandingOrders = orders.mapNotNull { order ->
             val customer = customers.firstOrNull { it.id == order.customerId }
-            val totalDue = safeTomanTotal(listOf(order.wageToman, order.suppliesCostToman))
+            val orderSupplies = safeTomanTotal(garments.filter { it.orderId == order.id }.map { it.suppliesCostToman })
+            val totalDue = safeTomanTotal(listOf(order.wageToman, orderSupplies))
             val totalPaid = safeTomanTotal(payments.filter { it.orderId == order.id }.map { it.amountToman })
             val balance = safeTomanSubtract(totalDue, totalPaid)
             if (balance > 0L) Triple(order, customer, balance) else null
