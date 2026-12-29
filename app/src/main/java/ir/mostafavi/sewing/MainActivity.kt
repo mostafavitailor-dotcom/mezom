@@ -6325,10 +6325,14 @@ private fun FittingDeliveryReminderScreen(
     val todayRows = rows.filter { it.date == today }
     val overdueRows = rows.filter { it.date < today }
     val upcomingRows = rows.filter { it.date > today }
-    val scheduledOrderCount = orders.count { order ->
-        val related = garments.filter { it.orderId == order.id }
-        JalaliDate.normalize(order.dueDateJalali) != null &&
-            (related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) })
+    val scheduledGarmentCount = orders.sumOf { order ->
+        if (JalaliDate.normalize(order.dueDateJalali) == null) {
+            0
+        } else {
+            val related = garments.filter { it.orderId == order.id }
+            if (related.isEmpty()) 1
+            else related.count { !GarmentWorkflowStages.isDelivered(it.stage) }
+        }
     }
     val lastReminderDate = rows.maxOfOrNull { it.date }
     val dateFilteredRows = if (selectedReminderDate.isBlank()) rows else rows.filter { it.date == selectedReminderDate }
@@ -6349,7 +6353,7 @@ private fun FittingDeliveryReminderScreen(
                 Text("یادآوری‌های آینده (مراحل و موعدها): ${upcomingRows.size}")
                 Text("موارد معوق: ${overdueRows.size}", color = if (overdueRows.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                 Text("مجموع یادآوری‌های برنامه‌ریزی‌شده: ${rows.size}")
-                Text("تعداد سفارش‌های دارای موعد تحویل: $scheduledOrderCount")
+                Text("تعداد لباس‌های دارای موعد تحویل: $scheduledGarmentCount")
             }
         }
         Text("برنامه کارگاه بر اساس تاریخ‌های ثبت‌شده", style = MaterialTheme.typography.titleMedium)
