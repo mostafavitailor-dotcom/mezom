@@ -375,6 +375,7 @@ class MainActivity : ComponentActivity() {
                                             val garmentId = db.garmentDao().insert(Garment(
                                                 orderId = orderId, garmentName = draft.name.trim(),
                                                 fabric = draft.fabric.trim(), details = draft.details.trim(),
+                                                dueDateJalali = JalaliDate.normalize(draft.dueDateJalali).orEmpty().ifBlank { JalaliDate.normalize(due).orEmpty() },
                                                 stage = draft.stage,
                                                 deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) historicalDeliveryMillis else null,
                                                 wageToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
@@ -493,7 +494,7 @@ class MainActivity : ComponentActivity() {
                                         if (draft.garmentId != null) {
                                             val oldGarment = existingGarments.firstOrNull { it.id == draft.garmentId }
                                             if (oldGarment != null) {
-                                                db.garmentDao().update(oldGarment.copy(garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), stage = draft.stage, deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) (oldGarment.deliveredAtMillis ?: System.currentTimeMillis()) else null, wageToman = wage, sewingAssignedStaffId = draft.sewingAssignedStaffId, sewingAssignedToSelf = draft.sewingAssignedToSelf, sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) (MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0,100.0)) else null, suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L, laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L, suppliesCostDescription = draft.suppliesCostDescription.trim(), extraWageDescription = draft.extraWageDescription.trim(), otherCostDescription = draft.otherCostDescription.trim(), photoUri = draft.photoUri, patternId = draft.patternId))
+                                                db.garmentDao().update(oldGarment.copy(garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), stage = draft.stage, dueDateJalali = JalaliDate.normalize(draft.dueDateJalali).orEmpty().ifBlank { JalaliDate.normalize(order.dueDateJalali).orEmpty() }, deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) (oldGarment.deliveredAtMillis ?: System.currentTimeMillis()) else null, wageToman = wage, sewingAssignedStaffId = draft.sewingAssignedStaffId, sewingAssignedToSelf = draft.sewingAssignedToSelf, sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) (MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0,100.0)) else null, suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L, laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L, suppliesCostDescription = draft.suppliesCostDescription.trim(), extraWageDescription = draft.extraWageDescription.trim(), otherCostDescription = draft.otherCostDescription.trim(), photoUri = draft.photoUri, patternId = draft.patternId))
                                                 if (oldGarment.stage != draft.stage) {
                                                     db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = oldGarment.id, fromStage = oldGarment.stage, toStage = draft.stage))
                                                     val stageIndex = GarmentWorkflowStages.indexOf(draft.stage)
@@ -504,7 +505,7 @@ class MainActivity : ComponentActivity() {
                                                 updatedGarments += oldGarment.id to draft
                                             }
                                         } else {
-                                            val id = db.garmentDao().insert(Garment(orderId = order.id, garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), stage = draft.stage, deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) System.currentTimeMillis() else null, wageToman = wage, extraWageDescription = draft.extraWageDescription.trim(), sewingAssignedStaffId = draft.sewingAssignedStaffId, sewingAssignedToSelf = draft.sewingAssignedToSelf, sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) (MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0,100.0)) else null, photoUri = draft.photoUri, suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L, laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L, suppliesCostDescription = draft.suppliesCostDescription.trim(), otherCostDescription = draft.otherCostDescription.trim(), patternId = draft.patternId))
+                                            val id = db.garmentDao().insert(Garment(orderId = order.id, garmentName = draft.name.trim(), fabric = draft.fabric.trim(), details = draft.details.trim(), dueDateJalali = JalaliDate.normalize(draft.dueDateJalali).orEmpty().ifBlank { JalaliDate.normalize(order.dueDateJalali).orEmpty() }, stage = draft.stage, deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) System.currentTimeMillis() else null, wageToman = wage, extraWageDescription = draft.extraWageDescription.trim(), sewingAssignedStaffId = draft.sewingAssignedStaffId, sewingAssignedToSelf = draft.sewingAssignedToSelf, sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) (MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0,100.0)) else null, photoUri = draft.photoUri, suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L, laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, otherCostToman = MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L, suppliesCostDescription = draft.suppliesCostDescription.trim(), otherCostDescription = draft.otherCostDescription.trim(), patternId = draft.patternId))
                                             updatedGarments += id to draft
                                             db.garmentStageHistoryDao().insert(GarmentStageHistory(garmentId = id, fromStage = "—", toStage = draft.stage))
                                             val stageIndex = GarmentWorkflowStages.indexOf(draft.stage)
@@ -2632,6 +2633,7 @@ private fun OrderScreen(
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(details = value) } },
                         label = { Text("مدل و توضیحات این لباس (اختیاری)") }, modifier = Modifier.fillMaxWidth(), minLines = 1
                     )
+                    JalaliDatePickerField(value = draft.dueDateJalali, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(dueDateJalali = value) } }, label = "موعد تحویل همین لباس (اختیاری؛ در صورت خالی بودن از موعد کل سفارش استفاده می‌شود)")
                     OutlinedTextField(keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), 
                         value = draft.wageToman,
                         onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } },
@@ -3034,7 +3036,7 @@ private fun OrderScreen(
                                 editOrderDate = JalaliDate.dateOf(order.createdAt)
                                 editAdvanceDate = payments.firstOrNull { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }?.paymentDateJalali ?: JalaliDate.dateOf(order.createdAt)
                                 editAdvanceMethod = payments.firstOrNull { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }?.paymentMethod ?: "نقدی"
-                                editGarmentDrafts = garments.filter { it.orderId == order.id }.map { item -> GarmentDraft(name = item.garmentName, fabric = item.fabric, details = item.details, stage = item.stage, wageToman = item.wageToman.toString(), rateBaseWageToman = item.wageToman.toString(), extraWageToman = "", suppliesCostToman = item.suppliesCostToman.toString(), suppliesCostDescription = item.suppliesCostDescription, extraWageDescription = item.extraWageDescription, laborCostToman = item.laborCostToman.toString(), otherCostToman = item.otherCostToman.toString(), otherCostDescription = item.otherCostDescription, photoUri = item.photoUri, patternId = item.patternId, garmentId = item.id, sewingAssignedStaffId = item.sewingAssignedStaffId, sewingAssignedToSelf = item.sewingAssignedToSelf, sewingWorkerPercent = item.sewingWorkerPercent?.toString().orEmpty(), sewingWorkerPaidToman = safeTomanTotal(staffPayments.filter { it.garmentId == item.id }.map { it.amountToman }).toString()) }
+                                editGarmentDrafts = garments.filter { it.orderId == order.id }.map { item -> GarmentDraft(name = item.garmentName, fabric = item.fabric, details = item.details, stage = item.stage, wageToman = item.wageToman.toString(), rateBaseWageToman = item.wageToman.toString(), extraWageToman = "", suppliesCostToman = item.suppliesCostToman.toString(), suppliesCostDescription = item.suppliesCostDescription, extraWageDescription = item.extraWageDescription, laborCostToman = item.laborCostToman.toString(), otherCostToman = item.otherCostToman.toString(), otherCostDescription = item.otherCostDescription, photoUri = item.photoUri, patternId = item.patternId, dueDateJalali = item.dueDateJalali, garmentId = item.id, sewingAssignedStaffId = item.sewingAssignedStaffId, sewingAssignedToSelf = item.sewingAssignedToSelf, sewingWorkerPercent = item.sewingWorkerPercent?.toString().orEmpty(), sewingWorkerPaidToman = safeTomanTotal(staffPayments.filter { it.garmentId == item.id }.map { it.amountToman }).toString()) }
                                 editAdvanceAmount = safeTomanTotal(payments.filter { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }.map { it.amountToman }).toString()
                             }) { Text("ویرایش") }
                             TextButton(onClick = { historyTarget = order }) { Text("تاریخچه تغییرات") }
@@ -3278,6 +3280,7 @@ private fun OrderScreen(
                                 }
                                 OutlinedTextField(draft.fabric, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(fabric = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("نوع پارچه") })
                                 OutlinedTextField(draft.details, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(details = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("مدل") }, minLines = 2)
+                                JalaliDatePickerField(value = draft.dueDateJalali, onValueChange = { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(dueDateJalali = value) } }, label = "موعد تحویل همین لباس (اختیاری؛ خالی باشد از موعد کل سفارش استفاده می‌شود)")
                                 OutlinedButton(onClick = { ratePickerEditing = true; ratePickerSearch = ""; ratePickerIndex = index }, modifier = Modifier.fillMaxWidth()) { Text("برآورد اجرت از نرخ‌نامه فعال") }
                                 OutlinedTextField(
                                     value = draft.rateBaseWageToman.toLongOrNull()?.let { "%,d".format(it) } ?: draft.rateBaseWageToman,
@@ -3347,7 +3350,7 @@ OutlinedTextField(
                     if (editDue.isNotBlank() && JalaliDate.normalize(editDue) == null) Text("قالب تاریخ معتبر نیست.", color = MaterialTheme.colorScheme.error)
                 }
             },
-            confirmButton = { TextButton(enabled = editTitle.isNotBlank() && editGarmentDrafts.isNotEmpty() && editCustomerId != null && JalaliDate.normalize(editOrderDate) != null && editGarmentDrafts.all { it.name.isNotBlank() && (it.wageToman.isBlank() || MoneyInput.parseNonNegative(it.wageToman) != null) && (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) && (it.sewingWorkerPercent.isBlank() || ((MoneyInput.parseNonNegative(it.sewingWorkerPercent)?.toDouble() ?: -1.0) in 0.0..100.0)) } && (editAdvanceAmount.isBlank() || (MoneyInput.parseNonNegative(editAdvanceAmount) != null && JalaliDate.normalize(editAdvanceDate) != null)) && (editDue.isBlank() || JalaliDate.normalize(editDue) != null), onClick = {
+            confirmButton = { TextButton(enabled = editTitle.isNotBlank() && editGarmentDrafts.isNotEmpty() && editCustomerId != null && JalaliDate.normalize(editOrderDate) != null && editGarmentDrafts.all { it.name.isNotBlank() && (it.wageToman.isBlank() || MoneyInput.parseNonNegative(it.wageToman) != null) && (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) && (it.sewingWorkerPercent.isBlank() || ((MoneyInput.parseNonNegative(it.sewingWorkerPercent)?.toDouble() ?: -1.0) in 0.0..100.0)) && (it.dueDateJalali.isBlank() || JalaliDate.normalize(it.dueDateJalali) != null) } && (editAdvanceAmount.isBlank() || (MoneyInput.parseNonNegative(editAdvanceAmount) != null && JalaliDate.normalize(editAdvanceDate) != null)) && (editDue.isBlank() || JalaliDate.normalize(editDue) != null), onClick = {
                 onUpdate(target.copy(customerId = editCustomerId ?: target.customerId, title = editTitle.trim(), description = editDescription.trim(), dueDateJalali = if (editDue.isBlank()) "" else JalaliDate.normalize(editDue)!!, createdAt = JalaliDate.toEpochMillis(editOrderDate) ?: target.createdAt), editGarmentDrafts, MoneyInput.parseNonNegative(editAdvanceAmount) ?: 0L, JalaliDate.normalize(editAdvanceDate) ?: editAdvanceDate, editAdvanceMethod)
                 editTarget = null
             }) { Text("ذخیره تغییرات") } },
@@ -6254,15 +6257,16 @@ private fun FittingDeliveryReminderScreen(
             val customer = customers.firstOrNull { it.id == order.customerId }
             val related = garments.filter { it.orderId == order.id }
             val active = related.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }
-            val due = JalaliDate.normalize(order.dueDateJalali)
-            if (due != null) {
-                if (related.isEmpty()) {
-                    add(FittingDeliveryReminderRow(due, "موعد تحویل سفارش", "${customer?.fullName.orEmpty()} • ${order.title}${customer?.phone?.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()}", due < today))
-                } else {
-                    // Show one delivery reminder for each garment that has not been delivered.
-                    active.forEach { garment ->
+            val orderDue = JalaliDate.normalize(order.dueDateJalali)
+            if (related.isEmpty() && orderDue != null) {
+                add(FittingDeliveryReminderRow(orderDue, "موعد تحویل سفارش", "${customer?.fullName.orEmpty()} • ${order.title}${customer?.phone?.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()}", orderDue < today))
+            } else {
+                // Each active garment uses its own saved date; legacy/blank dates fall back to the order date.
+                active.forEach { garment ->
+                    val garmentDue = JalaliDate.normalize(garment.dueDateJalali) ?: orderDue
+                    if (garmentDue != null) {
                         val deliveryDetail = "${customer?.fullName.orEmpty()} • ${customer?.phone?.takeIf { it.isNotBlank() }?.let { "$it • " }.orEmpty()}${garment.garmentName} • ${order.title}"
-                        add(FittingDeliveryReminderRow(due, "موعد تحویل لباس", deliveryDetail, due < today))
+                        add(FittingDeliveryReminderRow(garmentDue, "موعد تحویل ${garment.garmentName}", deliveryDetail, garmentDue < today))
                     }
                 }
             }
@@ -6294,16 +6298,13 @@ private fun FittingDeliveryReminderScreen(
         orders.forEach { order ->
             val orderGarments = garments.filter { it.orderId == order.id }
             val activeGarments = orderGarments.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }
-            JalaliDate.normalize(order.dueDateJalali)?.let { date ->
-                if (date >= today) {
-                    // Count the delivery workload per garment, not per order.
-                    if (activeGarments.isEmpty() && orderGarments.isEmpty()) {
-                        add(Triple(date, "order:${order.id}", "تحویل"))
-                    } else {
-                        activeGarments.forEach { garment ->
-                            add(Triple(date, "garment:${garment.id}", "تحویل"))
-                        }
-                    }
+            val orderDue = JalaliDate.normalize(order.dueDateJalali)
+            if (orderGarments.isEmpty()) {
+                orderDue?.takeIf { it >= today }?.let { date -> add(Triple(date, "order:${order.id}", "تحویل")) }
+            } else {
+                activeGarments.forEach { garment ->
+                    val date = JalaliDate.normalize(garment.dueDateJalali) ?: orderDue
+                    date?.takeIf { it >= today }?.let { add(Triple(it, "garment:${garment.id}", "تحویل")) }
                 }
             }
             activeGarments.forEach { garment ->
@@ -6334,12 +6335,14 @@ private fun FittingDeliveryReminderScreen(
     val overdueRows = rows.filter { it.date < today }
     val upcomingRows = rows.filter { it.date > today }
     val scheduledGarmentCount = orders.sumOf { order ->
-        if (JalaliDate.normalize(order.dueDateJalali) == null) {
-            0
+        val related = garments.filter { it.orderId == order.id }
+        if (related.isEmpty()) {
+            if (JalaliDate.normalize(order.dueDateJalali) != null) 1 else 0
         } else {
-            val related = garments.filter { it.orderId == order.id }
-            if (related.isEmpty()) 1
-            else related.count { !GarmentWorkflowStages.isDelivered(it.stage) }
+            related.count { garment ->
+                !GarmentWorkflowStages.isDelivered(garment.stage) &&
+                    (JalaliDate.normalize(garment.dueDateJalali) ?: JalaliDate.normalize(order.dueDateJalali)) != null
+            }
         }
     }
     val lastReminderDate = rows.maxOfOrNull { it.date }
