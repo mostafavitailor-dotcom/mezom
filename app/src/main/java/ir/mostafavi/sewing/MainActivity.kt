@@ -6260,7 +6260,7 @@ private fun FittingDeliveryReminderScreen(
             }
             active.forEach { garment ->
                 val stageIndex = GarmentWorkflowStages.indexOf(garment.stage)
-                val customerLabel = "${customer?.fullName.orEmpty()} • ${garment.garmentName} • ${order.title}"
+                val customerLabel = "${customer?.fullName.orEmpty()} • ${customer?.phone?.takeIf { it.isNotBlank() }?.let { "$it • " }.orEmpty()}${garment.garmentName} • ${order.title}"
                 if (stageIndex in 0..3) {
                     JalaliDate.normalize(garment.cuttingDateJalali)?.let { date ->
                         add(FittingDeliveryReminderRow(date, "برش", customerLabel, date < today))
@@ -6341,13 +6341,13 @@ private fun FittingDeliveryReminderScreen(
                 Text("یادآوری‌های آینده (مراحل و موعدها): ${upcomingRows.size}")
                 Text("موارد معوق: ${overdueRows.size}", color = if (overdueRows.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                 Text("مجموع یادآوری‌های برنامه‌ریزی‌شده: ${rows.size}")
-                Text("تعداد سفارش‌های دارای یادآوری: $scheduledOrderCount")
+                Text("تعداد سفارش‌های دارای موعد تحویل: $scheduledOrderCount")
             }
         }
         Text("برنامه کارگاه بر اساس تاریخ‌های ثبت‌شده", style = MaterialTheme.typography.titleMedium)
         Text("فقط تاریخ‌هایی نمایش داده می‌شوند که خودت برای برش، پرو یا تحویل ثبت کرده‌ای. برای افزودن یا ویرایش تاریخ‌ها از «مراحل دوخت» و گزینه «ویرایش مشخصات لباس» استفاده کن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (dailyStatus.isEmpty()) {
-            Text("برای سفارش‌های فعال، موعد تحویل معتبر ثبت نشده است.")
+            Text("برای سفارش‌های فعال، تاریخ برش، پرو یا موعد تحویل ثبت‌شده‌ای وجود ندارد.")
         } else {
             dailyStatus.forEach { (date, orderCount, stageCounts) ->
                 Card(Modifier.fillMaxWidth()) {
