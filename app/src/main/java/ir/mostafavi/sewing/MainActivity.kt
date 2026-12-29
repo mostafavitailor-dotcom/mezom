@@ -2882,7 +2882,7 @@ private fun OrderScreen(
                             }
                         }
                         Text("مشتری: $customer")
-                        if (order.dueDateJalali.isNotBlank()) Text("موعد: ${order.dueDateJalali}")
+                        if (orderItems.isEmpty() && order.dueDateJalali.isNotBlank()) Text("موعد تحویل سفارش: ${order.dueDateJalali}")
                         val savedMeasurements = orderMeasurementSnapshots.filter { it.orderId == order.id }
                         if (savedMeasurements.isNotEmpty()) {
                             Text("اندازه‌های ثبت‌شده هنگام سفارش:", style = MaterialTheme.typography.labelLarge)
