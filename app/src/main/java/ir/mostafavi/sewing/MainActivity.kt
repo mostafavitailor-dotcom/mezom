@@ -1506,8 +1506,16 @@ private fun CustomerScreen(
         }
         runCatching { context.startActivity(intent) }.onFailure { contactMessage = "برنامه مخاطبین برای ذخیره در دسترس نیست." }
     }
-    val shown = customers.filter {
-        it.fullName.contains(search, ignoreCase = true) || it.phone.contains(search)
+    // Before a search, show only the customer whose measurement was most recently recorded.
+    // Once the user starts searching, search across all customers as usual.
+    val shown = if (search.isBlank()) {
+        val latestMeasuredCustomerId = measurements.maxByOrNull { it.createdAt }?.customerId
+        customers.filter { it.id == latestMeasuredCustomerId }
+    } else {
+        customers.filter {
+            it.fullName.contains(search.trim(), ignoreCase = true) ||
+                it.phone.contains(search.trim())
+        }
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ثبت مشتری", style = MaterialTheme.typography.titleLarge)
