@@ -2943,7 +2943,7 @@ private fun OrderScreen(
                                     appendLine("تاریخ صدور: ${JalaliDate.today()}")
                                     appendLine("موعد تحویل: ${order.dueDateJalali.ifBlank { "تعیین نشده" }}")
                                     appendLine("شرح لباس‌ها:")
-                                    orderItems.forEach { item -> appendLine("• ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان") }
+                                    orderItems.forEach { item -> appendLine("• ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان — موعد: ${item.dueDateJalali.ifBlank { order.dueDateJalali.ifBlank { "ثبت نشده" } }}") }
                                     appendLine("جمع اجرت دوخت: ${"%,d".format(order.wageToman)} تومان")
                                     appendLine("خرج‌کار و لوازم قابل دریافت از مشتری: ${"%,d".format(orderSupplies)} تومان")
                                     appendLine("جمع کل قابل دریافت از مشتری: ${"%,d".format(customerChargeTotal)} تومان")
@@ -2962,7 +2962,7 @@ private fun OrderScreen(
                                     appendLine("رسید سفارش — مزون مصطفوی")
                                     appendLine("شماره سفارش: ${order.id}")
                                     appendLine("مشتری: $customer")
-                                    orderItems.forEach { item -> appendLine("• ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان") }
+                                    orderItems.forEach { item -> appendLine("• ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان — موعد: ${item.dueDateJalali.ifBlank { order.dueDateJalali.ifBlank { "ثبت نشده" } }}") }
                                     appendLine("اجرت کل: ${"%,d".format(order.wageToman)} تومان")
                                     appendLine("پرداخت‌شده: ${"%,d".format(paid)} تومان")
                                     appendLine("مانده: ${"%,d".format(balance)} تومان")
