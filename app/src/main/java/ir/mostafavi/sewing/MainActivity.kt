@@ -1110,10 +1110,17 @@ private fun MainMenuDashboard(
     val today = JalaliDate.today()
     val deliveredCount = garments.count { GarmentWorkflowStages.isDelivered(it.stage) }
     val activeCount = garments.size - deliveredCount
-    val overdueCount = orders.count { order ->
-        val due = JalaliDate.normalize(order.dueDateJalali)
+    val overdueCount = orders.sumOf { order ->
         val related = garments.filter { it.orderId == order.id }
-        due != null && due < today && (related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) })
+        val orderDue = JalaliDate.normalize(order.dueDateJalali)
+        if (related.isEmpty()) {
+            if (orderDue != null && orderDue < today) 1 else 0
+        } else {
+            related.count { garment ->
+                !GarmentWorkflowStages.isDelivered(garment.stage) &&
+                    (JalaliDate.normalize(garment.dueDateJalali) ?: orderDue)?.let { it < today } == true
+            }
+        }
     }
     val received = safeTomanTotal(listOf(safeTomanTotal(payments.map { it.amountToman }), safeTomanTotal(repairPayments.map { it.amountToman })))
     val paidOut = safeTomanTotal(listOf(safeTomanTotal(expenses.map { it.amountToman }), safeTomanTotal(staffPayments.map { it.amountToman })))
@@ -1236,9 +1243,14 @@ private fun WorkCalendarScreen(
         buildList {
             orders.forEach { order ->
                 val related = garments.filter { it.orderId == order.id }
-                val allDelivered = related.isNotEmpty() && related.all { GarmentWorkflowStages.isDelivered(it.stage) }
-                if (!allDelivered) JalaliDate.normalize(order.dueDateJalali)?.let { date ->
-                    add(Triple(date, "تحویل", "${order.title} • سفارش #${order.id}"))
+                val orderDue = JalaliDate.normalize(order.dueDateJalali)
+                if (related.isEmpty()) {
+                    orderDue?.let { date -> add(Triple(date, "تحویل", "${order.title} • سفارش #${order.id}")) }
+                } else {
+                    related.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }.forEach { garment ->
+                        val date = JalaliDate.normalize(garment.dueDateJalali) ?: orderDue
+                        date?.let { add(Triple(it, "تحویل", "${garment.garmentName} • ${order.title}")) }
+                    }
                 }
             }
             garments.forEach { garment ->
