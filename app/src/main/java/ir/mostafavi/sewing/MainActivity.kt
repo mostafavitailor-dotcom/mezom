@@ -6255,8 +6255,16 @@ private fun FittingDeliveryReminderScreen(
             val related = garments.filter { it.orderId == order.id }
             val active = related.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }
             val due = JalaliDate.normalize(order.dueDateJalali)
-            if (due != null && (related.isEmpty() || active.isNotEmpty())) {
-                add(FittingDeliveryReminderRow(due, "موعد تحویل سفارش", "${customer?.fullName.orEmpty()} • ${order.title}${customer?.phone?.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()}", due < today))
+            if (due != null) {
+                if (related.isEmpty()) {
+                    add(FittingDeliveryReminderRow(due, "موعد تحویل سفارش", "${customer?.fullName.orEmpty()} • ${order.title}${customer?.phone?.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()}", due < today))
+                } else {
+                    // Show one delivery reminder for each garment that has not been delivered.
+                    active.forEach { garment ->
+                        val deliveryDetail = "${customer?.fullName.orEmpty()} • ${customer?.phone?.takeIf { it.isNotBlank() }?.let { "$it • " }.orEmpty()}${garment.garmentName} • ${order.title}"
+                        add(FittingDeliveryReminderRow(due, "موعد تحویل لباس", deliveryDetail, due < today))
+                    }
+                }
             }
             active.forEach { garment ->
                 val stageIndex = GarmentWorkflowStages.indexOf(garment.stage)
