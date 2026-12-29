@@ -4952,7 +4952,7 @@ private fun GarmentWorkflowScreen(
                          AndroidView(factory = { view -> ImageView(view).apply { setImageURI(Uri.parse(editGarmentPhoto)); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } }, modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp))
                          TextButton(onClick = { editGarmentPhoto = null }) { Text("حذف عکس فعلی") }
                      } else Text("برای این لباس عکسی انتخاب نشده است.", style = MaterialTheme.typography.bodySmall)
-                    JalaliDatePickerField(value = editGarmentDueDate, onValueChange = { editGarmentDueDate = it }, label = "موعد تحویل همین لباس (اختیاری)")
+                    JalaliDatePickerField(value = editGarmentDueDate, onValueChange = { editGarmentDueDate = it }, label = "موعد تحویل همین لباس (اختیاری؛ خالی باشد از موعد کل سفارش استفاده می‌شود)")
                      JalaliDatePickerField(value = editFirstFittingDate, onValueChange = { editFirstFittingDate = it }, label = "موعد پرو اول این لباس (اختیاری)")
                     JalaliDatePickerField(value = editSecondFittingDate, onValueChange = { editSecondFittingDate = it }, label = "موعد پرو دوم این لباس (اختیاری)")
                     JalaliDatePickerField(value = editThirdFittingDate, onValueChange = { editThirdFittingDate = it }, label = "موعد پرو سوم این لباس (اختیاری)")
