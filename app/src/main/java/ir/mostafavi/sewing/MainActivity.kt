@@ -2029,12 +2029,12 @@ private fun MeasurementScreen(
     var editMeasurementUnit by remember { mutableStateOf("سانتی‌متر") }
     var editMeasurementNote by remember { mutableStateOf("") }
     var deleteMeasurementTarget by remember { mutableStateOf<CustomerMeasurement?>(null) }
+    var selectedCustomerId by remember(measurements, customers) { mutableStateOf(measurements.maxByOrNull { it.createdAt }?.customerId?.takeIf { id -> customers.any { it.id == id } }) }
     var bodyDescription by remember(selectedCustomerId, measurements) {
         mutableStateOf(measurements.firstOrNull {
             it.customerId == selectedCustomerId && it.garmentType == "توضیحات" && it.measurementName == "توضیحات"
         }?.measurementValue.orEmpty())
     }
-    var selectedCustomerId by remember(measurements, customers) { mutableStateOf(measurements.maxByOrNull { it.createdAt }?.customerId?.takeIf { id -> customers.any { it.id == id } }) }
     var customerSearchText by remember { mutableStateOf("") }
     var garmentType by remember { mutableStateOf("") }
     var newName by remember { mutableStateOf("") }
