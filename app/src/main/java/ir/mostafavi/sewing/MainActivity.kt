@@ -2787,7 +2787,7 @@ private fun OrderScreen(
                 onSave(id, garmentDrafts.filter { it.name.isNotBlank() }, description.trim(), normalizedDue, advance, advancePaymentMethod, initialStage, normalizedOrderDate, normalizedAdvanceDate, normalizedDeliveredDate, copySavedMeasurements)
                 garmentDrafts = listOf(GarmentDraft()); description = ""; due = ""; advanceAmount = ""; advancePaymentMethod = "نقدی"; initialStage = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC; orderDate = JalaliDate.today(); advanceDate = JalaliDate.today(); deliveredDate = JalaliDate.today(); copySavedMeasurements = false
             }
-        }, enabled = selectedId != null && garmentDrafts.any { it.name.isNotBlank() } && garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null && (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) && ((MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) ?: 0L) == 0L || it.sewingAssignedStaffId != null) } && (due.isBlank() || JalaliDate.normalize(due) != null) && JalaliDate.normalize(orderDate) != null && (advanceAmount.isBlank() || (MoneyInput.parseNonNegative(advanceAmount) != null && JalaliDate.normalize(advanceDate) != null)) && (garmentDrafts.none { it.name.isNotBlank() && it.stage == GarmentWorkflowStages.DELIVERED } || JalaliDate.normalize(deliveredDate) != null), modifier = Modifier.fillMaxWidth()) {
+        }, enabled = selectedId != null && garmentDrafts.any { it.name.isNotBlank() } && garmentDrafts.filter { it.name.isNotBlank() }.all { MoneyInput.parseNonNegative(it.wageToman) != null && (it.dueDateJalali.isBlank() || JalaliDate.normalize(it.dueDateJalali) != null) && (it.sewingWorkerPaidToman.isBlank() || MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) != null) && ((MoneyInput.parseNonNegative(it.sewingWorkerPaidToman) ?: 0L) == 0L || it.sewingAssignedStaffId != null) } && (due.isBlank() || JalaliDate.normalize(due) != null) && JalaliDate.normalize(orderDate) != null && (advanceAmount.isBlank() || (MoneyInput.parseNonNegative(advanceAmount) != null && JalaliDate.normalize(advanceDate) != null)) && (garmentDrafts.none { it.name.isNotBlank() && it.stage == GarmentWorkflowStages.DELIVERED } || JalaliDate.normalize(deliveredDate) != null), modifier = Modifier.fillMaxWidth()) {
             Text("ثبت یک سفارش با ${garmentDrafts.count { it.name.isNotBlank() }} لباس")
         }
         Divider()
@@ -2878,6 +2878,7 @@ private fun OrderScreen(
                                 Text("• ${garment.garmentName} — ${"%,d".format(garment.wageToman)} تومان", style = MaterialTheme.typography.bodyMedium)
                                 if (garment.fabric.isNotBlank()) Text("پارچه: ${garment.fabric}", style = MaterialTheme.typography.bodySmall)
                                 if (garment.details.isNotBlank()) Text("مدل/توضیحات: ${garment.details}", style = MaterialTheme.typography.bodySmall)
+                                Text("موعد تحویل: ${garment.dueDateJalali.ifBlank { order.dueDateJalali.ifBlank { "ثبت نشده" } }}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         Text("مشتری: $customer")
@@ -2918,7 +2919,7 @@ private fun OrderScreen(
                                     append("<h1>رسید سفارش مزون مصطفوی</h1><h2>شماره سفارش: ${order.id}</h2>")
                                     append("<p>مشتری: ${htmlEscape(customer)}</p><p>تاریخ ثبت: ${java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale("fa")).format(java.util.Date(order.createdAt))}</p>")
                                     append("<p>موعد تحویل: ${htmlEscape(order.dueDateJalali.ifBlank { "تعیین نشده" })}</p><h3>لباس‌ها</h3>")
-                                    orderItems.forEach { item -> append("<p>${htmlEscape(item.garmentName)} — ${"%,d".format(item.wageToman)} تومان</p><p>پارچه: ${htmlEscape(item.fabric)} | توضیحات: ${htmlEscape(item.details)}</p>") }
+                                    orderItems.forEach { item -> append("<p>${htmlEscape(item.garmentName)} — ${"%,d".format(item.wageToman)} تومان | موعد: ${htmlEscape(item.dueDateJalali.ifBlank { order.dueDateJalali.ifBlank { "تعیین نشده" } })}</p><p>پارچه: ${htmlEscape(item.fabric)} | توضیحات: ${htmlEscape(item.details)}</p>") }
                                     append("<h2>جمع اجرت: ${"%,d".format(order.wageToman)} تومان</h2><p>توضیحات سفارش: ${htmlEscape(order.description)}</p><p>با سپاس از انتخاب شما — مزون مصطفوی</p>")
                                 }
                                 val web = WebView(context)
@@ -4494,6 +4495,7 @@ private fun GarmentWorkflowScreen(
     var editFabric by remember { mutableStateOf("") }
     var editDetails by remember { mutableStateOf("") }
     var editGarmentWage by remember { mutableStateOf("") }
+    var editGarmentDueDate by remember { mutableStateOf("") }
     var editCuttingDate by remember { mutableStateOf("") }
     var editFirstFittingDate by remember { mutableStateOf("") }
     var editSecondFittingDate by remember { mutableStateOf("") }
@@ -4797,6 +4799,7 @@ private fun GarmentWorkflowScreen(
                                 editFabric = garment.fabric
                                 editDetails = garment.details
                                 editGarmentWage = garment.wageToman.toString()
+                                editGarmentDueDate = garment.dueDateJalali
                                 editGarmentPhoto = garment.photoUri
                                 editCuttingDate = garment.cuttingDateJalali
                                 editFirstFittingDate = garment.firstFittingDateJalali
@@ -4949,15 +4952,16 @@ private fun GarmentWorkflowScreen(
                          AndroidView(factory = { view -> ImageView(view).apply { setImageURI(Uri.parse(editGarmentPhoto)); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER } }, modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp))
                          TextButton(onClick = { editGarmentPhoto = null }) { Text("حذف عکس فعلی") }
                      } else Text("برای این لباس عکسی انتخاب نشده است.", style = MaterialTheme.typography.bodySmall)
-                    JalaliDatePickerField(value = editFirstFittingDate, onValueChange = { editFirstFittingDate = it }, label = "موعد پرو اول این لباس (اختیاری)")
+                    JalaliDatePickerField(value = editGarmentDueDate, onValueChange = { editGarmentDueDate = it }, label = "موعد تحویل همین لباس (اختیاری)")
+                     JalaliDatePickerField(value = editFirstFittingDate, onValueChange = { editFirstFittingDate = it }, label = "موعد پرو اول این لباس (اختیاری)")
                     JalaliDatePickerField(value = editSecondFittingDate, onValueChange = { editSecondFittingDate = it }, label = "موعد پرو دوم این لباس (اختیاری)")
                     JalaliDatePickerField(value = editThirdFittingDate, onValueChange = { editThirdFittingDate = it }, label = "موعد پرو سوم این لباس (اختیاری)")
                     Text("برای هر لباس می‌توان موعد مستقل هر سه پرو را تعیین کرد. با خالی‌گذاشتن تاریخ، یادآوری آن مرحله غیرفعال می‌شود.", style = MaterialTheme.typography.bodySmall)
                     Text("تغییر اجرت این لباس، جمع اجرت و مانده حساب سفارش را به‌روزرسانی می‌کند.", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(enabled = editGarmentName.isNotBlank() && MoneyInput.parseNonNegative(editGarmentWage) != null && (editCuttingDate.isBlank() || JalaliDate.normalize(editCuttingDate) != null) && (editFirstFittingDate.isBlank() || JalaliDate.normalize(editFirstFittingDate) != null) && (editSecondFittingDate.isBlank() || JalaliDate.normalize(editSecondFittingDate) != null) && (editThirdFittingDate.isBlank() || JalaliDate.normalize(editThirdFittingDate) != null), onClick = {
-                onUpdateGarment(target.copy(garmentName = editGarmentName.trim(), fabric = editFabric.trim(), details = editDetails.trim(), wageToman = MoneyInput.parseNonNegative(editGarmentWage)!!, firstFittingDateJalali = if (editFirstFittingDate.isBlank()) "" else JalaliDate.normalize(editFirstFittingDate).orEmpty(), secondFittingDateJalali = if (editSecondFittingDate.isBlank()) "" else JalaliDate.normalize(editSecondFittingDate).orEmpty(), thirdFittingDateJalali = if (editThirdFittingDate.isBlank()) "" else JalaliDate.normalize(editThirdFittingDate).orEmpty(), cuttingDateJalali = if (editCuttingDate.isBlank()) "" else JalaliDate.normalize(editCuttingDate).orEmpty(), photoUri = editGarmentPhoto))
+            confirmButton = { TextButton(enabled = editGarmentName.isNotBlank() && MoneyInput.parseNonNegative(editGarmentWage) != null && (editGarmentDueDate.isBlank() || JalaliDate.normalize(editGarmentDueDate) != null) && (editCuttingDate.isBlank() || JalaliDate.normalize(editCuttingDate) != null) && (editFirstFittingDate.isBlank() || JalaliDate.normalize(editFirstFittingDate) != null) && (editSecondFittingDate.isBlank() || JalaliDate.normalize(editSecondFittingDate) != null) && (editThirdFittingDate.isBlank() || JalaliDate.normalize(editThirdFittingDate) != null), onClick = {
+                onUpdateGarment(target.copy(garmentName = editGarmentName.trim(), fabric = editFabric.trim(), details = editDetails.trim(), wageToman = MoneyInput.parseNonNegative(editGarmentWage)!!, firstFittingDateJalali = if (editFirstFittingDate.isBlank()) "" else JalaliDate.normalize(editFirstFittingDate).orEmpty(), secondFittingDateJalali = if (editSecondFittingDate.isBlank()) "" else JalaliDate.normalize(editSecondFittingDate).orEmpty(), thirdFittingDateJalali = if (editThirdFittingDate.isBlank()) "" else JalaliDate.normalize(editThirdFittingDate).orEmpty(), cuttingDateJalali = if (editCuttingDate.isBlank()) "" else JalaliDate.normalize(editCuttingDate).orEmpty(), dueDateJalali = if (editGarmentDueDate.isBlank()) "" else JalaliDate.normalize(editGarmentDueDate).orEmpty(), photoUri = editGarmentPhoto))
                 editGarmentTarget = null
             }) { Text("ذخیره تغییرات") } },
             dismissButton = { TextButton(onClick = { editGarmentTarget = null }) { Text("انصراف") } }
@@ -5758,19 +5762,26 @@ private fun ReportsScreen(
     val todayStageActivity = StageHistoryCalculator.byPeriod(stageHistory, JalaliDate::dateOf).firstOrNull { it.period == today }
     val monthlyStageActivity = StageHistoryCalculator.byPeriod(stageHistory, JalaliDate::monthOf)
     val garmentCountByStage = garments.groupingBy { it.stage }.eachCount()
-    val validDatedOrders = orders.filter { JalaliDate.normalize(it.dueDateJalali) != null }
-    val pendingDatedOrders = validDatedOrders.filter { order ->
-        garments.filter { it.orderId == order.id }.let { related ->
-            related.isEmpty() || related.any { !GarmentWorkflowStages.isDelivered(it.stage) }
+    val deliveryDeadlineRows = buildList<Triple<SewingOrder, Garment?, String>> {
+        orders.forEach { order ->
+            val related = garments.filter { it.orderId == order.id }
+            val orderDue = JalaliDate.normalize(order.dueDateJalali)
+            if (related.isEmpty()) {
+                orderDue?.let { add(Triple(order, null, it)) }
+            } else {
+                related.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }.forEach { garment ->
+                    (JalaliDate.normalize(garment.dueDateJalali) ?: orderDue)?.let { date ->
+                        add(Triple(order, garment, date))
+                    }
+                }
+            }
         }
     }
-    val overdueOrders = pendingDatedOrders.filter { order ->
-        (JalaliDate.normalize(order.dueDateJalali) ?: return@filter false) < today
-    }.sortedBy { JalaliDate.normalize(it.dueDateJalali).orEmpty() }
-    val upcomingOrders = pendingDatedOrders.filter { order ->
-        val days = jalaliDaysUntil(order.dueDateJalali)
+    val overdueOrders = deliveryDeadlineRows.filter { it.third < today }.sortedBy { it.third }
+    val upcomingOrders = deliveryDeadlineRows.filter { row ->
+        val days = jalaliDaysUntil(row.third)
         days != null && days in 0..7
-    }.sortedBy { JalaliDate.normalize(it.dueDateJalali).orEmpty() }
+    }.sortedBy { it.third }
     val normalizedPayments = payments.mapNotNull { payment ->
         JalaliDate.normalize(payment.paymentDateJalali)?.let { normalized -> payment to normalized }
     }
@@ -5948,18 +5959,18 @@ private fun ReportsScreen(
         }
         HorizontalDivider()
         Text("موعدهای تحویل", style = MaterialTheme.typography.titleMedium)
-        Text("برای ${validDatedOrders.size} سفارش، موعد معتبر ثبت شده است.")
+        Text("برای ${deliveryDeadlineRows.size} لباس/سفارش، موعد معتبر ثبت شده است.")
         ReportMetric("سفارش‌های عقب‌افتاده", overdueOrders.size.toString(), Modifier.fillMaxWidth())
         if (overdueOrders.isEmpty()) {
             Text("سفارش عقب‌افتاده‌ای شناسایی نشد.")
         } else {
-            overdueOrders.forEach { order ->
+            overdueOrders.forEach { (order, garment, date) ->
                 val customerName = customers.firstOrNull { it.id == order.customerId }?.fullName ?: "مشتری نامشخص"
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(10.dp)) {
-                        Text(order.title, style = MaterialTheme.typography.titleSmall)
-                        Text("$customerName • موعد: ${order.dueDateJalali}")
-                        Text("اجرت: ${"%,d".format(order.wageToman)} تومان", style = MaterialTheme.typography.bodySmall)
+                        Text(garment?.garmentName ?: order.title, style = MaterialTheme.typography.titleSmall)
+                        Text("$customerName • موعد: $date • سفارش: ${order.title}")
+                        Text("اجرت: ${"%,d".format(garment?.wageToman ?: order.wageToman)} تومان", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -5971,18 +5982,19 @@ private fun ReportsScreen(
         if (upcomingOrders.isEmpty()) {
             Text("در ۷ روز آینده موعد فعالی ثبت نشده است.")
         } else {
-            upcomingOrders.forEach { order ->
+            upcomingOrders.forEach { (order, garment, date) ->
                 val customer = customers.firstOrNull { it.id == order.customerId }
-                val days = jalaliDaysUntil(order.dueDateJalali)
+                val days = jalaliDaysUntil(date)
                 val whenText = when (days) { 0 -> "موعد امروز"; 1 -> "فردا"; else -> "تا موعد $days روز" }
+                val garmentLabel = garment?.garmentName ?: order.title
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(order.title, style = MaterialTheme.typography.titleSmall)
-                        Text("${customer?.fullName ?: "مشتری نامشخص"} • ${order.dueDateJalali} • $whenText")
-                        Text("اجرت: ${"%,d".format(order.wageToman)} تومان", style = MaterialTheme.typography.bodySmall)
+                        Text(garmentLabel, style = MaterialTheme.typography.titleSmall)
+                        Text("${customer?.fullName ?: "مشتری نامشخص"} • $date • $whenText • سفارش: ${order.title}")
+                        Text("اجرت: ${"%,d".format(garment?.wageToman ?: order.wageToman)} تومان", style = MaterialTheme.typography.bodySmall)
                         if (!customer?.phone.isNullOrBlank()) {
                             OutlinedButton(onClick = {
-                                val message = "سلام ${customer?.fullName ?: ""}، یادآوری سفارش ${order.title} از مزون مصطفوی؛ موعد تحویل ثبت‌شده ${order.dueDateJalali} است. با تشکر"
+                                val message = "سلام ${customer?.fullName ?: ""}، یادآوری تحویل ${garmentLabel} از سفارش ${order.title} مزون مصطفوی؛ موعد ثبت‌شده $date است. با تشکر"
                                 val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${customer?.phone}" )).apply { putExtra("sms_body", message) }
                                 runCatching { context.startActivity(sms) }
                             }) { Text("ارسال یادآوری پیامکی") }
