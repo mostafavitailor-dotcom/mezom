@@ -6365,7 +6365,7 @@ private fun FittingDeliveryReminderScreen(
             item.detail.contains(reminderSearch.trim(), ignoreCase = true) ||
             item.date.contains(reminderSearch.trim(), ignoreCase = true)
     }
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("یادآوری پرو و تحویل", style = MaterialTheme.typography.titleLarge)
         Text("تاریخ امروز: $today", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Card(Modifier.fillMaxWidth()) {
@@ -6418,17 +6418,15 @@ private fun FittingDeliveryReminderScreen(
         if (visibleRows.isEmpty()) {
             Text(if (selectedReminderDate.isBlank()) "در حال حاضر موعد پرو یا تحویل ثبت‌شده‌ای وجود ندارد." else "برای این تاریخ موردی ثبت نشده است.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visibleRows) { item ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(item.title, fontWeight = FontWeight.SemiBold)
-                                if (item.overdue) Text("معوق", color = MaterialTheme.colorScheme.error)
-                            }
-                            Text(item.detail)
-                            Text("تاریخ: ${item.date}", color = if (item.overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            visibleRows.forEach { item ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(item.title, fontWeight = FontWeight.SemiBold)
+                            if (item.overdue) Text("معوق", color = MaterialTheme.colorScheme.error)
                         }
+                        Text(item.detail)
+                        Text("تاریخ: ${item.date}", color = if (item.overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                     }
                 }
             }
