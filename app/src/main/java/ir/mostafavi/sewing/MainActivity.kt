@@ -6286,33 +6286,41 @@ private fun FittingDeliveryReminderScreen(
         orders.forEach { order ->
             val orderGarments = garments.filter { it.orderId == order.id }
             val activeGarments = orderGarments.filterNot { GarmentWorkflowStages.isDelivered(it.stage) }
-            if (orderGarments.isEmpty() || activeGarments.isNotEmpty()) {
-                JalaliDate.normalize(order.dueDateJalali)?.let { date ->
-                    if (date >= today) add(Triple(date, order.id, "تحویل"))
+            JalaliDate.normalize(order.dueDateJalali)?.let { date ->
+                if (date >= today) {
+                    // Count the delivery workload per garment, not per order.
+                    if (activeGarments.isEmpty() && orderGarments.isEmpty()) {
+                        add(Triple(date, "order:${order.id}", "تحویل"))
+                    } else {
+                        activeGarments.forEach { garment ->
+                            add(Triple(date, "garment:${garment.id}", "تحویل"))
+                        }
+                    }
                 }
             }
             activeGarments.forEach { garment ->
+                val garmentKey = "garment:${garment.id}"
                 val stageIndex = GarmentWorkflowStages.indexOf(garment.stage)
                 if (stageIndex in 0..3) {
-                    JalaliDate.normalize(garment.cuttingDateJalali)?.let { if (it >= today) add(Triple(it, order.id, "برش")) }
+                    JalaliDate.normalize(garment.cuttingDateJalali)?.let { if (it >= today) add(Triple(it, garmentKey, "برش")) }
                 }
                 if (stageIndex in 0..4) {
-                    JalaliDate.normalize(garment.firstFittingDateJalali)?.let { if (it >= today) add(Triple(it, order.id, "پرو اول")) }
+                    JalaliDate.normalize(garment.firstFittingDateJalali)?.let { if (it >= today) add(Triple(it, garmentKey, "پرو اول")) }
                 }
                 if (stageIndex in 0..5) {
-                    JalaliDate.normalize(garment.secondFittingDateJalali)?.let { if (it >= today) add(Triple(it, order.id, "پرو دوم")) }
+                    JalaliDate.normalize(garment.secondFittingDateJalali)?.let { if (it >= today) add(Triple(it, garmentKey, "پرو دوم")) }
                 }
                 if (stageIndex in 0..6) {
-                    JalaliDate.normalize(garment.thirdFittingDateJalali)?.let { if (it >= today) add(Triple(it, order.id, "پرو سوم")) }
+                    JalaliDate.normalize(garment.thirdFittingDateJalali)?.let { if (it >= today) add(Triple(it, garmentKey, "پرو سوم")) }
                 }
             }
         }
     }.groupBy { it.first }.toSortedMap().map { (date, tasks) ->
-        val relatedOrderIds = tasks.map { it.second }.distinct()
+        val relatedGarmentKeys = tasks.map { it.second }.distinct()
         val cuttingCount = tasks.count { it.third == "برش" }
         val fittingCount = tasks.count { it.third.startsWith("پرو") }
         val deliveryCount = tasks.count { it.third == "تحویل" }
-        Triple(date, relatedOrderIds.size, listOf(cuttingCount, fittingCount, deliveryCount))
+        Triple(date, relatedGarmentKeys.size, listOf(cuttingCount, fittingCount, deliveryCount))
     }
     val todayRows = rows.filter { it.date == today }
     val overdueRows = rows.filter { it.date < today }
@@ -6353,7 +6361,7 @@ private fun FittingDeliveryReminderScreen(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(date, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("تعداد سفارش‌ها: $orderCount")
+                        Text("تعداد لباس‌ها: $orderCount")
                         Text("کارهای برش برنامه‌ریزی‌شده: ${stageCounts[0]}")
                         Text("کارهای پرو برنامه‌ریزی‌شده: ${stageCounts[1]}")
                         Text("موعدهای تحویل سفارش: ${stageCounts[2]}")
