@@ -31,7 +31,7 @@ object CsvReport {
             appendLine(row("سفارش", o.id, o.customerId, o.title, o.dueDateJalali, o.wageToman, "", o.description))
         }
         garments.forEach { g ->
-            appendLine(row("لباس", g.id, g.orderId, g.garmentName, "", g.wageToman, g.stage, listOf(
+            appendLine(row("لباس", g.id, g.orderId, g.garmentName, g.dueDateJalali.ifBlank { orders.firstOrNull { it.id == g.orderId }?.dueDateJalali.orEmpty() }, g.wageToman, g.stage, listOf(
                 g.fabric, g.details,
                 g.firstFittingDateJalali.takeIf { it.isNotBlank() }?.let { "پرو اول: $it" },
                 g.secondFittingDateJalali.takeIf { it.isNotBlank() }?.let { "پرو دوم: $it" },
