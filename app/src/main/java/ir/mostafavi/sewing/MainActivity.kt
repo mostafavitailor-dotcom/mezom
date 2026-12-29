@@ -4537,13 +4537,32 @@ private fun GarmentWorkflowScreen(
 
     val normalizedFrom = dateFrom.takeIf { it.isNotBlank() }?.let { JalaliDate.normalize(it) }
     val normalizedTo = dateTo.takeIf { it.isNotBlank() }?.let { JalaliDate.normalize(it) }
+    val today = JalaliDate.today()
+    val useDailyDefaultView = customerSearch.isBlank() && selectedCustomerId == null &&
+        dateFrom.isBlank() && dateTo.isBlank() && selectedStage == null
     val customerOrders = orders.filter { order ->
         (selectedCustomerId == null || order.customerId == selectedCustomerId) &&
             (normalizedFrom == null || JalaliDate.dateOf(order.createdAt) >= normalizedFrom) &&
             (normalizedTo == null || JalaliDate.dateOf(order.createdAt) <= normalizedTo)
     }
     val scopedOrderIds = customerOrders.map { it.id }.toSet()
-    val scopedGarments = garments.filter { it.orderId in scopedOrderIds }
+    val scopedGarments = garments.filter { garment ->
+        if (garment.orderId !in scopedOrderIds) return@filter false
+        if (!useDailyDefaultView) return@filter true
+        val order = customerOrders.firstOrNull { it.id == garment.orderId }
+        val plannedForToday = listOf(
+            garment.cuttingDateJalali,
+            garment.firstFittingDateJalali,
+            garment.secondFittingDateJalali,
+            garment.thirdFittingDateJalali,
+            garment.dueDateJalali.ifBlank { order?.dueDateJalali.orEmpty() }
+        ).any { JalaliDate.normalize(it) == today }
+        val completedToday = stageChecks.any { check ->
+            check.garmentId == garment.id && check.isCompleted &&
+                check.completedAtMillis?.let { JalaliDate.dateOf(it) == today } == true
+        }
+        plannedForToday || completedToday
+    }
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
     val matchingCustomers = if (customerSearch.isBlank()) emptyList() else {
         val query = customerSearch.trim()
