@@ -2053,39 +2053,80 @@ private fun MeasurementScreen(
     val matchingTemplates = templates.filter { it.garmentType.equals(garmentType.trim(), ignoreCase = true) }
     var voiceTranscript by remember { mutableStateOf("") }
     var voiceMessage by remember { mutableStateOf("") }
+    var voiceTargetTemplateId by remember { mutableStateOf<Long?>(null) }
+    var pendingMeasurementFocusId by remember { mutableStateOf<Long?>(null) }
+    val measurementFocusRequesters = remember(matchingTemplates) {
+        matchingTemplates.associate { it.id to FocusRequester() }
+    }
+    LaunchedEffect(pendingMeasurementFocusId, matchingTemplates) {
+        val targetId = pendingMeasurementFocusId ?: return@LaunchedEffect
+        measurementFocusRequesters[targetId]?.requestFocus()
+        pendingMeasurementFocusId = null
+    }
     val voiceInputLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
         if (result.resultCode == android.app.Activity.RESULT_OK && spoken.isNotBlank()) {
             voiceTranscript = spoken
             val normalized = normalizeMeasurementSpeechDigits(spoken)
                 .replace('،', ' ').replace(',', ' ').replace('؛', ' ')
-            val parsed = mutableMapOf<Long, String>()
-            matchingTemplates.forEach { template ->
-                val label = Regex.escape(template.measurementName.trim()).replace("\\ ", "\\s+")
-                val match = Regex("(?i)$label\\s*(?:به|:|=)?\\s*([\\p{L}\\d\\s]+?)(?=\\s+(?:دور|قد|عرض|طول|کارور|به)\\s+|$)").find(normalized)
-                val value = match?.groupValues?.get(1)?.trim()?.let { candidate ->
-                    Regex("^(?:\\d+(?:[./]\\d+)?|[\\p{L}]+(?:\\s+و?\\s*[\\p{L}]+){0,4})$").matchEntire(candidate)
-                    parsePersianSpokenNumber(candidate)
-                }
-                if (value != null) parsed[template.id] = value
-            }
-            if (parsed.isNotEmpty()) {
-                templateValues = templateValues + parsed
-                voiceMessage = "${parsed.size} اندازه شناسایی شد؛ قبل از ذخیره بررسی کنید."
-            } else {
-                val match = Regex("^(.+?)\\s+([\\p{L}\\d]+(?:\\s+و\\s*[\\p{L}]+){0,4})$").find(normalized)
-                val value = match?.groupValues?.get(2)?.let { parsePersianSpokenNumber(it) }
-                if (match != null && value != null) {
-                    newName = match.groupValues[1].trim()
-                    newValue = value
-                    voiceMessage = "یک اندازه شناسایی شد؛ عنوان و مقدار را بررسی کنید."
+            val targetId = voiceTargetTemplateId
+            voiceTargetTemplateId = null
+            if (targetId != null) {
+                val value = parsePersianSpokenNumber(normalized.trim())
+                    ?: Regex("[\\d]+(?:[./][\\d]+)?").find(normalized)?.value
+                if (value != null) {
+                    templateValues = templateValues + (targetId to value)
+                    val currentIndex = matchingTemplates.indexOfFirst { it.id == targetId }
+                    val nextTemplate = matchingTemplates.getOrNull(currentIndex + 1)
+                    if (nextTemplate != null) pendingMeasurementFocusId = nextTemplate.id
+                    voiceMessage = if (nextTemplate != null)
+                        "مقدار ثبت شد؛ آماده ورود اندازه بعدی: ${nextTemplate.measurementName}"
+                    else "مقدار ثبت شد؛ آخرین فیلد این گروه است."
                 } else {
-                    voiceMessage = "عدد و نام اندازه تشخیص داده نشد؛ دوباره واضح‌تر بگویید."
+                    voiceMessage = "عدد تشخیص داده نشد؛ دوباره بگویید."
+                    pendingMeasurementFocusId = targetId
+                }
+            } else {
+                val parsed = mutableMapOf<Long, String>()
+                matchingTemplates.forEach { template ->
+                    val label = Regex.escape(template.measurementName.trim()).replace("\\ ", "\\s+")
+                    val match = Regex("(?i)$label\\s*(?:به|:|=)?\\s*([\\p{L}\\d\\s]+?)(?=\\s+(?:دور|قد|عرض|طول|کارور|به)\\s+|$)").find(normalized)
+                    val value = match?.groupValues?.get(1)?.trim()?.let { candidate -> parsePersianSpokenNumber(candidate) }
+                    if (value != null) parsed[template.id] = value
+                }
+                if (parsed.isNotEmpty()) {
+                    templateValues = templateValues + parsed
+                    voiceMessage = "${parsed.size} اندازه شناسایی شد؛ قبل از ذخیره بررسی کنید."
+                } else {
+                    val match = Regex("^(.+?)\\s+([\\p{L}\\d]+(?:\\s+و\\s*[\\p{L}]+){0,4})$").find(normalized)
+                    val value = match?.groupValues?.get(2)?.let { parsePersianSpokenNumber(it) }
+                    if (match != null && value != null) {
+                        newName = match.groupValues[1].trim()
+                        newValue = value
+                        voiceMessage = "یک اندازه شناسایی شد؛ عنوان و مقدار را بررسی کنید."
+                    } else {
+                        voiceMessage = "عدد و نام اندازه تشخیص داده نشد؛ دوباره واضح‌تر بگویید."
+                    }
                 }
             }
         } else {
+            voiceTargetTemplateId = null
             voiceMessage = "ورود صوتی انجام نشد؛ می‌توانید اندازه‌ها را دستی وارد کنید."
         }
+    }
+    val launchMeasurementVoice: (Long?) -> Unit = { targetId ->
+        voiceTargetTemplateId = targetId
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, if (targetId == null) "نام اندازه و عدد آن را بگویید؛ مثلاً دور کمر ۸۲" else "فقط عدد این اندازه را بگویید")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        runCatching { voiceInputLauncher.launch(intent) }
+            .onFailure {
+                voiceTargetTemplateId = null
+                voiceMessage = "سرویس تشخیص گفتار روی گوشی در دسترس نیست؛ ورود دستی را استفاده کنید."
+            }
     }
     val selectedCustomer = customers.firstOrNull { it.id == selectedCustomerId }
     val customerMeasurements = measurements.filter { it.customerId == selectedCustomerId }
@@ -2150,19 +2191,9 @@ private fun MeasurementScreen(
             )
             OutlinedTextField(garmentType, { garmentType = it }, label = { Text("نوع لباس؛ مثلاً شلوار، مانتو، شومیز") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "نام اندازه و عدد آن را بگویید؛ مثلاً دور کمر ۸۲")
-                            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                        }
-                        runCatching { voiceInputLauncher.launch(intent) }
-                            .onFailure { voiceMessage = "سرویس تشخیص گفتار روی گوشی در دسترس نیست؛ ورود دستی را استفاده کنید." }
-                    },
-                    enabled = selectedCustomerId != null
-                ) { Text("🎙 ورود صوتی اندازه‌ها") }
+                Button(onClick = { launchMeasurementVoice(null) }, enabled = selectedCustomerId != null) {
+                    Text("🎙 ورود صوتی اندازه‌ها")
+                }
             }
             if (voiceTranscript.isNotBlank()) {
                 Text("متن شنیده‌شده: $voiceTranscript", style = MaterialTheme.typography.bodySmall)
@@ -2179,7 +2210,20 @@ private fun MeasurementScreen(
                     val value = templateValues[template.id] ?: previous?.measurementValue.orEmpty()
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            OutlinedTextField(value, { templateValues = templateValues + (template.id to it) }, label = { Text(template.measurementName) }, suffix = { Text(template.unit) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = { templateValues = templateValues + (template.id to it) },
+                                label = { Text(template.measurementName) },
+                                suffix = { Text(template.unit) },
+                                trailingIcon = {
+                                    IconButton(onClick = { launchMeasurementVoice(template.id) }, enabled = selectedCustomerId != null) {
+                                        Text("🎙")
+                                    }
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth().focusRequester(measurementFocusRequesters.getValue(template.id)),
+                                singleLine = true
+                            )
                         }
                     }
                 }
