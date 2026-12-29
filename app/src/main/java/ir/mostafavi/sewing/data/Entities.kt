@@ -45,6 +45,7 @@ data class Garment(
     @ColumnInfo(defaultValue = "''") val secondFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val thirdFittingDateJalali: String = "",
     @ColumnInfo(defaultValue = "''") val cuttingDateJalali: String = "",
+    @ColumnInfo(defaultValue = "''") val dueDateJalali: String = "",
     @ColumnInfo(defaultValue = "0") val suppliesCostToman: Long = 0,
     @ColumnInfo(defaultValue = "''") val suppliesCostDescription: String = "",
     @ColumnInfo(defaultValue = "0") val laborCostToman: Long = 0,
@@ -186,6 +187,7 @@ data class RepairExpense(
 /** Draft garment entered together under one customer visit/order. */
 data class GarmentDraft(
     val name: String = "",
+    val dueDateJalali: String = "",
     val fabric: String = "",
     val details: String = "",
     val stage: String = GarmentWorkflowStages.MEASUREMENT_AND_FABRIC,
