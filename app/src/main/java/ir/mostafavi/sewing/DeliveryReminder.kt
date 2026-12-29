@@ -40,24 +40,37 @@ object DeliveryReminderScheduler {
         }
         prefs.edit().putStringSet("scheduled_order_ids", orders.map { it.id.toString() }.toSet()).apply()
         orders.forEach { order ->
-            val date = JalaliDate.normalize(order.dueDateJalali) ?: return@forEach
             val related = garments.filter { it.orderId == order.id }
-            if (related.isNotEmpty() && related.all { GarmentWorkflowStages.isDelivered(it.stage) }) return@forEach
-            val delivery = jalaliDateAt(date, 9)
-            val before = delivery - AlarmManager.INTERVAL_DAY
-            val now = System.currentTimeMillis()
-            if (before > now) schedule(context, manager, order, 0, before,
-                "یادآوری موعد فردا", "فردا موعد تحویل سفارش «${order.title}» است.")
-            if (delivery > now) schedule(context, manager, order, 1, delivery,
-                "موعد تحویل امروز", "امروز موعد تحویل سفارش «${order.title}» است.")
+            // Keep an order-level alarm only for legacy orders that have no garment rows.
+            if (related.isEmpty()) {
+                val date = JalaliDate.normalize(order.dueDateJalali) ?: return@forEach
+                val delivery = jalaliDateAt(date, 9)
+                val before = delivery - AlarmManager.INTERVAL_DAY
+                val now = System.currentTimeMillis()
+                if (before > now) schedule(context, manager, order, 0, before,
+                    "یادآوری موعد فردا", "فردا موعد تحویل سفارش «${order.title}» است.")
+                if (delivery > now) schedule(context, manager, order, 1, delivery,
+                    "موعد تحویل امروز", "امروز موعد تحویل سفارش «${order.title}» است.")
+            }
         }
         val oldGarments = prefs.getStringSet("scheduled_garment_ids", emptySet()).orEmpty()
-        oldGarments.forEach { it.toLongOrNull()?.let { id -> (0..5).forEach { kind -> cancelGarment(context, id, kind) } } }
+        oldGarments.forEach { it.toLongOrNull()?.let { id -> (0..7).forEach { kind -> cancelGarment(context, id, kind) } } }
         prefs.edit().putStringSet("scheduled_garment_ids", garments.map { it.id.toString() }.toSet()).apply()
         garments.forEach { garment ->
             val stageIndex = GarmentWorkflowStages.indexOf(garment.stage)
             if (stageIndex < 0 || GarmentWorkflowStages.isDelivered(garment.stage)) return@forEach
             val order = orders.firstOrNull { it.id == garment.orderId } ?: return@forEach
+            val deliveryDate = JalaliDate.normalize(garment.dueDateJalali)
+                ?: JalaliDate.normalize(order.dueDateJalali)
+            deliveryDate?.let { date ->
+                val delivery = jalaliDateAt(date, 9)
+                val before = delivery - AlarmManager.INTERVAL_DAY
+                val now = System.currentTimeMillis()
+                if (before > now) scheduleGarment(context, manager, garment, order, 6, before,
+                    "یادآوری موعد فردا", "فردا موعد تحویل لباس «${garment.garmentName}» برای سفارش «${order.title}» است.")
+                if (delivery > now) scheduleGarment(context, manager, garment, order, 7, delivery,
+                    "موعد تحویل امروز", "امروز موعد تحویل لباس «${garment.garmentName}» برای سفارش «${order.title}» است.")
+            }
             val deadlines = listOf(
                 Triple(garment.firstFittingDateJalali, 0, "اول" to 4),
                 Triple(garment.secondFittingDateJalali, 1, "دوم" to 5),
