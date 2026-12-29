@@ -6361,14 +6361,14 @@ private fun FittingDeliveryReminderScreen(
         if (dailyStatus.isEmpty()) {
             Text("برای سفارش‌های فعال، تاریخ برش، پرو یا موعد تحویل ثبت‌شده‌ای وجود ندارد.")
         } else {
-            dailyStatus.forEach { (date, orderCount, stageCounts) ->
+            dailyStatus.forEach { (date, garmentCount, stageCounts) ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(date, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("تعداد لباس‌ها: $orderCount")
+                        Text("تعداد لباس‌ها: $garmentCount")
                         Text("کارهای برش برنامه‌ریزی‌شده: ${stageCounts[0]}")
                         Text("کارهای پرو برنامه‌ریزی‌شده: ${stageCounts[1]}")
-                        Text("موعدهای تحویل سفارش: ${stageCounts[2]}")
+                        Text("موعدهای تحویل لباس: ${stageCounts[2]}")
                     }
                 }
             }
