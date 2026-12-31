@@ -6787,3 +6787,4 @@ private fun RateManagementScreen(
             dismissButton = { TextButton(onClick = { newVersion = false }) { Text("انصراف") } })
     }
 }
+
