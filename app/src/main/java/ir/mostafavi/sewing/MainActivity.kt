@@ -2048,7 +2048,22 @@ private fun MeasurementScreen(
         }?.measurementValue.orEmpty())
     }
     var customerSearchText by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val garmentTypePreferences = remember(context) {
+        context.getSharedPreferences("measurement_screen_preferences", Context.MODE_PRIVATE)
+    }
+    var savedGarmentTypes by remember {
+        mutableStateOf(garmentTypePreferences.getStringSet("saved_garment_types", emptySet()).orEmpty().toList().sorted())
+    }
+    var garmentTypeMenuExpanded by remember { mutableStateOf(false) }
     var garmentType by remember { mutableStateOf("") }
+    fun saveGarmentTypeOption(value: String) {
+        val clean = value.trim()
+        if (clean.isBlank()) return
+        val updated = (savedGarmentTypes + clean).distinct().sorted()
+        savedGarmentTypes = updated
+        garmentTypePreferences.edit().putStringSet("saved_garment_types", updated.toSet()).apply()
+    }
     var newName by remember { mutableStateOf("") }
     val newNameFocusRequester = remember { FocusRequester() }
     var newValue by remember { mutableStateOf("") }
@@ -2200,7 +2215,43 @@ private fun MeasurementScreen(
                 minLines = 4,
                 maxLines = 8
             )
-            OutlinedTextField(garmentType, { garmentType = it }, label = { Text("نوع لباس؛ مثلاً شلوار، مانتو، شومیز") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Box(Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = garmentType,
+                    onValueChange = { value ->
+                        garmentType = value
+                        saveGarmentTypeOption(value)
+                    },
+                    label = { Text("نوع لباس؛ مثلاً شلوار، مانتو، شومیز") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    trailingIcon = {
+                        TextButton(onClick = { garmentTypeMenuExpanded = true }) { Text("انتخاب") }
+                    }
+                )
+                DropdownMenu(
+                    expanded = garmentTypeMenuExpanded,
+                    onDismissRequest = { garmentTypeMenuExpanded = false },
+                    modifier = Modifier.heightIn(max = 320.dp)
+                ) {
+                    if (savedGarmentTypes.isEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text("هنوز نوع لباسی ذخیره نشده است") },
+                            onClick = { garmentTypeMenuExpanded = false }
+                        )
+                    } else {
+                        savedGarmentTypes.forEach { savedType ->
+                            DropdownMenuItem(
+                                text = { Text(savedType) },
+                                onClick = {
+                                    garmentType = savedType
+                                    garmentTypeMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { launchMeasurementVoice(null) }, enabled = selectedCustomerId != null) {
                     Text("🎙 ورود صوتی اندازه‌ها")
