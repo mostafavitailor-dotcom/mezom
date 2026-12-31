@@ -3216,12 +3216,22 @@ private fun OrderScreen(
             onDismissRequest = { ratePickerIndex = -1; ratePickerSearch = "" },
             title = { Text("برآورد اجرت از نرخ‌نامه") },
             text = {
-                val rateQuery = ratePickerSearch.trim()
+                fun normalizeRateSearch(value: String): String =
+                    value.lowercase(java.util.Locale.ROOT)
+                        .replace('ي', 'ی')
+                        .replace('ك', 'ک')
+                        .replace("\u200c", "")
+                        .replace("\u200f", "")
+                        .replace("\u200e", "")
+                        .filterNot { it.isWhitespace() || it == 'ـ' }
+
+                val rateQuery = normalizeRateSearch(ratePickerSearch)
                 val filteredRates = activeRates.filter { rate ->
+                    val searchableText = normalizeRateSearch(rate.model + rate.category)
+                    val digitsQuery = ratePickerSearch.filter(Char::isDigit)
                     rateQuery.isBlank() ||
-                        rate.model.contains(rateQuery, ignoreCase = true) ||
-                        rate.category.contains(rateQuery, ignoreCase = true) ||
-                        rate.basePriceToman.toString().contains(rateQuery.filter(Char::isDigit))
+                        searchableText.contains(rateQuery) ||
+                        (digitsQuery.isNotBlank() && rate.basePriceToman.toString().contains(digitsQuery))
                 }
                 Column(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("نسخه فعال: ${activeRateSheet?.title ?: "بدون نرخ‌نامه"} • اعتبار از ${activeRateSheet?.effectiveFromJalali ?: "—"}")
@@ -3231,8 +3241,10 @@ private fun OrderScreen(
                         onValueChange = { ratePickerSearch = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("جست‌وجوی مدل یا دسته لباس") },
-                        placeholder = { Text("مثلاً شلوار، پیله‌دار، کت...") },
+                        placeholder = { Text("مثلاً پالتو، شلوار، پیله‌دار، کت...") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { defaultKeyboardAction(ImeAction.Done) }),
                         trailingIcon = {
                             if (ratePickerSearch.isNotBlank()) TextButton(onClick = { ratePickerSearch = "" }) { Text("پاک") }
                         }
