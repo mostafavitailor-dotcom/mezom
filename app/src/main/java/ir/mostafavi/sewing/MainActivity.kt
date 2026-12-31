@@ -50,6 +50,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -2218,13 +2220,13 @@ private fun MeasurementScreen(
             Box(Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = garmentType,
-                    onValueChange = { value ->
-                        garmentType = value
-                        saveGarmentTypeOption(value)
-                    },
+                    onValueChange = { value -> garmentType = value },
                     label = { Text("نوع لباس؛ مثلاً شلوار، مانتو، شومیز") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
+                        if (!focus.isFocused) saveGarmentTypeOption(garmentType)
+                    },
                     singleLine = true,
+                    keyboardActions = KeyboardActions(onDone = { saveGarmentTypeOption(garmentType) }),
                     trailingIcon = {
                         TextButton(onClick = { garmentTypeMenuExpanded = true }) { Text("انتخاب") }
                     }
@@ -2234,6 +2236,15 @@ private fun MeasurementScreen(
                     onDismissRequest = { garmentTypeMenuExpanded = false },
                     modifier = Modifier.heightIn(max = 320.dp)
                 ) {
+                    if (garmentType.isNotBlank() && savedGarmentTypes.none { it.equals(garmentType.trim(), ignoreCase = true) }) {
+                        DropdownMenuItem(
+                            text = { Text("ذخیره «${garmentType.trim()}»") },
+                            onClick = {
+                                saveGarmentTypeOption(garmentType)
+                                garmentTypeMenuExpanded = false
+                            }
+                        )
+                    }
                     if (savedGarmentTypes.isEmpty()) {
                         DropdownMenuItem(
                             text = { Text("هنوز نوع لباسی ذخیره نشده است") },
