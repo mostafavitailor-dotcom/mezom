@@ -65,8 +65,8 @@ interface PaymentDao {
     fun observeAll(): Flow<List<Payment>>
     @Query("SELECT * FROM payments WHERE orderId = :orderId ORDER BY createdAt")
     fun observeForOrder(orderId: Long): Flow<List<Payment>>
-    @Query("SELECT COALESCE(SUM(amountToman), 0) FROM payments WHERE orderId = :orderId")
-    fun totalPaid(orderId: Long): Flow<Long>
+    @Query("SELECT * FROM payments WHERE orderId = :orderId ORDER BY createdAt")
+    fun totalPaid(orderId: Long): Flow<List<Payment>>
     @Query("DELETE FROM payments WHERE orderId = :orderId")
     suspend fun deleteForOrder(orderId: Long)
 }
@@ -197,6 +197,9 @@ interface MeasurementTemplateDao {
 
     @Query("SELECT * FROM measurement_templates WHERE garmentType = :garmentType ORDER BY sortOrder, id")
     suspend fun getForGarmentType(garmentType: String): List<MeasurementTemplate>
+
+    @Update
+    suspend fun updateAll(templates: List<MeasurementTemplate>)
 }
 
 
@@ -243,9 +246,137 @@ interface GarmentStageCheckDao {
     @Query("SELECT * FROM garment_stage_checks WHERE garmentId = :garmentId AND stage = :stage LIMIT 1")
     suspend fun get(garmentId: Long, stage: String): GarmentStageCheck?
 
+    @Query("SELECT * FROM garment_stage_checks WHERE garmentId = :garmentId AND isCompleted = 1")
+    suspend fun getCompletedForGarment(garmentId: Long): List<GarmentStageCheck>
+
     @Query("DELETE FROM garment_stage_checks WHERE garmentId = :garmentId")
     suspend fun deleteForGarment(garmentId: Long)
 
     @Query("DELETE FROM garment_stage_checks WHERE garmentId IN (SELECT id FROM garments WHERE orderId = :orderId)")
     suspend fun deleteForOrder(orderId: Long)
+}
+
+
+@Dao
+interface PatternCoverDao {
+    @Insert suspend fun insert(item: PatternCover): Long
+    @Update suspend fun update(item: PatternCover)
+    @Query("DELETE FROM pattern_covers WHERE id = :id") suspend fun deleteById(id: Long)
+    @Query("SELECT * FROM pattern_covers ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<PatternCover>>
+}
+
+@Dao
+interface SewingPatternDao {
+    @Insert suspend fun insert(item: SewingPattern): Long
+    @Update suspend fun update(item: SewingPattern)
+    @Query("DELETE FROM sewing_patterns WHERE id = :id") suspend fun deleteById(id: Long)
+    @Query("DELETE FROM sewing_patterns WHERE coverId = :coverId") suspend fun deleteForCover(coverId: Long)
+    @Query("SELECT COUNT(*) FROM garments WHERE patternId = :patternId") suspend fun countGarmentsUsingPattern(patternId: Long): Int
+    @Query("SELECT * FROM sewing_patterns ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<SewingPattern>>
+}
+
+@Dao
+interface PatternUseDao {
+    @Insert suspend fun insert(item: PatternUse): Long
+    @Update suspend fun update(item: PatternUse)
+    @Query("DELETE FROM pattern_uses WHERE id = :id") suspend fun deleteById(id: Long)
+    @Query("DELETE FROM pattern_uses WHERE patternId = :patternId") suspend fun deleteForPattern(patternId: Long)
+    @Query("SELECT COUNT(*) FROM pattern_uses WHERE patternId = :patternId") suspend fun countForPattern(patternId: Long): Int
+    @Query("SELECT * FROM pattern_uses WHERE note = :orderNote ORDER BY createdAt ASC, id ASC") suspend fun getAutoUsesForOrder(orderNote: String): List<PatternUse>
+    @Query("DELETE FROM pattern_uses WHERE note = :orderNote") suspend fun deleteAutoUsesForOrder(orderNote: String)
+    @Query("DELETE FROM pattern_uses WHERE customerId = :customerId") suspend fun deleteForCustomer(customerId: Long)
+    @Query("SELECT * FROM pattern_uses ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<PatternUse>>
+}
+
+
+@Dao
+interface StaffMemberDao {
+    @Insert suspend fun insert(member: StaffMember): Long
+    @Update suspend fun update(member: StaffMember)
+    @Query("DELETE FROM staff_members WHERE id = :id")
+    suspend fun deleteById(id: Long)
+    @Query("SELECT * FROM staff_members ORDER BY isActive DESC, fullName COLLATE NOCASE")
+    fun observeAll(): Flow<List<StaffMember>>
+}
+
+@Dao
+interface StaffPaymentDao {
+    @Insert suspend fun insert(payment: StaffPayment): Long
+    @Update suspend fun update(payment: StaffPayment)
+    @Query("DELETE FROM staff_payments WHERE id = :id")
+    suspend fun deleteById(id: Long)
+    @Query("SELECT * FROM staff_payments ORDER BY paymentDateJalali DESC, id DESC")
+    fun observeAll(): Flow<List<StaffPayment>>
+    @Query("SELECT * FROM staff_payments WHERE staffId = :staffId ORDER BY paymentDateJalali DESC, id DESC")
+    fun observeForStaff(staffId: Long): Flow<List<StaffPayment>>
+    @Query("DELETE FROM staff_payments WHERE garmentId = :garmentId")
+    suspend fun deleteForGarment(garmentId: Long)
+    @Query("DELETE FROM staff_payments WHERE garmentId IN (SELECT id FROM garments WHERE orderId = :orderId)")
+    suspend fun deleteForOrder(orderId: Long)
+}
+
+
+@Dao
+interface CommissionSettingsDao {
+    @Query("SELECT * FROM commission_settings WHERE id = 1 LIMIT 1")
+    fun observe(): Flow<CommissionSettings?>
+    @Query("SELECT * FROM commission_settings WHERE id = 1 LIMIT 1")
+    suspend fun get(): CommissionSettings?
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(settings: CommissionSettings)
+}
+
+@Dao
+interface StaffCommissionDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(item: StaffCommission): Long
+    @Query("SELECT * FROM staff_commissions WHERE eventKey = :eventKey LIMIT 1")
+    suspend fun getByEventKey(eventKey: String): StaffCommission?
+    @Query("DELETE FROM staff_commissions WHERE eventKey = :eventKey")
+    suspend fun deleteByEventKey(eventKey: String)
+    @Query("DELETE FROM staff_commissions WHERE staffId = :staffId")
+    suspend fun deleteForStaff(staffId: Long)
+    @Query("DELETE FROM staff_commissions WHERE garmentId = :garmentId")
+    suspend fun deleteForGarment(garmentId: Long)
+    @Query("DELETE FROM staff_commissions WHERE garmentId = :garmentId AND eventKey != :assignedEventKey")
+    suspend fun deleteStageCommissionsForGarment(garmentId: Long, assignedEventKey: String)
+    @Query("DELETE FROM staff_commissions WHERE garmentId IN (SELECT id FROM garments WHERE orderId = :orderId)")
+    suspend fun deleteForOrder(orderId: Long)
+    @Query("SELECT * FROM staff_commissions ORDER BY createdAtMillis DESC, id DESC")
+    fun observeAll(): Flow<List<StaffCommission>>
+}
+
+@Dao
+interface RateSheetDao {
+ @Insert suspend fun insert(sheet: RateSheet): Long
+ @Update suspend fun update(sheet: RateSheet)
+ @Query("SELECT * FROM rate_sheets ORDER BY effectiveFromJalali DESC, id DESC") fun observeAll(): Flow<List<RateSheet>>
+ @Query("SELECT * FROM rate_sheets ORDER BY effectiveFromJalali DESC, id DESC") suspend fun getAll(): List<RateSheet>
+ @Query("SELECT * FROM rate_sheets WHERE isActive = 1 ORDER BY id DESC LIMIT 1") fun observeActive(): Flow<RateSheet?>
+ @Query("UPDATE rate_sheets SET isActive = 0") suspend fun deactivateAll()
+}
+
+@Dao
+interface SewingRateDao {
+ @Insert suspend fun insert(rate: SewingRate): Long
+ @Insert suspend fun insertAll(rates: List<SewingRate>)
+ @Update suspend fun update(rate: SewingRate)
+ @Query("SELECT * FROM sewing_rates WHERE rateSheetId = :sheetId ORDER BY category, id") fun observeForSheet(sheetId: Long): Flow<List<SewingRate>>
+ @Query("SELECT * FROM sewing_rates WHERE rateSheetId = :sheetId ORDER BY category, id") suspend fun getForSheet(sheetId: Long): List<SewingRate>
+}
+
+
+@Dao
+interface SewingEstimateDao {
+    @Insert suspend fun insert(item: SewingEstimate): Long
+    @Update suspend fun update(item: SewingEstimate)
+    @Query("SELECT * FROM sewing_estimates ORDER BY createdAt DESC, id DESC")
+    fun observeAll(): Flow<List<SewingEstimate>>
+    @Query("SELECT * FROM sewing_estimates WHERE customerId = :customerId ORDER BY createdAt DESC, id DESC")
+    fun observeForCustomer(customerId: Long): Flow<List<SewingEstimate>>
+    @Query("DELETE FROM sewing_estimates WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

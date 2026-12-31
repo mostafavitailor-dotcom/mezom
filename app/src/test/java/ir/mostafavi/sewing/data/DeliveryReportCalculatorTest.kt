@@ -32,6 +32,22 @@ class DeliveryReportCalculatorTest {
         assertEquals(emptyList<MonthlyDeliverySummary>(), DeliveryReportCalculator.build(orders, garments, monthOf))
     }
 
+    @Test fun monthlyDeliveredWagesSaturateInsteadOfOverflowing() {
+        val orders = listOf(
+            SewingOrder(id = 1, customerId = 1, title = "اول", wageToman = Long.MAX_VALUE),
+            SewingOrder(id = 2, customerId = 1, title = "دوم", wageToman = 10L)
+        )
+        val garments = listOf(
+            Garment(id = 1, orderId = 1, garmentName = "مانتو", stage = "تحویل‌شده", deliveredAtMillis = 100L),
+            Garment(id = 2, orderId = 2, garmentName = "شلوار", stage = "تحویل‌شده", deliveredAtMillis = 150L)
+        )
+
+        val summary = DeliveryReportCalculator.build(orders, garments, monthOf).single()
+
+        assertEquals(2, summary.completedOrderCount)
+        assertEquals(Long.MAX_VALUE, summary.completedOrderWageToman)
+    }
+
     @Test fun orderWithoutGarmentsDoesNotBecomeCompleted() {
         val order = SewingOrder(id = 9, customerId = 1, title = "بدون لباس", wageToman = 7_000_000)
         assertEquals(emptyList<MonthlyDeliverySummary>(), DeliveryReportCalculator.build(listOf(order), emptyList(), monthOf))

@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "fix/ci-kotlin-compilation-2026-12-13" ]
   pull_request:
   workflow_dispatch:
 
@@ -39,9 +39,11 @@ jobs:
         run: gradle lintDebug
 
       - name: Build debug APK
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         run: gradle assembleDebug
 
       - name: Upload APK
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: mezon-debug-apk

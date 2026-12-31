@@ -9,6 +9,12 @@ data class MonthlyDeliverySummary(
 )
 
 object DeliveryReportCalculator {
+    private fun safeAdd(left: Long, right: Long): Long = when {
+        right > 0L && left > Long.MAX_VALUE - right -> Long.MAX_VALUE
+        right < 0L && left < Long.MIN_VALUE - right -> Long.MIN_VALUE
+        else -> left + right
+    }
+
     /**
      * Uses only actual delivery timestamps. Legacy garments (timestamp == null) are intentionally
      * excluded from dated reporting because their historical delivery month cannot be inferred.
@@ -42,7 +48,7 @@ object DeliveryReportCalculator {
             val month = monthOf(finalDelivery)
             totals.getOrPut(month) { MutableMonth() }.apply {
                 completedOrders++
-                wage += order.wageToman
+                wage = safeAdd(wage, order.wageToman)
             }
         }
 

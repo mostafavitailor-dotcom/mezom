@@ -11,12 +11,11 @@ android {
         applicationId = "ir.mostafavi.sewing"
         minSdk = 26
         targetSdk = 35
-        versionCode = 61
-        versionName = "0.61.0"
+        versionCode = 91
+        versionName = "0.91.0"
     }
     buildFeatures { compose = true }
 
-    // Keep Java bytecode and Kotlin/KSP JVM targets aligned.
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -40,8 +39,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
+    implementation("com.ibm.icu:icu4j:76.1")
     ksp("androidx.room:room-compiler:2.6.1")
     testImplementation("junit:junit:4.13.2")
 }

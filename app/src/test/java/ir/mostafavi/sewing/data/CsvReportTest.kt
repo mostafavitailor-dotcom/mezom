@@ -43,4 +43,20 @@ class CsvReportTest {
         assertTrue(csv.contains("\"'=1+1\""))
         assertTrue(csv.contains("\"گفت \"\"سلام\"\"\""))
     }
+    @Test fun exportsIndividualGarmentDeliveryDatesAndLegacyOrderFallback() {
+        val csv = CsvReport.build(
+            customers = emptyList(),
+            orders = listOf(
+                SewingOrder(id = 3, customerId = 1, title = "سفارش چندلباسی", dueDateJalali = "1405/10/20")
+            ),
+            garments = listOf(
+                Garment(id = 10, orderId = 3, garmentName = "مانتو", dueDateJalali = "1405/10/12"),
+                Garment(id = 11, orderId = 3, garmentName = "دامن", dueDateJalali = "")
+            ),
+            payments = emptyList()
+        )
+        assertTrue(csv.contains("\"مانتو\",\"1405/10/12\""))
+        assertTrue(csv.contains("\"دامن\",\"1405/10/20\""))
+    }
+
 }

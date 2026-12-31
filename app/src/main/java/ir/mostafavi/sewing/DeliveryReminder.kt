@@ -7,8 +7,9 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
-import android.icu.util.PersianCalendar
+import com.ibm.icu.util.PersianCalendar
 import androidx.core.app.NotificationCompat
 import ir.mostafavi.sewing.data.AppDatabase
 import ir.mostafavi.sewing.data.Garment
@@ -39,24 +40,37 @@ object DeliveryReminderScheduler {
         }
         prefs.edit().putStringSet("scheduled_order_ids", orders.map { it.id.toString() }.toSet()).apply()
         orders.forEach { order ->
-            val date = JalaliDate.normalize(order.dueDateJalali) ?: return@forEach
             val related = garments.filter { it.orderId == order.id }
-            if (related.isNotEmpty() && related.all { GarmentWorkflowStages.isDelivered(it.stage) }) return@forEach
-            val delivery = jalaliDateAt(date, 9)
-            val before = delivery - AlarmManager.INTERVAL_DAY
-            val now = System.currentTimeMillis()
-            if (before > now) schedule(context, manager, order, 0, before,
-                "یادآوری موعد فردا", "فردا موعد تحویل سفارش «${order.title}» است.")
-            if (delivery > now) schedule(context, manager, order, 1, delivery,
-                "موعد تحویل امروز", "امروز موعد تحویل سفارش «${order.title}» است.")
+            // Keep an order-level alarm only for legacy orders that have no garment rows.
+            if (related.isEmpty()) {
+                val date = JalaliDate.normalize(order.dueDateJalali) ?: return@forEach
+                val delivery = jalaliDateAt(date, 9)
+                val before = delivery - AlarmManager.INTERVAL_DAY
+                val now = System.currentTimeMillis()
+                if (before > now) schedule(context, manager, order, 0, before,
+                    "یادآوری موعد فردا", "فردا موعد تحویل سفارش «${order.title}» است.")
+                if (delivery > now) schedule(context, manager, order, 1, delivery,
+                    "موعد تحویل امروز", "امروز موعد تحویل سفارش «${order.title}» است.")
+            }
         }
         val oldGarments = prefs.getStringSet("scheduled_garment_ids", emptySet()).orEmpty()
-        oldGarments.forEach { it.toLongOrNull()?.let { id -> (0..5).forEach { kind -> cancelGarment(context, id, kind) } } }
+        oldGarments.forEach { it.toLongOrNull()?.let { id -> (0..7).forEach { kind -> cancelGarment(context, id, kind) } } }
         prefs.edit().putStringSet("scheduled_garment_ids", garments.map { it.id.toString() }.toSet()).apply()
         garments.forEach { garment ->
             val stageIndex = GarmentWorkflowStages.indexOf(garment.stage)
             if (stageIndex < 0 || GarmentWorkflowStages.isDelivered(garment.stage)) return@forEach
             val order = orders.firstOrNull { it.id == garment.orderId } ?: return@forEach
+            val deliveryDate = JalaliDate.normalize(garment.dueDateJalali)
+                ?: JalaliDate.normalize(order.dueDateJalali)
+            deliveryDate?.let { date ->
+                val delivery = jalaliDateAt(date, 9)
+                val before = delivery - AlarmManager.INTERVAL_DAY
+                val now = System.currentTimeMillis()
+                if (before > now) scheduleGarment(context, manager, garment, order, 6, before,
+                    "یادآوری موعد فردا", "فردا موعد تحویل لباس «${garment.garmentName}» برای سفارش «${order.title}» است.")
+                if (delivery > now) scheduleGarment(context, manager, garment, order, 7, delivery,
+                    "موعد تحویل امروز", "امروز موعد تحویل لباس «${garment.garmentName}» برای سفارش «${order.title}» است.")
+            }
             val deadlines = listOf(
                 Triple(garment.firstFittingDateJalali, 0, "اول" to 4),
                 Triple(garment.secondFittingDateJalali, 1, "دوم" to 5),
@@ -79,6 +93,7 @@ object DeliveryReminderScheduler {
 
     private fun scheduleGarment(context: Context, manager: AlarmManager, garment: Garment, order: SewingOrder, kind: Int, at: Long, title: String, text: String) {
         val intent = Intent(context, DeliveryReminderReceiver::class.java).apply {
+            data = Uri.parse("mezom://reminder/garment/${garment.id}/$kind")
             putExtra(EXTRA_ORDER_ID, order.id)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_TEXT, text)
@@ -90,7 +105,9 @@ object DeliveryReminderScheduler {
     }
 
     private fun cancelGarment(context: Context, garmentId: Long, kind: Int) {
-        val intent = Intent(context, DeliveryReminderReceiver::class.java)
+        val intent = Intent(context, DeliveryReminderReceiver::class.java).apply {
+            data = Uri.parse("mezom://reminder/garment/$garmentId/$kind")
+        }
         val pending = PendingIntent.getBroadcast(context, garmentRequestCode(garmentId, kind), intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
         if (pending != null) {
@@ -103,6 +120,7 @@ object DeliveryReminderScheduler {
 
     private fun schedule(context: Context, manager: AlarmManager, order: SewingOrder, kind: Int, at: Long, title: String, text: String) {
         val intent = Intent(context, DeliveryReminderReceiver::class.java).apply {
+            data = Uri.parse("mezom://reminder/order/${order.id}/$kind")
             putExtra(EXTRA_ORDER_ID, order.id)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_TEXT, text)
@@ -114,7 +132,9 @@ object DeliveryReminderScheduler {
     }
 
     private fun cancel(context: Context, orderId: Long, kind: Int) {
-        val intent = Intent(context, DeliveryReminderReceiver::class.java)
+        val intent = Intent(context, DeliveryReminderReceiver::class.java).apply {
+            data = Uri.parse("mezom://reminder/order/$orderId/$kind")
+        }
         val pending = PendingIntent.getBroadcast(context, requestCode(orderId, kind), intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
         if (pending != null) {
