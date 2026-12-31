@@ -2057,6 +2057,15 @@ private fun MeasurementScreen(
     var savedGarmentTypes by remember {
         mutableStateOf(garmentTypePreferences.getStringSet("saved_garment_types", emptySet()).orEmpty().toList().sorted())
     }
+    LaunchedEffect(measurements) {
+        val existingTypes = measurements.map { it.garmentType.trim() }
+            .filter { it.isNotBlank() && it != "توضیحات" && it != "آنالیز اندام" }
+        val mergedTypes = (savedGarmentTypes + existingTypes).distinct().sorted()
+        if (mergedTypes != savedGarmentTypes) {
+            savedGarmentTypes = mergedTypes
+            garmentTypePreferences.edit().putStringSet("saved_garment_types", mergedTypes.toSet()).apply()
+        }
+    }
     var garmentTypeMenuExpanded by remember { mutableStateOf(false) }
     var garmentType by remember { mutableStateOf("") }
     fun saveGarmentTypeOption(value: String) {
