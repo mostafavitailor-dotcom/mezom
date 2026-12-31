@@ -919,6 +919,9 @@ class MainActivity : ComponentActivity() {
                                 db.customerMeasurementDao().insert(measurement)
                             } },
                             onUpdateMeasurement = { measurement -> lifecycleScope.launch { db.customerMeasurementDao().update(measurement) } },
+                            onReorderTemplates = { reordered -> lifecycleScope.launch {
+                                db.measurementTemplateDao().updateAll(reordered.mapIndexed { index, item -> item.copy(sortOrder = index) })
+                            } },
                             onDeleteMeasurement = { measurementId -> lifecycleScope.launch { db.customerMeasurementDao().deleteById(measurementId) } }
                         )
                         8 -> RepairScreen(
@@ -2028,6 +2031,7 @@ private fun MeasurementScreen(
     onBack: () -> Unit,
     onAddMeasurement: (CustomerMeasurement) -> Unit,
     onUpdateMeasurement: (CustomerMeasurement) -> Unit,
+    onReorderTemplates: (List<MeasurementTemplate>) -> Unit,
     onDeleteMeasurement: (Long) -> Unit
 ) {
     var editingMeasurement by remember { mutableStateOf<CustomerMeasurement?>(null) }
@@ -2051,6 +2055,13 @@ private fun MeasurementScreen(
     var newUnit by remember { mutableStateOf("سانتی‌متر") }
     var templateValues by remember(selectedCustomerId, garmentType) { mutableStateOf(emptyMap<Long, String>()) }
     val matchingTemplates = templates.filter { it.garmentType.equals(garmentType.trim(), ignoreCase = true) }
+    var orderedTemplateIds by remember(matchingTemplates) {
+        mutableStateOf(matchingTemplates.sortedWith(compareBy<MeasurementTemplate> { it.sortOrder }.thenBy { it.id }).map { it.id })
+    }
+    val orderedTemplates = orderedTemplateIds.mapNotNull { id -> matchingTemplates.firstOrNull { it.id == id } } +
+        matchingTemplates.filter { template -> template.id !in orderedTemplateIds }
+    var draggingTemplateId by remember { mutableStateOf<Long?>(null) }
+    var dragDistance by remember { mutableFloatStateOf(0f) }
     var voiceTranscript by remember { mutableStateOf("") }
     var voiceMessage by remember { mutableStateOf("") }
     var voiceTargetTemplateId by remember { mutableStateOf<Long?>(null) }
@@ -2203,13 +2214,45 @@ private fun MeasurementScreen(
             }
             if (matchingTemplates.isNotEmpty()) {
                 Text("فیلدهای آماده این نوع لباس", style = MaterialTheme.typography.titleMedium)
-                matchingTemplates.forEach { template ->
+                Text("برای تغییر ترتیب، هر فیلد را چند لحظه نگه دار و به بالا یا پایین بکش.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                orderedTemplates.forEach { template ->
                     val previous = customerMeasurements.firstOrNull {
                         it.garmentType.equals(template.garmentType, true) && it.measurementName.equals(template.measurementName, true)
                     }
                     val value = templateValues[template.id] ?: previous?.measurementValue.orEmpty()
-                    Card(Modifier.fillMaxWidth()) {
+                    Card(
+                        Modifier.fillMaxWidth().pointerInput(template.id, orderedTemplateIds) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { draggingTemplateId = template.id; dragDistance = 0f },
+                                onDragEnd = {
+                                    draggingTemplateId = null
+                                    val reordered = orderedTemplateIds.mapNotNull { id -> matchingTemplates.firstOrNull { it.id == id } }
+                                    onReorderTemplates(reordered)
+                                },
+                                onDragCancel = { draggingTemplateId = null; dragDistance = 0f },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    dragDistance += dragAmount.y
+                                    val threshold = 72.dp.toPx()
+                                    while (kotlin.math.abs(dragDistance) >= threshold) {
+                                        val from = orderedTemplateIds.indexOf(template.id)
+                                        val to = (from + if (dragDistance > 0f) 1 else -1).coerceIn(0, orderedTemplateIds.lastIndex)
+                                        if (from != to) {
+                                            val moved = orderedTemplateIds.toMutableList()
+                                            val id = moved.removeAt(from)
+                                            moved.add(to, id)
+                                            orderedTemplateIds = moved
+                                        }
+                                        dragDistance += if (dragDistance > 0f) -threshold else threshold
+                                    }
+                                }
+                            )
+                        }
+                    ) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (draggingTemplateId == template.id) "در حال جابه‌جایی" else "⠿  برای جابه‌جایی لمس طولانی کنید", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
                             OutlinedTextField(
                                 value = value,
                                 onValueChange = { templateValues = templateValues + (template.id to it) },
