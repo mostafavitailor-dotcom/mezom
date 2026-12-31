@@ -197,6 +197,9 @@ interface MeasurementTemplateDao {
 
     @Query("SELECT * FROM measurement_templates WHERE garmentType = :garmentType ORDER BY sortOrder, id")
     suspend fun getForGarmentType(garmentType: String): List<MeasurementTemplate>
+
+    @Update
+    suspend fun updateAll(templates: List<MeasurementTemplate>)
 }
 
 
