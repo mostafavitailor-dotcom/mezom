@@ -5142,7 +5142,7 @@ private fun GarmentWorkflowScreen(
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Checkbox(
-                                        checked = selectedStages.isNotEmpty(),
+                                        checked = member.id in sewingAssignmentStages,
                                         onCheckedChange = { checked ->
                                             sewingAssignmentStages = if (checked) {
                                                 sewingAssignmentStages + (member.id to selectedStages)
@@ -5153,7 +5153,7 @@ private fun GarmentWorkflowScreen(
                                     )
                                     Text(member.fullName, fontWeight = FontWeight.SemiBold)
                                 }
-                                if (selectedStages.isNotEmpty()) {
+                                if (member.id in sewingAssignmentStages) {
                                     garmentWorkerStages.forEach { stageName ->
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Checkbox(
