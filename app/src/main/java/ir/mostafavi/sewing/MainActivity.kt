@@ -866,8 +866,16 @@ class MainActivity : ComponentActivity() {
                             onUpdateGarment = { garment -> lifecycleScope.launch {
                                 db.withTransaction {
                                     val previous = db.garmentDao().getForOrderOnce(garment.orderId).firstOrNull { it.id == garment.id }
+                                    if (previous != null) {
+                                        syncGarmentAssignmentCommissions(
+                                            db.staffCommissionDao(), garment.id, garment.garmentName, garment.wageToman,
+                                            previous.sewingAssignmentsJson, garment.sewingAssignmentsJson,
+                                            db.orderDao().getById(garment.orderId)?.createdAt ?: System.currentTimeMillis()
+                                        )
+                                    }
                                     db.garmentDao().update(garment)
                                     if (previous != null && (
+                                        previous.sewingAssignmentsJson != garment.sewingAssignmentsJson ||
                                         previous.sewingAssignedStaffId != garment.sewingAssignedStaffId ||
                                         previous.sewingAssignedToSelf != garment.sewingAssignedToSelf ||
                                         previous.sewingWorkerPercent != garment.sewingWorkerPercent ||
@@ -881,7 +889,7 @@ class MainActivity : ComponentActivity() {
                                         db.staffCommissionDao().deleteByEventKey(eventKey)
                                         db.staffCommissionDao().deleteStageCommissionsForGarment(garment.id, eventKey)
                                         val workerId = garment.sewingAssignedStaffId.takeIf { !garment.sewingAssignedToSelf }
-                                        if (workerId != null && garment.sewingWorkerPercent != null) {
+                                        if (garment.sewingAssignmentsJson.isBlank() && workerId != null && garment.sewingWorkerPercent != null) {
                                             val percent = garment.sewingWorkerPercent.coerceIn(0.0, 100.0)
                                             db.staffCommissionDao().insertIfAbsent(StaffCommission(
                                                 staffId = workerId,
@@ -893,7 +901,7 @@ class MainActivity : ComponentActivity() {
                                                 amountToman = kotlin.math.round(garment.wageToman * percent / 100.0).toLong(),
                                                 createdAtMillis = commissionDate
                                             ))
-                                        } else if (workerId != null) {
+                                        } else if (garment.sewingAssignmentsJson.isBlank() && workerId != null) {
                                             val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
                                             db.garmentStageCheckDao().getCompletedForGarment(garment.id).forEach { check ->
                                                 val percent = when (check.stage) {
