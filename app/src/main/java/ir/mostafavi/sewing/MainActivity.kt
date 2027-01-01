@@ -1241,6 +1241,12 @@ class MainActivity : ComponentActivity() {
 
 
 @OptIn(ExperimentalMaterial3Api::class)
+private data class WorkerTaskRow(
+    val garment: Garment,
+    val stage: String,
+    val staffId: Long?
+)
+
 @Composable
 private fun WorkerTaskManagementScreen(
     garments: List<Garment>,
@@ -1256,33 +1262,67 @@ private fun WorkerTaskManagementScreen(
     var staffMenuExpanded by remember { mutableStateOf(false) }
     var stageMenuExpanded by remember { mutableStateOf(false) }
     var statusMenuKey by remember { mutableStateOf("") }
+    var assignmentMenuKey by remember { mutableStateOf("") }
     val staffName = staffMembers.firstOrNull { it.id == selectedStaffId }?.fullName ?: "همه خیاط‌ها"
     val query = searchText.trim().lowercase()
     val tasks = remember(garments, orders, customers, staffMembers, query, selectedStaffId, selectedStage) {
         buildList {
-            garments.forEach { garment ->
-                val order = orders.firstOrNull { it.id == garment.orderId } ?: return@forEach
+            garments.forEach garmentLoop@ { garment ->
+                val order = orders.firstOrNull { it.id == garment.orderId } ?: return@garmentLoop
                 val customer = customers.firstOrNull { it.id == order.customerId }
                 val assignments = readGarmentWorkerAssignments(garment.sewingAssignmentsJson)
-                assignments.forEach { assignment ->
-                    val member = staffMembers.firstOrNull { it.id == assignment.staffId } ?: return@forEach
-                    assignment.stages.forEach { stage ->
-                        if (selectedStaffId != null && assignment.staffId != selectedStaffId) return@forEach
-                        if (selectedStage != "همه مراحل" && stage != selectedStage) return@forEach
-                        val searchable = listOf(
-                            customer?.fullName.orEmpty(), garment.garmentName, order.title,
-                            order.id.toString(), member.fullName, stage
-                        ).joinToString(" ").lowercase()
-                        if (query.isNotBlank() && !searchable.contains(query)) return@forEach
-                        add(Triple(garment, assignment, stage))
+                garmentWorkerStages.forEach stageLoop@ { stage ->
+                    if (selectedStage != "همه مراحل" && stage != selectedStage) return@stageLoop
+                    val assigned = assignments.filter { stage in it.stages }
+                    if (selectedStaffId != null) {
+                        if (assigned.none { it.staffId == selectedStaffId }) return@stageLoop
+                    } else if (assigned.isEmpty()) {
+                        val searchable = listOf(customer?.fullName.orEmpty(), garment.garmentName, order.title, order.id.toString(), stage, "در انتظار واگذاری").joinToString(" ").lowercase()
+                        if (query.isBlank() || searchable.contains(query)) add(WorkerTaskRow(garment, stage, null))
+                    }
+                    assigned.forEach assignmentLoop@ { assignment ->
+                        val member = staffMembers.firstOrNull { it.id == assignment.staffId } ?: return@assignmentLoop
+                        val searchable = listOf(customer?.fullName.orEmpty(), garment.garmentName, order.title, order.id.toString(), member.fullName, stage).joinToString(" ").lowercase()
+                        if ((selectedStaffId == null || assignment.staffId == selectedStaffId) && (query.isBlank() || searchable.contains(query))) {
+                            add(WorkerTaskRow(garment, stage, assignment.staffId))
+                        }
                     }
                 }
             }
         }
     }
+    fun assignStage(garment: Garment, stage: String, newStaffId: Long) {
+        val current = readGarmentWorkerAssignments(garment.sewingAssignmentsJson).toMutableList()
+        val old = current.firstOrNull { stage in it.stages }
+        val withoutStage = current.mapNotNull { assignment ->
+            if (stage !in assignment.stages) assignment
+            else {
+                val remaining = assignment.stages - stage
+                if (remaining.isEmpty()) null else assignment.copy(stages = remaining, stageStatuses = assignment.stageStatuses - stage)
+            }
+        }.toMutableList()
+        val target = withoutStage.firstOrNull { it.staffId == newStaffId }
+        if (target == null) {
+            withoutStage.add(GarmentWorkerAssignment(
+                staffId = newStaffId,
+                stages = listOf(stage),
+                percent = if (old?.staffId == newStaffId) old.percent else "",
+                amountToman = if (old?.staffId == newStaffId) old.amountToman else "",
+                stageStatuses = mapOf(stage to "واگذار شده به نیرو")
+            ))
+        } else {
+            val updated = target.copy(
+                stages = (target.stages + stage).distinct(),
+                stageStatuses = target.stageStatuses + (stage to "واگذار شده به نیرو")
+            )
+            val index = withoutStage.indexOf(target)
+            withoutStage[index] = updated
+        }
+        onUpdateGarment(garment.copy(sewingAssignmentsJson = writeGarmentWorkerAssignments(withoutStage)))
+    }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("مدیریت کار نیروها", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("کار هر خیاط و هر مرحله را جداگانه ببینید و وضعیت انجام آن را ویرایش کنید.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("همه مراحل هر لباس، حتی مراحل واگذارنشده، نمایش داده می‌شوند. می‌توانید خیاط را تعیین یا تغییر دهید و وضعیت هر مرحله را جداگانه ویرایش کنید.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = searchText, onValueChange = { searchText = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text("جست‌وجوی مشتری، لباس، شماره سفارش، خیاط یا مرحله") },
@@ -1290,9 +1330,7 @@ private fun WorkerTaskManagementScreen(
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
-                OutlinedButton(onClick = { staffMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(staffName, maxLines = 1)
-                }
+                OutlinedButton(onClick = { staffMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(staffName, maxLines = 1) }
                 DropdownMenu(expanded = staffMenuExpanded, onDismissRequest = { staffMenuExpanded = false }) {
                     DropdownMenuItem(text = { Text("همه خیاط‌ها") }, onClick = { selectedStaffId = null; staffMenuExpanded = false })
                     staffMembers.forEach { member ->
@@ -1301,9 +1339,7 @@ private fun WorkerTaskManagementScreen(
                 }
             }
             Box(Modifier.weight(1f)) {
-                OutlinedButton(onClick = { stageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(selectedStage, maxLines = 1)
-                }
+                OutlinedButton(onClick = { stageMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text(selectedStage, maxLines = 1) }
                 DropdownMenu(expanded = stageMenuExpanded, onDismissRequest = { stageMenuExpanded = false }) {
                     DropdownMenuItem(text = { Text("همه مراحل") }, onClick = { selectedStage = "همه مراحل"; stageMenuExpanded = false })
                     garmentWorkerStages.forEach { stage ->
@@ -1314,37 +1350,53 @@ private fun WorkerTaskManagementScreen(
         }
         Text("تعداد موارد: ${tasks.size}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         if (tasks.isEmpty()) {
-            Card(Modifier.fillMaxWidth()) {
-                Text("موردی با این فیلترها پیدا نشد.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Card(Modifier.fillMaxWidth()) { Text("موردی با این فیلترها پیدا نشد.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        tasks.forEach { (garment, assignment, stage) ->
+        tasks.forEach { task ->
+            val garment = task.garment
+            val stage = task.stage
             val order = orders.firstOrNull { it.id == garment.orderId }
             val customer = customers.firstOrNull { it.id == order?.customerId }
-            val member = staffMembers.firstOrNull { it.id == assignment.staffId }
-            val status = assignment.stageStatuses[stage] ?: "واگذار شده به نیرو"
-            val key = "${garment.id}:${assignment.staffId}:$stage"
+            val assignment = task.staffId?.let { id -> readGarmentWorkerAssignments(garment.sewingAssignmentsJson).firstOrNull { it.staffId == id && stage in it.stages } }
+            val member = task.staffId?.let { id -> staffMembers.firstOrNull { it.id == id } }
+            val status = if (assignment == null) "در انتظار واگذاری" else assignment.stageStatuses[stage] ?: "واگذار شده به نیرو"
+            val key = "${garment.id}:${task.staffId ?: 0}:$stage"
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(garment.garmentName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("مشتری: ${customer?.fullName ?: "نامشخص"} • سفارش #${order?.id ?: garment.orderId}", style = MaterialTheme.typography.bodySmall)
-                    Text("خیاط: ${member?.fullName ?: "نامشخص"}")
                     Text("مرحله: $stage", fontWeight = FontWeight.SemiBold)
+                    Text("خیاط: ${member?.fullName ?: "هنوز تعیین نشده"}")
                     Box {
-                        OutlinedButton(onClick = { statusMenuKey = if (statusMenuKey == key) "" else key }) {
-                            Text("وضعیت: $status")
+                        OutlinedButton(onClick = { assignmentMenuKey = if (assignmentMenuKey == key) "" else key }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (assignment == null) "تعیین خیاط برای این مرحله" else "تغییر خیاط این مرحله")
                         }
-                        DropdownMenu(expanded = statusMenuKey == key, onDismissRequest = { statusMenuKey = "" }) {
-                            garmentWorkerStageStatuses.forEach { nextStatus ->
-                                DropdownMenuItem(text = { Text(nextStatus) }, onClick = {
-                                    val updatedAssignments = readGarmentWorkerAssignments(garment.sewingAssignmentsJson).map { current ->
-                                        if (current.staffId == assignment.staffId) current.copy(stageStatuses = current.stageStatuses + (stage to nextStatus)) else current
-                                    }
-                                    onUpdateGarment(garment.copy(sewingAssignmentsJson = writeGarmentWorkerAssignments(updatedAssignments)))
-                                    statusMenuKey = ""
+                        DropdownMenu(expanded = assignmentMenuKey == key, onDismissRequest = { assignmentMenuKey = "" }) {
+                            staffMembers.filter { it.isActive || it.id == task.staffId }.forEach { nextMember ->
+                                DropdownMenuItem(text = { Text(nextMember.fullName) }, onClick = {
+                                    assignStage(garment, stage, nextMember.id)
+                                    assignmentMenuKey = ""
                                 })
                             }
                         }
+                    }
+                    if (assignment != null) {
+                        Box {
+                            OutlinedButton(onClick = { statusMenuKey = if (statusMenuKey == key) "" else key }) { Text("وضعیت: $status") }
+                            DropdownMenu(expanded = statusMenuKey == key, onDismissRequest = { statusMenuKey = "" }) {
+                                garmentWorkerStageStatuses.forEach { nextStatus ->
+                                    DropdownMenuItem(text = { Text(nextStatus) }, onClick = {
+                                        val updatedAssignments = readGarmentWorkerAssignments(garment.sewingAssignmentsJson).map { current ->
+                                            if (current.staffId == assignment.staffId) current.copy(stageStatuses = current.stageStatuses + (stage to nextStatus)) else current
+                                        }
+                                        onUpdateGarment(garment.copy(sewingAssignmentsJson = writeGarmentWorkerAssignments(updatedAssignments)))
+                                        statusMenuKey = ""
+                                    })
+                                }
+                            }
+                        }
+                    } else {
+                        Text("وضعیت: در انتظار واگذاری", color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
             }
