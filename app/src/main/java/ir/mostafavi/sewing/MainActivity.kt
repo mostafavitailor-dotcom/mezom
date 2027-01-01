@@ -2552,7 +2552,7 @@ private fun MeasurementScreen(
                                         Text("🎙")
                                     }
                                 },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                                 modifier = Modifier.fillMaxWidth().focusRequester(measurementFocusRequesters.getValue(template.id)),
                                 singleLine = true
                             )
@@ -2563,7 +2563,7 @@ private fun MeasurementScreen(
             Text("افزودن فیلد اندازه جدید", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(newName, { newName = it }, label = { Text("نام اندازه؛ مثلاً دور مچ") }, modifier = Modifier.fillMaxWidth().focusRequester(newNameFocusRequester), singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(newValue, { newValue = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("مقدار") }, modifier = Modifier.weight(1f), singleLine = true)
+                OutlinedTextField(newValue, { newValue = it }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), label = { Text("مقدار") }, modifier = Modifier.weight(1f), singleLine = true)
                 OutlinedTextField(newUnit, { newUnit = it }, label = { Text("واحد") }, modifier = Modifier.weight(1f), singleLine = true)
             }
             Button(onClick = {
@@ -2648,7 +2648,7 @@ private fun MeasurementScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(editGarmentType, { editGarmentType = it }, label = { Text("نوع لباس") }, singleLine = true)
                             OutlinedTextField(editMeasurementName, { editMeasurementName = it }, label = { Text("عنوان اندازه") }, singleLine = true)
-                            OutlinedTextField(editMeasurementValue, { editMeasurementValue = it }, label = { Text("مقدار") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                            OutlinedTextField(editMeasurementValue, { editMeasurementValue = it }, label = { Text("مقدار") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true)
                             OutlinedTextField(editMeasurementUnit, { editMeasurementUnit = it }, label = { Text("واحد") }, singleLine = true)
                             OutlinedTextField(editMeasurementNote, { editMeasurementNote = it }, label = { Text("توضیحات") }, minLines = 2)
                         }
