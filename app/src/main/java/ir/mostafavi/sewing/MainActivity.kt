@@ -427,6 +427,7 @@ class MainActivity : ComponentActivity() {
                                                 deliveredAtMillis = if (GarmentWorkflowStages.isDelivered(draft.stage)) historicalDeliveryMillis else null,
                                                 wageToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
                                                 sewingAssignedStaffId = draft.sewingAssignedStaffId,
+                                                sewingAssignmentsJson = draft.sewingAssignmentsJson,
                                                 sewingAssignedToSelf = draft.sewingAssignedToSelf,
                                                 sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) ((MoneyInput.parseNonNegative(draft.sewingWorkerPercent) ?: 0L).toDouble().coerceIn(0.0, 100.0)) else null,
                                                 suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L,
@@ -1143,6 +1144,87 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun GarmentWorkerAssignmentEditor(
+    assignmentsJson: String,
+    wageToman: String,
+    staffMembers: List<StaffMember>,
+    onAssignmentsChange: (String) -> Unit
+) {
+    val assignments = remember(assignmentsJson) { readGarmentWorkerAssignments(assignmentsJson) }
+    val wage = MoneyInput.parseNonNegative(wageToman) ?: 0L
+    fun update(staffId: Long, stages: List<String>? = null, percent: String? = null, amount: String? = null) {
+        val old = assignments.firstOrNull { it.staffId == staffId }
+        val nextStages = stages ?: old?.stages.orEmpty()
+        val next = assignments.filterNot { it.staffId == staffId }.toMutableList()
+        if (nextStages.isNotEmpty()) next.add(GarmentWorkerAssignment(
+            staffId = staffId, stages = nextStages,
+            percent = percent ?: old?.percent.orEmpty(),
+            amountToman = amount ?: old?.amountToman.orEmpty()
+        ))
+        onAssignmentsChange(writeGarmentWorkerAssignments(next))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("تخصیص خیاط‌ها برای این لباس", style = MaterialTheme.typography.titleSmall)
+        Text("برای هر خیاط، مراحل مربوط به خودش را جداگانه انتخاب کن. برش پارچه توسط خودت انجام می‌شود و در این فهرست نیست.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        staffMembers.forEach { member ->
+            val assignment = assignments.firstOrNull { it.staffId == member.id }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(member.fullName + if (member.isActive) "" else " (غیرفعال)", fontWeight = FontWeight.SemiBold)
+                    garmentWorkerStages.forEach { stage ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = assignment?.stages?.contains(stage) == true, onCheckedChange = { checked ->
+                                val selected = assignment?.stages.orEmpty().toMutableList()
+                                if (checked && stage !in selected) selected.add(stage)
+                                if (!checked) selected.remove(stage)
+                                update(member.id, stages = selected)
+                            })
+                            Text(stage)
+                        }
+                    }
+                    if (assignment != null) {
+                        OutlinedTextField(
+                            value = assignment.percent,
+                            onValueChange = { raw ->
+                                val value = raw.filter { it.isDigit() || it == '.' || it == ',' }
+                                val pct = value.replace(',', '.').toDoubleOrNull()
+                                val amount = if (value.isBlank()) "" else if (pct != null && pct in 0.0..100.0 && wage > 0L)
+                                    kotlin.math.round(wage * pct / 100.0).toLong().toString() else assignment.amountToman
+                                update(member.id, percent = value, amount = amount)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("درصد سهم \${member.fullName} (۰ تا ۱۰۰)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+                        OutlinedTextField(
+                            value = assignment.amountToman,
+                            onValueChange = { raw ->
+                                val value = raw.filter { it.isDigit() || it == ',' || it == '٬' }
+                                val amount = MoneyInput.parseNonNegative(value)
+                                val pct = if (value.isBlank()) "" else if (amount != null && wage > 0L)
+                                    String.format(java.util.Locale.US, "%.2f", amount.toDouble() * 100.0 / wage.toDouble())
+                                    else assignment.percent
+                                update(member.id, amount = value, percent = pct)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("مبلغ سهم \${member.fullName} (تومان)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+                        if (assignment.amountToman.isNotBlank() && MoneyInput.parseNonNegative(assignment.amountToman) == null) Text("مبلغ واردشده معتبر نیست.", color = MaterialTheme.colorScheme.error)
+                    } else {
+                        Text("هنوز مرحله‌ای برای این خیاط انتخاب نشده است.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        if (staffMembers.isEmpty()) Text("ابتدا خیاط‌ها را در بخش نیروی انسانی ثبت کن.")
     }
 }
 
@@ -2900,70 +2982,12 @@ private fun OrderScreen(
                     OutlinedTextField(value = draft.suppliesCostToman, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("هزینه خرج‌کار و لوازم این لباس (تومان)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(value = draft.suppliesCostDescription, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostDescription = value) } }, label = { Text("توضیحات خرج‌کار؛ مثلاً ۵۰۰ هزار تومان بابت لایه پرشین") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                     OutlinedTextField(value = safeTomanTotal(listOf(MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L)).takeIf { it > 0L }?.toString() ?: "", onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(laborCostToman = "", otherCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), label = { Text("هزینه نیروی کمکی و سایر هزینه‌های این لباس (تومان)") }, supportingText = { Text("هزینه‌های داخلی این لباس؛ سهم چرخکار درصدی را اینجا وارد نکن.") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Text("واگذاری دوخت این لباس", style = MaterialTheme.typography.titleSmall)
-                    Box {
-                        OutlinedButton(onClick = { workerMenuIndex = index }, modifier = Modifier.fillMaxWidth()) {
-                            val workerName = when {
-                                draft.sewingAssignedToSelf -> "خودم می‌دوزم"
-                                draft.sewingAssignedStaffId != null -> staffMembers.firstOrNull { it.id == draft.sewingAssignedStaffId }?.fullName ?: "خیاط انتخاب‌شده"
-                                else -> "انتخاب خیاط"
-                            }
-                            Text(workerName)
-                        }
-                        DropdownMenu(expanded = workerMenuIndex == index, onDismissRequest = { workerMenuIndex = -1 }) {
-                            DropdownMenuItem(text = { Text("خودم می‌دوزم") }, onClick = {
-                                garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignedToSelf = true, sewingAssignedStaffId = null, sewingWorkerPercent = "", sewingWorkerPaidToman = "") }
-                                workerMenuIndex = -1
-                            })
-                            staffMembers.forEach { member ->
-                                DropdownMenuItem(text = { Text(if (member.isActive) member.fullName else "${member.fullName} (غیرفعال)") }, onClick = {
-                                    garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignedToSelf = false, sewingAssignedStaffId = member.id) }
-                                    workerMenuIndex = -1
-                                })
-                            }
-                        }
-                    }
-                    if (draft.sewingAssignedStaffId != null) {
-                        OutlinedTextField(
-                            value = draft.sewingWorkerPercent,
-                            onValueChange = { rawValue ->
-                                val value = rawValue.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }
-                                val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
-                                val amount = value.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..100.0 && baseWage > 0L }
-                                    ?.let { kotlin.math.round(baseWage * it / 100.0).toLong().toString() } ?: if (value.isBlank()) "" else draft.sewingWorkerPaidToman
-                                garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPercent = value, sewingWorkerPaidToman = amount) }
-                            },
-                            label = { Text("درصد سهم خیاط (۰ تا ۱۰۰)") },
-                            modifier = Modifier.fillMaxWidth(), singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                        )
-                        val percent = MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()
-                        val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
-                        if (percent != null && percent in 0.0..100.0) {
-                            val share = kotlin.math.round(baseWage * percent / 100.0).toLong()
-                            Text("سهم خیاط: ${"%,d".format(share)} تومان", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                        } else {
-                            Text("درصد را بین صفر تا ۱۰۰ وارد کن.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    if (draft.sewingAssignedStaffId != null) {
-                        OutlinedTextField(
-                            value = draft.sewingWorkerPaidToman,
-                            onValueChange = { rawValue ->
-                                val value = rawValue.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' }
-                                val amount = MoneyInput.parseNonNegative(value)
-                                val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
-                                val percent = if (value.isBlank()) "" else if (amount != null && baseWage > 0L)
-                                    String.format(java.util.Locale.US, "%.2f", amount.toDouble() * 100.0 / baseWage.toDouble()) else draft.sewingWorkerPercent
-                                garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPaidToman = value, sewingWorkerPercent = percent) }
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            label = { Text("مبلغ پرداختی به چرخکار (تومان)") },
-                            supportingText = { Text("مبلغی که واقعاً بابت دوخت این لباس پرداخت کرده‌ای؛ برای سفارش قدیمی هم قابل ثبت است.") },
-                            modifier = Modifier.fillMaxWidth(), singleLine = true
-                        )
-                        if (draft.sewingWorkerPaidToman.isNotBlank() && MoneyInput.parseNonNegative(draft.sewingWorkerPaidToman) == null) Text("مبلغ پرداختی چرخکار معتبر نیست.", color = MaterialTheme.colorScheme.error)
-                    }
+                    GarmentWorkerAssignmentEditor(
+                        assignmentsJson = draft.sewingAssignmentsJson,
+                        wageToman = draft.wageToman,
+                        staffMembers = staffMembers,
+                        onAssignmentsChange = { json -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignmentsJson = json) } }
+                    )
                     OutlinedTextField(value = draft.otherCostDescription, onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostDescription = value) } }, label = { Text("توضیحات هزینه‌های داخلی؛ بابت چه موردی؟") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { photoTargetIndex = index; photoPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f)) {
@@ -3289,7 +3313,7 @@ private fun OrderScreen(
                                 editOrderDate = JalaliDate.dateOf(order.createdAt)
                                 editAdvanceDate = payments.firstOrNull { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }?.paymentDateJalali ?: JalaliDate.dateOf(order.createdAt)
                                 editAdvanceMethod = payments.firstOrNull { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }?.paymentMethod ?: "نقدی"
-                                editGarmentDrafts = garments.filter { it.orderId == order.id }.map { item -> GarmentDraft(name = item.garmentName, fabric = item.fabric, details = item.details, stage = item.stage, wageToman = item.wageToman.toString(), rateBaseWageToman = item.wageToman.toString(), extraWageToman = "", suppliesCostToman = item.suppliesCostToman.toString(), suppliesCostDescription = item.suppliesCostDescription, extraWageDescription = item.extraWageDescription, laborCostToman = item.laborCostToman.toString(), otherCostToman = item.otherCostToman.toString(), otherCostDescription = item.otherCostDescription, photoUri = item.photoUri, patternId = item.patternId, dueDateJalali = item.dueDateJalali, garmentId = item.id, sewingAssignedStaffId = item.sewingAssignedStaffId, sewingAssignedToSelf = item.sewingAssignedToSelf, sewingWorkerPercent = item.sewingWorkerPercent?.toString().orEmpty(), sewingWorkerPaidToman = safeTomanTotal(staffPayments.filter { it.garmentId == item.id }.map { it.amountToman }).toString()) }
+                                editGarmentDrafts = garments.filter { it.orderId == order.id }.map { item -> GarmentDraft(name = item.garmentName, fabric = item.fabric, details = item.details, stage = item.stage, wageToman = item.wageToman.toString(), rateBaseWageToman = item.wageToman.toString(), extraWageToman = "", suppliesCostToman = item.suppliesCostToman.toString(), suppliesCostDescription = item.suppliesCostDescription, extraWageDescription = item.extraWageDescription, laborCostToman = item.laborCostToman.toString(), otherCostToman = item.otherCostToman.toString(), otherCostDescription = item.otherCostDescription, photoUri = item.photoUri, patternId = item.patternId, dueDateJalali = item.dueDateJalali, garmentId = item.id, sewingAssignedStaffId = item.sewingAssignedStaffId, sewingAssignedToSelf = item.sewingAssignedToSelf, sewingWorkerPercent = item.sewingWorkerPercent?.toString().orEmpty(), sewingWorkerPaidToman = safeTomanTotal(staffPayments.filter { it.garmentId == item.id }.map { it.amountToman }).toString(), sewingAssignmentsJson = item.sewingAssignmentsJson) }
                                 editAdvanceAmount = safeTomanTotal(payments.filter { it.orderId == order.id && it.note.contains("بیعانه هنگام ثبت سفارش") }.map { it.amountToman }).toString()
                             }) { Text("ویرایش") }
                             TextButton(onClick = { historyTarget = order }) { Text("تاریخچه تغییرات") }
@@ -3581,29 +3605,12 @@ OutlinedTextField(
                                 OutlinedTextField(draft.suppliesCostToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("هزینه خرج‌کار و لوازم (تومان)") })
                                 OutlinedTextField(draft.suppliesCostDescription, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(suppliesCostDescription = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات خرج‌کار؛ مثلاً لایه پرشین") }, minLines = 2)
                                 OutlinedTextField(safeTomanTotal(listOf(MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L, MoneyInput.parseNonNegative(draft.otherCostToman) ?: 0L)).takeIf { it > 0L }?.toString() ?: "", { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(laborCostToman = "", otherCostToman = value) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), label = { Text("هزینه نیروی کمکی و سایر هزینه‌های این لباس (تومان)") }, supportingText = { Text("هزینه‌های داخلی این لباس؛ سهم چرخکار درصدی را اینجا وارد نکن.") })
-                                Text("واگذاری دوخت این لباس", style = MaterialTheme.typography.labelLarge)
-                                Box {
-                                    OutlinedButton(onClick = { editWorkerMenuIndex = index }, modifier = Modifier.fillMaxWidth()) { Text(when { draft.sewingAssignedToSelf -> "خودم می‌دوزم"; draft.sewingAssignedStaffId != null -> staffMembers.firstOrNull { it.id == draft.sewingAssignedStaffId }?.fullName ?: "خیاط انتخاب‌شده"; else -> "انتخاب خیاط" }) }
-                                    DropdownMenu(expanded = editWorkerMenuIndex == index, onDismissRequest = { editWorkerMenuIndex = -1 }) {
-                                        DropdownMenuItem(text = { Text("خودم می‌دوزم") }, onClick = { editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignedToSelf = true, sewingAssignedStaffId = null, sewingWorkerPercent = "", sewingWorkerPaidToman = "") }; editWorkerMenuIndex = -1 })
-                                        staffMembers.forEach { member -> DropdownMenuItem(text = { Text(member.fullName) }, onClick = { editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignedToSelf = false, sewingAssignedStaffId = member.id) }; editWorkerMenuIndex = -1 }) }
-                                    }
-                                }
-                                if (draft.sewingAssignedStaffId != null) {
-                                    OutlinedTextField(draft.sewingWorkerPercent, { rawValue ->
-                                        val value = rawValue.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }
-                                        val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
-                                        val amount = value.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..100.0 && baseWage > 0L }?.let { kotlin.math.round(baseWage * it / 100.0).toLong().toString() } ?: if (value.isBlank()) "" else draft.sewingWorkerPaidToman
-                                        editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPercent = value, sewingWorkerPaidToman = amount) }
-                                    }, modifier = Modifier.fillMaxWidth(), label = { Text("درصد سهم چرخکار (۰ تا ۱۰۰)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                                    OutlinedTextField(draft.sewingWorkerPaidToman, { rawValue ->
-                                        val value = rawValue.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' }
-                                        val amount = MoneyInput.parseNonNegative(value)
-                                        val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
-                                        val percent = if (value.isBlank()) "" else if (amount != null && baseWage > 0L) String.format(java.util.Locale.US, "%.2f", amount.toDouble() * 100.0 / baseWage.toDouble()) else draft.sewingWorkerPercent
-                                        editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPaidToman = value, sewingWorkerPercent = percent) }
-                                    }, modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ پرداخت‌شده به چرخکار (تومان)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                }
+                                            GarmentWorkerAssignmentEditor(
+                                    assignmentsJson = draft.sewingAssignmentsJson,
+                                    wageToman = draft.wageToman,
+                                    staffMembers = staffMembers,
+                                    onAssignmentsChange = { json -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingAssignmentsJson = json) } }
+                                )
                                 OutlinedTextField(draft.otherCostDescription, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostDescription = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات هزینه‌های داخلی؛ بابت چه موردی؟") }, minLines = 2)
                                  Text("عکس لباس", style = MaterialTheme.typography.labelLarge)
                                  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
