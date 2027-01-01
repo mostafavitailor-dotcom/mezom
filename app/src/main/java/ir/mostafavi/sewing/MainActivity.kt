@@ -1511,7 +1511,7 @@ private fun MainMenuDashboard(
                     Text("مدیریت کار نیروها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("تخصیص مراحل، جست‌وجوی کار خیاط‌ها و پیگیری وضعیت انجام", style = MaterialTheme.typography.bodySmall)
                 }
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "ورود")
+                Text("‹", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
         Text("خلاصه وضعیت امروز • $today", style = MaterialTheme.typography.bodyMedium)
