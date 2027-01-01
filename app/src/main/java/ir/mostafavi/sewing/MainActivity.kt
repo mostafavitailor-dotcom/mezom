@@ -1494,13 +1494,26 @@ private fun MainMenuDashboard(
         Triple("آرشیو الگوها", "📐", 12),
         Triple("کارکنان و حقوق", "👩‍💼", 13),
         Triple("نرخ‌نامه و اجرت", "💵", 14),
-        Triple("مدیریت کار نیروها", "🧵", 16),
     )
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("داشبورد مدیریتی مزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Card(
+            modifier = Modifier.fillMaxWidth().clickable { onSelect(16) },
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("🧵", style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("مدیریت کار نیروها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("تخصیص مراحل، جست‌وجوی کار خیاط‌ها و پیگیری وضعیت انجام", style = MaterialTheme.typography.bodySmall)
+                }
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "ورود")
+            }
+        }
         Text("خلاصه وضعیت امروز • $today", style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportMetric("کل سفارش‌ها", orders.size.toString(), Modifier.weight(1f))
@@ -3797,7 +3810,7 @@ private fun OrderScreen(
                                     singleLine = true
                                 )
                     Text("نرخ‌نامه: ${activeRateSheet?.title ?: "ثبت نشده"} • اعتبار از ${activeRateSheet?.effectiveFromJalali ?: "—"}", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(draft.wageToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("اجرت نهایی دوخت (تومان)") }, singleLine = true)
+                    OutlinedTextField(draft.wageToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(wageToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("اجرت نهایی دوخت (تومان)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
 OutlinedTextField(
                                     draft.extraWageToman,
                                     { value ->
@@ -6053,7 +6066,7 @@ private fun StaffScreen(
         Text("ثبت نیروی جدید", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(fullName, { fullName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("نام و نام خانوادگی") }, singleLine = true)
         OutlinedTextField(jobTitle, { jobTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("سمت یا تخصص؛ مثلاً خیاط، برشکار، اتوکش") }, singleLine = true)
-        OutlinedTextField(phone, { phone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("شماره تماس (اختیاری)") }, singleLine = true)
+        OutlinedTextField(phone, { phone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("شماره تماس (اختیاری)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
         OutlinedTextField(memberNote, { memberNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات (اختیاری)") })
         Button(onClick = {
             onAddMember(StaffMember(fullName = fullName.trim(), jobTitle = jobTitle.trim(), phone = phone.trim(), note = memberNote.trim()))
@@ -6208,7 +6221,7 @@ private fun StaffScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(editName, { editName = it }, label = { Text("نام") })
                 OutlinedTextField(editJob, { editJob = it }, label = { Text("سمت") })
-                OutlinedTextField(editPhone, { editPhone = it }, label = { Text("شماره تماس") })
+                OutlinedTextField(editPhone, { editPhone = it }, label = { Text("شماره تماس") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                 OutlinedTextField(editNote, { editNote = it }, label = { Text("توضیحات") })
             }
         }, confirmButton = {
