@@ -2898,7 +2898,13 @@ private fun OrderScreen(
                     if (draft.sewingAssignedStaffId != null) {
                         OutlinedTextField(
                             value = draft.sewingWorkerPercent,
-                            onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPercent = value.filter { ch -> ch.isDigit() || ch == ',' || ch == '/' || ch == '٬' }) } },
+                            onValueChange = { rawValue ->
+                                val value = rawValue.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }
+                                val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
+                                val amount = value.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..100.0 && baseWage > 0L }
+                                    ?.let { kotlin.math.round(baseWage * it / 100.0).toLong().toString() } ?: if (value.isBlank()) "" else draft.sewingWorkerPaidToman
+                                garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPercent = value, sewingWorkerPaidToman = amount) }
+                            },
                             label = { Text("درصد سهم خیاط (۰ تا ۱۰۰)") },
                             modifier = Modifier.fillMaxWidth(), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -2915,7 +2921,14 @@ private fun OrderScreen(
                     if (draft.sewingAssignedStaffId != null) {
                         OutlinedTextField(
                             value = draft.sewingWorkerPaidToman,
-                            onValueChange = { value -> garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPaidToman = value) } },
+                            onValueChange = { rawValue ->
+                                val value = rawValue.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' }
+                                val amount = MoneyInput.parseNonNegative(value)
+                                val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
+                                val percent = if (value.isBlank()) "" else if (amount != null && baseWage > 0L)
+                                    String.format(java.util.Locale.US, "%.2f", amount.toDouble() * 100.0 / baseWage.toDouble()) else draft.sewingWorkerPercent
+                                garmentDrafts = garmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPaidToman = value, sewingWorkerPercent = percent) }
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             label = { Text("مبلغ پرداختی به چرخکار (تومان)") },
                             supportingText = { Text("مبلغی که واقعاً بابت دوخت این لباس پرداخت کرده‌ای؛ برای سفارش قدیمی هم قابل ثبت است.") },
@@ -3549,8 +3562,19 @@ OutlinedTextField(
                                     }
                                 }
                                 if (draft.sewingAssignedStaffId != null) {
-                                    OutlinedTextField(draft.sewingWorkerPercent, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPercent = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("درصد سهم چرخکار (۰ تا ۱۰۰)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                                    OutlinedTextField(draft.sewingWorkerPaidToman, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPaidToman = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ پرداخت‌شده به چرخکار (تومان)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                    OutlinedTextField(draft.sewingWorkerPercent, { rawValue ->
+                                        val value = rawValue.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }
+                                        val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
+                                        val amount = value.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..100.0 && baseWage > 0L }?.let { kotlin.math.round(baseWage * it / 100.0).toLong().toString() } ?: if (value.isBlank()) "" else draft.sewingWorkerPaidToman
+                                        editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPercent = value, sewingWorkerPaidToman = amount) }
+                                    }, modifier = Modifier.fillMaxWidth(), label = { Text("درصد سهم چرخکار (۰ تا ۱۰۰)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                                    OutlinedTextField(draft.sewingWorkerPaidToman, { rawValue ->
+                                        val value = rawValue.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' }
+                                        val amount = MoneyInput.parseNonNegative(value)
+                                        val baseWage = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
+                                        val percent = if (value.isBlank()) "" else if (amount != null && baseWage > 0L) String.format(java.util.Locale.US, "%.2f", amount.toDouble() * 100.0 / baseWage.toDouble()) else draft.sewingWorkerPercent
+                                        editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(sewingWorkerPaidToman = value, sewingWorkerPercent = percent) }
+                                    }, modifier = Modifier.fillMaxWidth(), label = { Text("مبلغ پرداخت‌شده به چرخکار (تومان)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                                 }
                                 OutlinedTextField(draft.otherCostDescription, { value -> editGarmentDrafts = editGarmentDrafts.toMutableList().also { it[index] = it[index].copy(otherCostDescription = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("توضیحات هزینه‌های داخلی؛ بابت چه موردی؟") }, minLines = 2)
                                  Text("عکس لباس", style = MaterialTheme.typography.labelLarge)
