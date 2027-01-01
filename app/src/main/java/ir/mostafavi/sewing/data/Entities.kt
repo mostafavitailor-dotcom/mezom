@@ -207,7 +207,9 @@ data class GarmentDraft(
     val sewingWorkerPaidToman: String = "",
     val photoUri: String? = null,
     val patternId: Long? = null,
-    val garmentId: Long? = null
+    val garmentId: Long? = null,
+    /** Per-worker stage assignments selected while registering or editing this garment. */
+    val sewingAssignmentsJson: String = ""
 )
 
 /** Customer-specific, user-defined body measurement. */
