@@ -138,7 +138,7 @@ private suspend fun syncGarmentAssignmentCommissions(
             dao.insertIfAbsent(StaffCommission(
                 staffId = assignment.staffId,
                 garmentId = garmentId,
-                eventKey = "garment:$garmentId:assignment:$staffId",
+                eventKey = "garment:$garmentId:assignment:${assignment.staffId}",
                 description = "${garmentName} • سهم خیاط بابت ${assignment.stages.joinToString("، ")}",
                 baseAmountToman = wageToman.coerceAtLeast(0L),
                 percent = percent,
