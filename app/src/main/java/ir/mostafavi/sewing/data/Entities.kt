@@ -54,6 +54,7 @@ data class Garment(
     @ColumnInfo(defaultValue = "0") val sewingAssignedToSelf: Boolean = false,
     val sewingAssignedStaffId: Long? = null,
     @ColumnInfo(defaultValue = "NULL") val sewingWorkerPercent: Double? = null,
+    @ColumnInfo(defaultValue = "''") val sewingAssignmentsJson: String = "",
     val photoUri: String? = null,
     val patternId: Long? = null
 )

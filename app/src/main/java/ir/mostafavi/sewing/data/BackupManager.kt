@@ -20,7 +20,7 @@ import java.util.Locale
 object BackupManager {
     private const val DATABASE_NAME = "mostafavi_sewing.db"
     private const val MIN_SUPPORTED_SCHEMA_VERSION = 2
-    private const val CURRENT_SCHEMA_VERSION = 42 // Keep aligned with AppDatabase @Database version
+    private const val CURRENT_SCHEMA_VERSION = 43 // Keep aligned with AppDatabase @Database version
     private const val MAX_BACKUP_BYTES = 250L * 1024L * 1024L
     private val SQLITE_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
     private val requiredColumns = mapOf(
@@ -481,6 +481,16 @@ object BackupManager {
                 }
                 require("cuttingDateJalali" in garmentColumns) {
                     "ستون تاریخ برش لباس در فایل پشتیبان پیدا نشد."
+                }
+            }
+            if (checkDb.version >= 43) {
+                val garmentColumns = mutableSetOf<String>()
+                checkDb.rawQuery("PRAGMA table_info(`garments`)", null).use { cursor ->
+                    val nameIndex = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) garmentColumns += cursor.getString(nameIndex)
+                }
+                require("sewingAssignmentsJson" in garmentColumns) {
+                    "ستون مسئولیت چندمرحله‌ای خیاطان در فایل پشتیبان پیدا نشد."
                 }
             }
             if (checkDb.version >= 42) {
