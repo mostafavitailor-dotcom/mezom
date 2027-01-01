@@ -1531,7 +1531,7 @@ private fun MainMenuDashboard(
     val estimatedDirectProfit = garmentWages - directGarmentCosts - garmentWorkerCommissions
     val moneyFormat = remember { java.text.NumberFormat.getNumberInstance(java.util.Locale("fa", "IR")) }
 
-    val items = listOf(
+    val baseItems = listOf(
         Triple("مشتریان", "👥", 0),
         Triple("سفارش‌ها", "✂️", 1),
         Triple("برآورد اجرت دوخت", "🧮", 15),
@@ -1547,26 +1547,34 @@ private fun MainMenuDashboard(
         Triple("آرشیو الگوها", "📐", 12),
         Triple("کارکنان و حقوق", "👩‍💼", 13),
         Triple("نرخ‌نامه و اجرت", "💵", 14),
+        Triple("مدیریت کار نیروها", "🧵", 16),
     )
+    val context = LocalContext.current
+    val menuPrefs = remember { context.getSharedPreferences("main_menu_layout", android.content.Context.MODE_PRIVATE) }
+    var customizeMenu by remember { mutableStateOf(false) }
+    var savedOrder by remember {
+        val raw = menuPrefs.getString("destination_order", "").orEmpty()
+        val parsed = raw.split(",").mapNotNull { it.toIntOrNull() }
+        val valid = (parsed.filter { id -> baseItems.any { it.third == id } } + baseItems.map { it.third }).distinct()
+        mutableStateOf(valid)
+    }
+    val items = savedOrder.mapNotNull { id -> baseItems.firstOrNull { it.third == id } }
+    fun moveMenuItem(destination: Int, delta: Int) {
+        val index = savedOrder.indexOf(destination)
+        val target = index + delta
+        if (index >= 0 && target in savedOrder.indices) {
+            val changed = savedOrder.toMutableList()
+            val value = changed.removeAt(index)
+            changed.add(target, value)
+            savedOrder = changed
+            menuPrefs.edit().putString("destination_order", changed.joinToString(",")).apply()
+        }
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("داشبورد مدیریتی مزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Card(
-            modifier = Modifier.fillMaxWidth().clickable { onSelect(16) },
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-        ) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("🧵", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("مدیریت کار نیروها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("تخصیص مراحل، جست‌وجوی کار خیاط‌ها و پیگیری وضعیت انجام", style = MaterialTheme.typography.bodySmall)
-                }
-                Text("‹", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-            }
-        }
         Text("خلاصه وضعیت امروز • $today", style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportMetric("کل سفارش‌ها", orders.size.toString(), Modifier.weight(1f))
@@ -1593,24 +1601,40 @@ private fun MainMenuDashboard(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text("منوی اصلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("برای ورود به هر بخش، مربع مربوط به آن را انتخاب کنید.", style = MaterialTheme.typography.bodyMedium)
-        items.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("منوی اصلی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { customizeMenu = !customizeMenu }) {
+                Text(if (customizeMenu) "پایان جابجایی" else "جابجایی گزینه‌ها")
+            }
+        }
+        Text(
+            if (customizeMenu) "با فلش‌های بالا و پایین، ترتیب گزینه‌ها را به سلیقه خودت تغییر بده. ترتیب جدید ذخیره می‌شود."
+            else "برای ورود به هر بخش، مربع مربوط به آن را انتخاب کنید.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        items.chunked(2).forEachIndexed { pairIndex, pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { (label, icon, destination) ->
+                pair.forEachIndexed { itemIndex, (label, icon, destination) ->
+                    val absoluteIndex = pairIndex * 2 + itemIndex
                     Card(
-                        modifier = Modifier.weight(1f).heightIn(min = 116.dp)
-                            .clickable { onSelect(destination) },
+                        modifier = Modifier.weight(1f).heightIn(min = if (customizeMenu) 142.dp else 116.dp)
+                            .clickable(enabled = !customizeMenu) { onSelect(destination) },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(12.dp),
+                            Modifier.fillMaxWidth().padding(10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
                             Text(icon, style = MaterialTheme.typography.headlineLarge)
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(6.dp))
                             Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (customizeMenu) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { moveMenuItem(destination, -1) }, enabled = absoluteIndex > 0) { Text("↑ بالا") }
+                                    TextButton(onClick = { moveMenuItem(destination, 1) }, enabled = absoluteIndex < items.lastIndex) { Text("↓ پایین") }
+                                }
+                            }
                         }
                     }
                 }
