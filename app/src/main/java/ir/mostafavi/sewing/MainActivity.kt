@@ -5125,7 +5125,7 @@ private fun GarmentWorkflowScreen(
     }
 
     sewingAssignmentTarget?.let { target ->
-        val activeWorkers = staffMembers.filter { it.isActive }
+        val activeWorkers = staffMembers.filter { it.isActive || it.id in sewingAssignmentStages.keys }
         AlertDialog(
             onDismissRequest = { sewingAssignmentTarget = null },
             title = { Text("تعیین خیاط و مراحل کاری") },
@@ -5202,10 +5202,7 @@ private fun GarmentWorkflowScreen(
                         )
                     }
                     onUpdateGarment(target.copy(
-                        sewingAssignmentsJson = writeGarmentWorkerAssignments(assignments),
-                        sewingAssignedToSelf = false,
-                        sewingAssignedStaffId = null,
-                        sewingWorkerPercent = null
+                        sewingAssignmentsJson = writeGarmentWorkerAssignments(assignments)
                     ))
                     sewingAssignmentTarget = null
                 }) { Text("ذخیره") }
