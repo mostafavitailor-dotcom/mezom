@@ -110,6 +110,45 @@ private fun writeGarmentWorkerAssignments(assignments: List<GarmentWorkerAssignm
     return array.toString()
 }
 
+
+private suspend fun syncGarmentAssignmentCommissions(
+    dao: StaffCommissionDao,
+    garmentId: Long,
+    garmentName: String,
+    wageToman: Long,
+    oldAssignmentsJson: String,
+    newAssignmentsJson: String,
+    createdAtMillis: Long
+) {
+    val oldAssignments = readGarmentWorkerAssignments(oldAssignmentsJson)
+    val newAssignments = readGarmentWorkerAssignments(newAssignmentsJson)
+    (oldAssignments.map { it.staffId } + newAssignments.map { it.staffId }).distinct().forEach { staffId ->
+        dao.deleteByEventKey("garment:$garmentId:assignment:$staffId")
+    }
+    newAssignments.forEach { assignment ->
+        val enteredAmount = MoneyInput.parseNonNegative(assignment.amountToman)
+        val enteredPercent = assignment.percent.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..100.0 }
+        val amount = when {
+            assignment.amountToman.isNotBlank() -> enteredAmount ?: 0L
+            enteredPercent != null -> kotlin.math.round(wageToman.coerceAtLeast(0L) * enteredPercent / 100.0).toLong()
+            else -> 0L
+        }
+        if (amount > 0L) {
+            val percent = if (wageToman > 0L) amount.toDouble() * 100.0 / wageToman.toDouble() else (enteredPercent ?: 0.0)
+            dao.insertIfAbsent(StaffCommission(
+                staffId = assignment.staffId,
+                garmentId = garmentId,
+                eventKey = "garment:$garmentId:assignment:$staffId",
+                description = "${garmentName} • سهم خیاط بابت ${assignment.stages.joinToString("، ")}",
+                baseAmountToman = wageToman.coerceAtLeast(0L),
+                percent = percent,
+                amountToman = amount,
+                createdAtMillis = createdAtMillis
+            ))
+        }
+    }
+}
+
 private fun safeTomanTotal(values: Iterable<Long>): Long = values.fold(0L) { total, value ->
     when {
         value > 0L && total > Long.MAX_VALUE - value -> Long.MAX_VALUE
@@ -429,6 +468,11 @@ class MainActivity : ComponentActivity() {
                                                 sewingAssignedStaffId = draft.sewingAssignedStaffId,
                                                 sewingAssignmentsJson = draft.sewingAssignmentsJson,
                                                 sewingAssignedToSelf = draft.sewingAssignedToSelf,
+                                            syncGarmentAssignmentCommissions(
+                                                db.staffCommissionDao(), garmentId, draft.name.trim(),
+                                                MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
+                                                "", draft.sewingAssignmentsJson, historicalOrderMillis
+                                            )
                                                 sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) ((MoneyInput.parseNonNegative(draft.sewingWorkerPercent) ?: 0L).toDouble().coerceIn(0.0, 100.0)) else null,
                                                 suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L,
                                                 laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L,
@@ -449,7 +493,7 @@ class MainActivity : ComponentActivity() {
                                                 ))
                                             }
                                             val workerPercent = if (draft.sewingAssignedStaffId != null) (MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0, 100.0) ?: 0.0) else null
-                                            if (draft.sewingAssignedStaffId != null && workerPercent != null) {
+                                            if (draft.sewingAssignmentsJson.isBlank() && draft.sewingAssignedStaffId != null && workerPercent != null) {
                                                 val base = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L
                                                 db.staffCommissionDao().insertIfAbsent(StaffCommission(
                                                     staffId = draft.sewingAssignedStaffId, garmentId = garmentId,
@@ -564,13 +608,20 @@ class MainActivity : ComponentActivity() {
                                     }
                                     db.patternUseDao().deleteAutoUsesForOrder(orderPatternUseNote)
                                     updatedGarments.forEach { (garmentId, draft) ->
+                                        val oldAssignmentJson = existingGarments.firstOrNull { it.id == garmentId }?.sewingAssignmentsJson.orEmpty()
+                                        syncGarmentAssignmentCommissions(
+                                            db.staffCommissionDao(), garmentId, draft.name.trim(),
+                                            MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
+                                            oldAssignmentJson, draft.sewingAssignmentsJson,
+                                            db.orderDao().getById(order.id)?.createdAt ?: System.currentTimeMillis()
+                                        )
                                         val assignedEventKey = "garment:$garmentId:assigned"
                                         val priorAssignedCommission = db.staffCommissionDao().getByEventKey(assignedEventKey)
                                         db.staffCommissionDao().deleteByEventKey(assignedEventKey)
                                         db.staffCommissionDao().deleteStageCommissionsForGarment(garmentId, assignedEventKey)
                                         val workerId = draft.sewingAssignedStaffId.takeIf { !draft.sewingAssignedToSelf }
                                         val workerPercent = MoneyInput.parseNonNegative(draft.sewingWorkerPercent)?.toDouble()?.coerceIn(0.0, 100.0)
-                                        if (workerId != null && workerPercent != null) db.staffCommissionDao().insertIfAbsent(StaffCommission(staffId = workerId, garmentId = garmentId, eventKey = assignedEventKey, description = "${draft.name.trim()} • سهم خیاط", baseAmountToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L, percent = workerPercent, amountToman = kotlin.math.round((MoneyInput.parseNonNegative(draft.wageToman) ?: 0L) * workerPercent / 100.0).toLong(), createdAtMillis = priorAssignedCommission?.createdAtMillis ?: order.createdAt))
+                                        if (draft.sewingAssignmentsJson.isBlank() && workerId != null && workerPercent != null) db.staffCommissionDao().insertIfAbsent(StaffCommission(staffId = workerId, garmentId = garmentId, eventKey = assignedEventKey, description = "${draft.name.trim()} • سهم خیاط", baseAmountToman = MoneyInput.parseNonNegative(draft.wageToman) ?: 0L, percent = workerPercent, amountToman = kotlin.math.round((MoneyInput.parseNonNegative(draft.wageToman) ?: 0L) * workerPercent / 100.0).toLong(), createdAtMillis = priorAssignedCommission?.createdAtMillis ?: order.createdAt))
                                         else if (workerId != null) {
                                             val policy = db.commissionSettingsDao().get() ?: CommissionSettings()
                                             db.garmentStageCheckDao().getCompletedForGarment(garmentId).forEach { check ->
@@ -1173,18 +1224,30 @@ private fun GarmentWorkerAssignmentEditor(
         Text("برای هر خیاط، مراحل مربوط به خودش را جداگانه انتخاب کن. برش پارچه توسط خودت انجام می‌شود و در این فهرست نیست.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         staffMembers.forEach { member ->
             val assignment = assignments.firstOrNull { it.staffId == member.id }
+            var stagesExpanded by remember(member.id) { mutableStateOf(false) }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(member.fullName + if (member.isActive) "" else " (غیرفعال)", fontWeight = FontWeight.SemiBold)
-                    garmentWorkerStages.forEach { stage ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = assignment?.stages?.contains(stage) == true, onCheckedChange = { checked ->
-                                val selected = assignment?.stages.orEmpty().toMutableList()
-                                if (checked && stage !in selected) selected.add(stage)
-                                if (!checked) selected.remove(stage)
-                                update(member.id, stages = selected)
-                            })
-                            Text(stage)
+                    Box {
+                        OutlinedButton(onClick = { stagesExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (assignment?.stages.isNullOrEmpty()) "انتخاب مراحل کاری" else assignment!!.stages.joinToString("، "))
+                        }
+                        DropdownMenu(expanded = stagesExpanded, onDismissRequest = { stagesExpanded = false }) {
+                            garmentWorkerStages.forEach { stage ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(checked = assignment?.stages?.contains(stage) == true, onCheckedChange = null)
+                                            Text(stage)
+                                        }
+                                    },
+                                    onClick = {
+                                        val selected = assignment?.stages.orEmpty().toMutableList()
+                                        if (stage in selected) selected.remove(stage) else selected.add(stage)
+                                        update(member.id, stages = selected)
+                                    }
+                                )
+                            }
                         }
                     }
                     if (assignment != null) {
