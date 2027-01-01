@@ -468,11 +468,6 @@ class MainActivity : ComponentActivity() {
                                                 sewingAssignedStaffId = draft.sewingAssignedStaffId,
                                                 sewingAssignmentsJson = draft.sewingAssignmentsJson,
                                                 sewingAssignedToSelf = draft.sewingAssignedToSelf,
-                                            syncGarmentAssignmentCommissions(
-                                                db.staffCommissionDao(), garmentId, draft.name.trim(),
-                                                MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
-                                                "", draft.sewingAssignmentsJson, historicalOrderMillis
-                                            )
                                                 sewingWorkerPercent = if (draft.sewingAssignedStaffId != null) ((MoneyInput.parseNonNegative(draft.sewingWorkerPercent) ?: 0L).toDouble().coerceIn(0.0, 100.0)) else null,
                                                 suppliesCostToman = MoneyInput.parseNonNegative(draft.suppliesCostToman) ?: 0L,
                                                 laborCostToman = MoneyInput.parseNonNegative(draft.laborCostToman) ?: 0L,
@@ -482,6 +477,11 @@ class MainActivity : ComponentActivity() {
                                                 otherCostDescription = draft.otherCostDescription.trim(),
                                                 photoUri = draft.photoUri, patternId = draft.patternId
                                             ))
+                                            syncGarmentAssignmentCommissions(
+                                                db.staffCommissionDao(), garmentId, draft.name.trim(),
+                                                MoneyInput.parseNonNegative(draft.wageToman) ?: 0L,
+                                                "", draft.sewingAssignmentsJson, historicalOrderMillis
+                                            )
                                             val workerPaid = MoneyInput.parseNonNegative(draft.sewingWorkerPaidToman) ?: 0L
                                             if (workerPaid > 0L && draft.sewingAssignedStaffId != null) {
                                                 db.staffPaymentDao().insert(StaffPayment(
