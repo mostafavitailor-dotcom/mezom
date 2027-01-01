@@ -66,6 +66,50 @@ import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 
+private data class GarmentWorkerAssignment(
+    val staffId: Long,
+    val stages: List<String>,
+    val percent: String = "",
+    val amountToman: String = ""
+)
+
+private val garmentWorkerStages = listOf(
+    "لایه‌کوبی",
+    "پرو اول",
+    "پرو دوم",
+    "تکمیل لباس بدون پرو",
+    "تکمیل لباس با پرو",
+    "سایر موارد"
+)
+
+private fun readGarmentWorkerAssignments(raw: String): List<GarmentWorkerAssignment> = runCatching {
+    val array = org.json.JSONArray(raw)
+    (0 until array.length()).mapNotNull { index ->
+        val item = array.optJSONObject(index) ?: return@mapNotNull null
+        val stagesArray = item.optJSONArray("stages") ?: org.json.JSONArray()
+        val stages = (0 until stagesArray.length()).map { stagesArray.optString(it) }.filter { it in garmentWorkerStages }
+        val staffId = item.optLong("staffId", -1L)
+        if (staffId <= 0L || stages.isEmpty()) null else GarmentWorkerAssignment(
+            staffId, stages, item.optString("percent"), item.optString("amountToman")
+        )
+    }
+}.getOrDefault(emptyList())
+
+private fun writeGarmentWorkerAssignments(assignments: List<GarmentWorkerAssignment>): String {
+    val array = org.json.JSONArray()
+    assignments.forEach { assignment ->
+        if (assignment.staffId > 0L && assignment.stages.isNotEmpty()) {
+            val item = org.json.JSONObject()
+            item.put("staffId", assignment.staffId)
+            item.put("stages", org.json.JSONArray(assignment.stages))
+            item.put("percent", assignment.percent)
+            item.put("amountToman", assignment.amountToman)
+            array.put(item)
+        }
+    }
+    return array.toString()
+}
+
 private fun safeTomanTotal(values: Iterable<Long>): Long = values.fold(0L) { total, value ->
     when {
         value > 0L && total > Long.MAX_VALUE - value -> Long.MAX_VALUE
@@ -4655,6 +4699,10 @@ private fun GarmentWorkflowScreen(
     var selectedGarmentId by remember { mutableStateOf<Long?>(null) }
     var sewingAssignmentTarget by remember { mutableStateOf<Garment?>(null) }
     var sewingAssignmentPercentText by remember { mutableStateOf("") }
+    var sewingAssignmentStages by remember { mutableStateOf<Map<Long, Set<String>>>(emptyMap()) }
+    var sewingAssignmentAmounts by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var sewingAssignmentPercents by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+
     var stageMenus by remember { mutableStateOf(setOf<Long>()) }
     var deleteGarmentTarget by remember { mutableStateOf<Garment?>(null) }
     var editGarmentTarget by remember { mutableStateOf<Garment?>(null) }
@@ -4914,22 +4962,36 @@ private fun GarmentWorkflowScreen(
                         }
                     }
                     val cuttingCompleted = stageChecks.any { it.garmentId == garment.id && it.stage == "برش پارچه" && it.isCompleted }
+                    val savedAssignments = readGarmentWorkerAssignments(garment.sewingAssignmentsJson)
                     val assignedStaff = staffMembers.firstOrNull { it.id == garment.sewingAssignedStaffId }
                     HorizontalDivider()
-                    Text("مسئول دوخت", style = MaterialTheme.typography.titleMedium)
-                    Text(when {
-                        garment.sewingAssignedToSelf -> "مسئول دوخت: خودم"
-                        assignedStaff != null -> "مسئول دوخت: ${assignedStaff.fullName}"
-                        else -> "هنوز مسئول دوخت مشخص نشده است."
-                    })
+                    Text("مسئولان مراحل دوخت", style = MaterialTheme.typography.titleMedium)
+                    if (savedAssignments.isNotEmpty()) {
+                        savedAssignments.forEach { assignment ->
+                            val workerName = staffMembers.firstOrNull { it.id == assignment.staffId }?.fullName ?: "خیاط حذف‌شده"
+                            Text("$workerName: ${assignment.stages.joinToString("، ")}")
+                            if (assignment.percent.isNotBlank() || assignment.amountToman.isNotBlank()) {
+                                Text(listOfNotNull(
+                                    assignment.percent.takeIf { it.isNotBlank() }?.let { "درصد: $it" },
+                                    assignment.amountToman.takeIf { it.isNotBlank() }?.let { "مبلغ: $it تومان" }
+                                ).joinToString(" • "), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    } else if (garment.sewingAssignedToSelf) {
+                        Text("مسئول دوخت قبلی: خودم")
+                    } else if (assignedStaff != null) {
+                        Text("مسئول دوخت قبلی: ${assignedStaff.fullName}")
+                    } else {
+                        Text("برای این لباس هنوز خیاطی تعیین نشده است.")
+                    }
                     OutlinedButton(onClick = {
-                        sewingAssignmentPercentText = garment.sewingWorkerPercent?.let { it.toInt().toString() } ?: ""
+                        val existing = readGarmentWorkerAssignments(garment.sewingAssignmentsJson)
+                        sewingAssignmentStages = existing.associate { it.staffId to it.stages.toSet() }
+                        sewingAssignmentAmounts = existing.associate { it.staffId to it.amountToman }
+                        sewingAssignmentPercents = existing.associate { it.staffId to it.percent }
                         sewingAssignmentTarget = garment
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (garment.sewingAssignedToSelf || assignedStaff != null) "تغییر مسئول دوخت" else "تعیین مسئول دوخت")
-                    }
-                    if (!cuttingCompleted) {
-                        Text("می‌توانی مسئول دوخت را از همین‌جا، حتی پیش از علامت‌زدن مرحله برش، تعیین کنی.", style = MaterialTheme.typography.bodySmall)
+                        Text("تعیین خیاط و مراحل کاری")
                     }
                     HorizontalDivider()
                     Text("توضیحات و اصلاحات (${garmentNotes.size})", style = MaterialTheme.typography.titleMedium)
@@ -5063,59 +5125,92 @@ private fun GarmentWorkflowScreen(
     }
 
     sewingAssignmentTarget?.let { target ->
-        val percentValue = MoneyInput.parseNonNegative(sewingAssignmentPercentText)
-        val validPercent = percentValue != null && percentValue <= 100L
-        val shareAmount = if (validPercent) kotlin.math.round(target.wageToman * (percentValue ?: 0L) / 100.0).toLong() else 0L
+        val activeWorkers = staffMembers.filter { it.isActive }
         AlertDialog(
             onDismissRequest = { sewingAssignmentTarget = null },
-            title = { Text("تعیین مسئول و سهم دوخت") },
+            title = { Text("تعیین خیاط و مراحل کاری") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text("لباس: ${target.garmentName}")
-                    OutlinedTextField(
-                        value = sewingAssignmentPercentText,
-                        onValueChange = { value -> sewingAssignmentPercentText = value.filter { it.isDigit() || it == ',' || it == '/' || it == '٬' } },
-                        label = { Text("درصد سهم خیاط") },
-                        supportingText = { Text("عددی بین صفر تا ۱۰۰ وارد کن.") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (validPercent) {
-                        Text("سهم خیاط: ${"%,d".format(shareAmount)} تومان", style = MaterialTheme.typography.titleSmall)
-                    } else if (sewingAssignmentPercentText.isNotBlank()) {
-                        Text("درصد واردشده معتبر نیست.", color = MaterialTheme.colorScheme.error)
+                    Text("برای هر خیاط، یک یا چند مرحله را انتخاب کن. درصد و مبلغ اجباری نیست و مقدار پیش‌فرضی هم ثبت نمی‌شود.", style = MaterialTheme.typography.bodySmall)
+                    activeWorkers.forEach { member ->
+                        val selectedStages = sewingAssignmentStages[member.id].orEmpty()
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(
+                                        checked = selectedStages.isNotEmpty(),
+                                        onCheckedChange = { checked ->
+                                            sewingAssignmentStages = if (checked) {
+                                                sewingAssignmentStages + (member.id to selectedStages)
+                                            } else {
+                                                sewingAssignmentStages - member.id
+                                            }
+                                        }
+                                    )
+                                    Text(member.fullName, fontWeight = FontWeight.SemiBold)
+                                }
+                                if (selectedStages.isNotEmpty()) {
+                                    garmentWorkerStages.forEach { stageName ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Checkbox(
+                                                checked = stageName in selectedStages,
+                                                onCheckedChange = { checked ->
+                                                    val updated = if (checked) selectedStages + stageName else selectedStages - stageName
+                                                    sewingAssignmentStages = if (updated.isEmpty()) sewingAssignmentStages - member.id
+                                                        else sewingAssignmentStages + (member.id to updated)
+                                                }
+                                            )
+                                            Text(stageName)
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = sewingAssignmentPercents[member.id].orEmpty(),
+                                        onValueChange = { sewingAssignmentPercents = sewingAssignmentPercents + (member.id to it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }) },
+                                        label = { Text("درصد توافقی (اختیاری)") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = sewingAssignmentAmounts[member.id].orEmpty(),
+                                        onValueChange = { sewingAssignmentAmounts = sewingAssignmentAmounts + (member.id to it.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' }) },
+                                        label = { Text("مبلغ توافقی به تومان (اختیاری)") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Text("مسئول دوخت را انتخاب کن:", style = MaterialTheme.typography.labelLarge)
-                    TextButton(
-                        onClick = {
-                            onUpdateGarment(target.copy(
-                                sewingAssignedToSelf = true,
-                                sewingAssignedStaffId = null,
-                                sewingWorkerPercent = null
-                            ))
-                            sewingAssignmentTarget = null
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("خودم می‌دوزم (بدون سهم خیاط)") }
-                    staffMembers.filter { it.isActive }.forEach { member ->
-                        TextButton(
-                            enabled = validPercent,
-                            onClick = {
-                                onUpdateGarment(target.copy(
-                                    sewingAssignedToSelf = false,
-                                    sewingAssignedStaffId = member.id,
-                                    sewingWorkerPercent = (percentValue ?: 0L).toDouble()
-                                ))
-                                sewingAssignmentTarget = null
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(member.fullName) }
-                    }
-                    if (staffMembers.none { it.isActive }) Text("برای انتخاب چرخکار، ابتدا او را در بخش کارکنان ثبت کن.")
+                    if (activeWorkers.isEmpty()) Text("ابتدا خیاط‌ها را در بخش کارکنان ثبت و فعال کن.")
+                    Text("برش پارچه در این بخش نیست و طبق روال، توسط خودت انجام می‌شود.", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { sewingAssignmentTarget = null }) { Text("بستن") } }
+            confirmButton = {
+                TextButton(onClick = {
+                    val assignments = sewingAssignmentStages.mapNotNull { (staffId, stages) ->
+                        if (stages.isEmpty()) null else GarmentWorkerAssignment(
+                            staffId = staffId,
+                            stages = garmentWorkerStages.filter { it in stages },
+                            percent = sewingAssignmentPercents[staffId].orEmpty().trim(),
+                            amountToman = sewingAssignmentAmounts[staffId].orEmpty().trim()
+                        )
+                    }
+                    onUpdateGarment(target.copy(
+                        sewingAssignmentsJson = writeGarmentWorkerAssignments(assignments),
+                        sewingAssignedToSelf = false,
+                        sewingAssignedStaffId = null,
+                        sewingWorkerPercent = null
+                    ))
+                    sewingAssignmentTarget = null
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { sewingAssignmentTarget = null }) { Text("انصراف") } }
         )
     }
 
