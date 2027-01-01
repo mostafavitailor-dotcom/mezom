@@ -3441,7 +3441,7 @@ private fun OrderScreen(
                         val orderProfit = customerChargeTotal - orderDirectCosts - orderCommissions
                         Text("اجرت کل سفارش: ${"%,d".format(orderWages)} تومان")
                         Text("هزینه‌های مستقیم: ${"%,d".format(orderDirectCosts)} تومان")
-                        Text("درصد چرخکارها: ${"%,d".format(orderCommissions)} تومان")
+                        Text("اجرت خیاط (کسر از سود مزون): ${"%,d".format(orderCommissions)} تومان")
                         Text("سود تقریبی این سفارش: ${"%,d".format(orderProfit)} تومان", fontWeight = FontWeight.Bold, color = if (orderProfit >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                         if (orderItems.isNotEmpty()) {
                             Text("تعداد لباس: ${orderItems.size}", style = MaterialTheme.typography.bodySmall)
@@ -3550,9 +3550,9 @@ private fun OrderScreen(
                                     append("<p><b>شماره فاکتور:</b> ${order.id}</p>")
                                     append("<p><b>تاریخ:</b> ${htmlEscape(JalaliDate.today())}</p>")
                                     append("<p><b>مشتری:</b> ${htmlEscape(customer)}</p>")
-                                    append("<h3>شرح خدمات</h3><table><tr><th>ردیف</th><th>شرح لباس</th><th>اجرت (تومان)</th></tr>")
-                                    orderItems.forEachIndexed { index, item -> append("<tr><td>${index + 1}</td><td>${htmlEscape(item.garmentName)}</td><td>${item.wageToman}</td></tr>") }
-                                    append("</table><h3>خلاصه مالی</h3><p>جمع اجرت دوخت: ${order.wageToman} تومان</p><p>خرج‌کار و لوازم قابل دریافت از مشتری: ${orderSupplies} تومان</p><h2>جمع کل قابل دریافت از مشتری: ${customerChargeTotal} تومان</h2>")
+                                    append("<h3>شرح خدمات</h3><table><tr><th>ردیف</th><th>شرح لباس</th><th>اجرت دوخت مشتری (تومان)</th><th>سهم خیاط از سود مزون (تومان)</th></tr>")
+                                    orderItems.forEachIndexed { index, item -> val workerShare = safeTomanTotal(staffCommissions.filter { it.garmentId == item.id }.map { it.amountToman }); append("<tr><td>${index + 1}</td><td>${htmlEscape(item.garmentName)}</td><td>${item.wageToman}</td><td>${workerShare}</td></tr>") }
+                                    append("</table><h3>خلاصه مالی</h3><p>جمع اجرت دوخت: ${order.wageToman} تومان</p><p>خرج‌کار و لوازم قابل دریافت از مشتری: ${orderSupplies} تومان</p><p>مجموع سهم خیاط‌ها (کسر از سود مزون): ${orderCommissions} تومان</p><h2>جمع کل قابل دریافت از مشتری: ${customerChargeTotal} تومان</h2>")
                                     append("<p>مبلغ پرداخت‌شده: $paid تومان</p><h2>مانده قابل پرداخت: $balance تومان</h2>")
                                     append("<p>این فاکتور شامل اجرت دوخت و خرج‌کار/لوازم مصرفی قابل دریافت از مشتری است؛ پارچه توسط مشتری تهیه شده است.</p><p>با سپاس — مزون مصطفوی</p>")
                                 }
@@ -3579,6 +3579,9 @@ private fun OrderScreen(
                                         appendLine("${index + 1}. ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان")
                                     }
                                     appendLine("جمع اجرت دوخت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("سهم خیاط‌ها به تفکیک لباس (از سود مزون، نه قابل دریافت از مشتری):")
+                                    orderItems.forEach { item -> val workerShare = safeTomanTotal(staffCommissions.filter { it.garmentId == item.id }.map { it.amountToman }); appendLine("• ${item.garmentName}: ${"%,d".format(workerShare)} تومان") }
+                                    appendLine("جمع سهم خیاط‌ها: ${"%,d".format(orderCommissions)} تومان")
                                     appendLine("خرج‌کار و لوازم قابل دریافت از مشتری: ${"%,d".format(orderSupplies)} تومان")
                                     appendLine("جمع کل قابل دریافت از مشتری: ${"%,d".format(customerChargeTotal)} تومان")
                                     appendLine("مبلغ پرداخت‌شده: ${"%,d".format(paid)} تومان")
@@ -3602,6 +3605,9 @@ private fun OrderScreen(
                                         appendLine("${index + 1}. ${item.garmentName} — ${"%,d".format(item.wageToman)} تومان")
                                     }
                                     appendLine("جمع اجرت دوخت: ${"%,d".format(order.wageToman)} تومان")
+                                    appendLine("سهم خیاط‌ها به تفکیک لباس (از سود مزون، نه قابل دریافت از مشتری):")
+                                    orderItems.forEach { item -> val workerShare = safeTomanTotal(staffCommissions.filter { it.garmentId == item.id }.map { it.amountToman }); appendLine("• ${item.garmentName}: ${"%,d".format(workerShare)} تومان") }
+                                    appendLine("جمع سهم خیاط‌ها: ${"%,d".format(orderCommissions)} تومان")
                                     appendLine("خرج‌کار و لوازم قابل دریافت از مشتری: ${"%,d".format(orderSupplies)} تومان")
                                     appendLine("جمع کل قابل دریافت از مشتری: ${"%,d".format(customerChargeTotal)} تومان")
                                     appendLine("مبلغ پرداخت‌شده: ${"%,d".format(paid)} تومان")
