@@ -2366,8 +2366,36 @@ private fun MeasurementScreen(
                         }
                     ) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (draggingTemplateId == template.id) "در حال جابه‌جایی" else "⠿  برای جابه‌جایی لمس طولانی کنید", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (draggingTemplateId == template.id) "در حال جابه‌جایی" else "جابجایی ترتیب فیلد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        enabled = orderedTemplateIds.indexOf(template.id) > 0,
+                                        onClick = {
+                                            val from = orderedTemplateIds.indexOf(template.id)
+                                            if (from > 0) {
+                                                val moved = orderedTemplateIds.toMutableList()
+                                                val id = moved.removeAt(from)
+                                                moved.add(from - 1, id)
+                                                orderedTemplateIds = moved
+                                                onReorderTemplates(moved.mapNotNull { movedId -> matchingTemplates.firstOrNull { it.id == movedId } })
+                                            }
+                                        }
+                                    ) { Text("↑", style = MaterialTheme.typography.titleMedium) }
+                                    IconButton(
+                                        enabled = orderedTemplateIds.indexOf(template.id) in 0 until (orderedTemplateIds.lastIndex),
+                                        onClick = {
+                                            val from = orderedTemplateIds.indexOf(template.id)
+                                            if (from >= 0 && from < orderedTemplateIds.lastIndex) {
+                                                val moved = orderedTemplateIds.toMutableList()
+                                                val id = moved.removeAt(from)
+                                                moved.add(from + 1, id)
+                                                orderedTemplateIds = moved
+                                                onReorderTemplates(moved.mapNotNull { movedId -> matchingTemplates.firstOrNull { it.id == movedId } })
+                                            }
+                                        }
+                                    ) { Text("↓", style = MaterialTheme.typography.titleMedium) }
+                                }
                             }
                             OutlinedTextField(
                                 value = value,
