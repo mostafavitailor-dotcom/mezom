@@ -1420,7 +1420,8 @@ private fun GarmentWorkerAssignmentEditor(
         if (nextStages.isNotEmpty()) next.add(GarmentWorkerAssignment(
             staffId = staffId, stages = nextStages,
             percent = percent ?: old?.percent.orEmpty(),
-            amountToman = amount ?: old?.amountToman.orEmpty()
+            amountToman = amount ?: old?.amountToman.orEmpty(),
+            stageStatuses = old?.stageStatuses.orEmpty().filterKeys { it in nextStages }
         ))
         onAssignmentsChange(writeGarmentWorkerAssignments(next))
     }
