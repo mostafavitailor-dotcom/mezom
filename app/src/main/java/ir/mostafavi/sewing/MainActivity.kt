@@ -5169,16 +5169,44 @@ private fun GarmentWorkflowScreen(
                                     }
                                     OutlinedTextField(
                                         value = sewingAssignmentPercents[member.id].orEmpty(),
-                                        onValueChange = { sewingAssignmentPercents = sewingAssignmentPercents + (member.id to it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }) },
-                                        label = { Text("درصد توافقی (اختیاری)") },
+                                        onValueChange = { rawValue ->
+                                            val value = rawValue.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }
+                                            sewingAssignmentPercents = sewingAssignmentPercents + (member.id to value)
+                                            if (value.isBlank()) {
+                                                sewingAssignmentAmounts = sewingAssignmentAmounts + (member.id to "")
+                                            } else {
+                                                val percent = value.replace(',', '.').toDoubleOrNull()
+                                                if (percent != null && percent in 0.0..100.0) {
+                                                    val amount = kotlin.math.round(target.wageToman * percent / 100.0).toLong()
+                                                    sewingAssignmentAmounts = sewingAssignmentAmounts + (member.id to amount.toString())
+                                                }
+                                            }
+                                        },
+                                        label = { Text("درصد سهم (ورود دستی)") },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                    Text(
+                                        "هرکدام از مبلغ یا درصد را دستی وارد کنی، مقدار متناظر محاسبه می‌شود. اگر هیچ‌کدام را وارد نکنی، سهمی ثبت نمی‌شود.",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
                                     OutlinedTextField(
                                         value = sewingAssignmentAmounts[member.id].orEmpty(),
-                                        onValueChange = { sewingAssignmentAmounts = sewingAssignmentAmounts + (member.id to it.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' }) },
-                                        label = { Text("مبلغ توافقی به تومان (اختیاری)") },
+                                        onValueChange = { rawValue ->
+                                            val value = rawValue.filter { ch -> ch.isDigit() || ch == ',' || ch == '٬' }
+                                            sewingAssignmentAmounts = sewingAssignmentAmounts + (member.id to value)
+                                            if (value.isBlank()) {
+                                                sewingAssignmentPercents = sewingAssignmentPercents + (member.id to "")
+                                            } else {
+                                                val amount = MoneyInput.parseNonNegative(value)
+                                                if (amount != null && target.wageToman > 0L) {
+                                                    val percent = amount.toDouble() * 100.0 / target.wageToman.toDouble()
+                                                    sewingAssignmentPercents = sewingAssignmentPercents + (member.id to String.format(java.util.Locale.US, "%.2f", percent))
+                                                }
+                                            }
+                                        },
+                                        label = { Text("مبلغ پرداختی به خیاط (تومان، ورود دستی)") },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
